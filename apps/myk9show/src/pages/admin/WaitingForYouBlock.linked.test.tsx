@@ -142,7 +142,7 @@ describe('WaitingForYouBlock reminder link', () => {
 
     const [first, second] = screen.getAllByTestId('waiting-payout');
     expect(second).toHaveAttribute('aria-current', 'true');
-    expect(within(second!).getByText(/from your reminder/i)).toBeInTheDocument();
+    expect(within(second!).getByText(/linked payout/i)).toBeInTheDocument();
     expect(first).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     // The block first, while checking, then the card itself.

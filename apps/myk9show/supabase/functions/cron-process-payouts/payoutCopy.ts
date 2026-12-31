@@ -50,9 +50,9 @@ export function payoutFailureLookNote(
   siteUrl: string | undefined,
   payoutId: string | null
 ): string {
-  const what = payoutId ? 'this payout' : 'the payout';
+  const what = payoutId ? 'See this payout’s status' : 'Open the Payouts page';
   const query = payoutId ? `?payout=${encodeURIComponent(payoutId)}#waiting-for-you` : '';
   const url = `${(siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '')}/admin/payouts${query}`;
-  return `<p>A failure like this usually needs a person to look. <a href="${escapeHtml(url)}">Open
-    ${what} in admin</a>, then check the club’s account in the Stripe dashboard.</p>`;
+  return `<p>A failure like this usually needs a person to look. <a
+    href="${escapeHtml(url)}">${what} in admin</a>, then check the club’s account in the Stripe dashboard.</p>`;
 }

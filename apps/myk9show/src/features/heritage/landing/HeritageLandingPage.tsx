@@ -204,6 +204,7 @@ export function HeritageLandingPage({
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
+        heroCtaScrolledAway={enterScrolledAway}
         className="hl-on-ink"
         surface={{
           background: 'var(--hl-ink)',

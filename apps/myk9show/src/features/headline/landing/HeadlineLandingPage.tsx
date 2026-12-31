@@ -424,6 +424,7 @@ export function HeadlineLandingPage({
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
+        heroCtaScrolledAway={enterScrolledAway}
         surface={{
           background: 'var(--hd-ink)',
           buttonBackground: 'var(--hd-fill)',

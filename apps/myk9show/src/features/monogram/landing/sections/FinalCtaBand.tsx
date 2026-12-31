@@ -13,6 +13,8 @@ interface FinalCtaBandProps {
   entryWindow?: LandingEntryWindow | undefined;
   timezone: string;
   canEnterOnline?: boolean;
+  /** True once the hero's Enter button has scrolled away (MYK9-3869). */
+  heroCtaScrolledAway: boolean;
 }
 
 /**
@@ -23,7 +25,7 @@ interface FinalCtaBandProps {
  * this band) — the exact duplication a human tester called out unprompted.
  * The header nav's CTA (`StickyNav`, `position: sticky`) is the page's one
  * entry action on desktop; below 640px it is joined by this fixed bottom
- * bar, which is the closest existing "bottom CTA" component and is reused
+ * bar (once the hero's button has scrolled away, MYK9-3869), which is the closest existing "bottom CTA" component and is reused
  * rather than adding a new one, per the product owner's decision on
  * MYK9-565. It carries the header's exact copy ("Enter this show") and
  * renders nothing when there's no action to take: a persistently-visible
@@ -48,6 +50,7 @@ export function FinalCtaBand({
   entryWindow,
   timezone,
   canEnterOnline = true,
+  heroCtaScrolledAway,
 }: FinalCtaBandProps) {
   const enterLabel = useEntryCtaLabel('Enter this show');
   const isMobile = useMediaQuery('(max-width: 639px)');
@@ -56,7 +59,7 @@ export function FinalCtaBand({
   const [barHeight, setBarHeight] = useState(0);
   const actionBarRef = useRegisterActionBar<HTMLDivElement>({ onHeightChange: setBarHeight });
 
-  const shouldRender = isMobile && canShowEntryCta;
+  const shouldRender = isMobile && canShowEntryCta && heroCtaScrolledAway;
 
   if (!shouldRender) return null;
 

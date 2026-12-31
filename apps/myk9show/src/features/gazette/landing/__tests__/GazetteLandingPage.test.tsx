@@ -5,8 +5,9 @@
  * mobile-only sticky bottom bar reusing the same copy — below 640px.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
+import { expectEnterLinks, scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
 import { GazetteLandingPage } from '../GazetteLandingPage';
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { CARD_PAUSED_COPY, pendingEntryCopy } from '@/features/_shared/landing/pendingEntryCopy';
@@ -60,6 +61,10 @@ vi.mock('../useGazetteLandingData', () => ({
 
 describe('GazetteLandingPage — entry CTA count (MYK9-633)', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
     mockViewportWidth(1280);
   });
 
@@ -92,9 +97,9 @@ describe('GazetteLandingPage — entry CTA count (MYK9-633)', () => {
     expect(container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(1);
   });
 
-  it('renders exactly two entry CTAs (header + sticky bar) at 375px', () => {
+  it('offers only the hero button at the top of a 375px page (MYK9-3869)', () => {
     mockViewportWidth(375);
-    const { container } = render(
+    render(
       <GazetteLandingPage
         show={{ id: 'show-1', name: baseData.showName } as never}
         trial={null}
@@ -104,12 +109,13 @@ describe('GazetteLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    expect(container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(2);
+    expectEnterLinks({ name: /^enter this show$/i, href: baseData.entryWizardUrl, count: 1 });
   });
 
-  it('uses identical accessible name for the header and mobile sticky CTAs', () => {
+  it('adds the bottom bar, same name and href, once the hero button scrolls away', () => {
     mockViewportWidth(375);
-    const { container } = render(
+    scrollHeroEnterAway('.gz-hero__enter');
+    render(
       <GazetteLandingPage
         show={{ id: 'show-1', name: baseData.showName } as never}
         trial={null}
@@ -119,15 +125,13 @@ describe('GazetteLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    const links = screen.getAllByRole('link', { name: /^enter this show$/i });
-    expect(links).toHaveLength(2);
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', baseData.entryWizardUrl);
-    }
-    // Every entry-wizard-href link found by href must ALSO be one of the
-    // two accessibly-named "Enter" links — otherwise a stray, differently
-    // named link to the same URL would pass the count above undetected.
-    expect(container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(2);
+    // The hero's button, the strip's, and the bar's.
+    expectEnterLinks({ name: /^enter this show$/i, href: baseData.entryWizardUrl, count: 3 });
+    const bar = screen.getByRole('region', { name: /^enter this show$/i });
+    expect(within(bar).getByRole('link', { name: /^enter this show$/i })).toHaveAttribute(
+      'href',
+      baseData.entryWizardUrl
+    );
   });
 });
 

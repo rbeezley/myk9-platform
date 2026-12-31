@@ -96,6 +96,20 @@ test.describe('Monogram sticky CTA bar — footer clears it at page end', () => 
     await page.goto(`/shows/${showId}`, { waitUntil: 'domcontentloaded' });
 
     const bar = page.getByRole('region', { name: /enter this show/i });
+
+    // MYK9-3869: the bar waits until the hero's own Enter button has scrolled away, so
+    // nothing covers the show's details at the top of the page.
+    const heroEnter = page.locator('.mg-hero__enter');
+    await expect(heroEnter).toBeVisible({ timeout: 30000 });
+    await expect(bar).toHaveCount(0);
+    // Polled, because the sections below keep growing the page as their data arrives.
+    await expect(async () => {
+      await page.evaluate(() =>
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })
+      );
+      await expect(bar).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 15000 });
+
     await expect(
       bar,
       'sticky bar did not render -- forced style/entry-window rewrite may not have taken'

@@ -26,6 +26,9 @@ interface StickyEntryCtaBarProps {
    * closed / not-yet-open / no-inventory gating — pass the same value the
    * page's header CTA uses). */
   canShowEntryCta: boolean;
+  /** True once the page's own Enter button has scrolled away. A page whose
+   * button is hidden on phones passes `true`: the bar is then the only one. */
+  heroCtaScrolledAway: boolean;
   surface: StickyEntryCtaBarSurface;
   /** Visible button text. A trailing "→" is decorative and rendered
    * inside an `aria-hidden` span (MYK9-633 round 2) so it never becomes
@@ -52,7 +55,8 @@ const TRAILING_ARROW = /\s*\u2192$/;
  * Extracted from Monogram's `FinalCtaBand` (MYK9-565, PR #2322), which
  * established the "header plus sticky" rule: at 640px and up, the header
  * nav's CTA is the page's ONE entry action; below 640px it is joined by
- * this fixed bottom bar, carrying identical copy and href. Each style's
+ * this fixed bottom bar, carrying identical copy and href, once the page's
+ * own Enter button has scrolled away (MYK9-3869). Each style's
  * `Final*Band`/`Final*Section` component renders this instead of its own
  * full-page final CTA section — the decorative content that section used
  * to wrap the CTA in is gone; the "why entry isn't available" prose lives
@@ -82,6 +86,7 @@ const TRAILING_ARROW = /\s*\u2192$/;
 export function StickyEntryCtaBar({
   entryWizardUrl,
   canShowEntryCta,
+  heroCtaScrolledAway,
   surface,
   label = 'Enter this show',
   ariaLabel,
@@ -93,7 +98,9 @@ export function StickyEntryCtaBar({
 
   const waitlist = useShowWaitlist();
 
-  const shouldRender = isMobile && canShowEntryCta;
+  // MYK9-3869: at the top of the page the bar would sit on the show's details
+  // and repeat the button already on screen.
+  const shouldRender = isMobile && canShowEntryCta && heroCtaScrolledAway;
 
   if (!shouldRender) return null;
 

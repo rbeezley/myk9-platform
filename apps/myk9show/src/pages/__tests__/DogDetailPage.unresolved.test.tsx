@@ -40,7 +40,6 @@ vi.mock('@/store/userStore', () => ({
   useUserStore: (selector: (s: { people: unknown[] }) => unknown) =>
     selector({ people: store.people }),
 }));
-vi.mock('@/hooks/useViewerOwnsDog', () => ({ useViewerOwnsDog: () => false }));
 vi.mock('@/components/dogs/DogDetailsMain', () => ({
   default: ({ dog }: { dog: { callName: string } }) => (
     <div data-testid="dog-page">{dog.callName}</div>

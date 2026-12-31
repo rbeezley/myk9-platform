@@ -11,9 +11,6 @@ import { NetworkConnectivityContext } from '@/hooks/useNetworkStatus';
 import { AddDogPanel } from '../index';
 import { resetQuickCreateMocks } from '@/test/quickCreate/quickCreateFlowMocks';
 
-vi.mock('@/hooks/usePeopleQuery', () => ({
-  usePeopleQuery: () => ({ data: [], isLoading: false }),
-}));
 vi.mock(
   '@/hooks/useDogStoreCompat',
   async () => (await import('@/test/quickCreate/quickCreateFlowMocks')).dogStoreModule

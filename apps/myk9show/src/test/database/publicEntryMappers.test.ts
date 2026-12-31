@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { PublicEntryRow } from '@/services/database/entries';
 import { publicRowToRawEntryRow } from '@/hooks/queries/useClassEntriesRaw';
 import { publicRowToTrialEntryRow } from '@/hooks/queries/useTrialEntries';
-import { publicRowToShowEntryRow } from '@/components/shows/ShowDetails/entriesTabMappers';
 
 /**
  * The public view has already gated scored columns at the database (withheld →
@@ -65,9 +64,6 @@ describe('public entry mappers', () => {
     expect(publicRowToRawEntryRow(makeRow()).dog?.owner).toBeNull();
     expect(publicRowToRawEntryRow(makeRow()).judge_notes).toBeNull();
     expect(publicRowToTrialEntryRow(makeRow()).dog?.owner).toBeNull();
-    expect(publicRowToShowEntryRow(makeRow()).dog?.owner).toBeNull();
-    expect(publicRowToShowEntryRow(makeRow()).payment_status).toBeNull();
-    expect(publicRowToShowEntryRow(makeRow()).entry_fee).toBeNull();
   });
 
   it('preserves safe identity fields needed by the public running order', () => {
@@ -80,10 +76,6 @@ describe('public entry mappers', () => {
     const trial = publicRowToTrialEntryRow(makeRow());
     expect(trial.class.trial_id).toBe('trial-1');
     expect(trial.class.name).toBe('Container Novice A');
-
-    const show = publicRowToShowEntryRow(makeRow());
-    expect(show.entry_status).toBe('confirmed');
-    expect(show.created_at).toBe('2026-06-01T10:00:00Z');
   });
 
   it('maps a missing dog to null rather than a hollow object', () => {

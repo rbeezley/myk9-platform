@@ -46,24 +46,6 @@ vi.mock('@/services/LoggingService', () => ({
 
 // Test imports to ensure no compilation errors
 describe('User Integration - Import Validation', () => {
-  it('should import all user database hooks without errors', async () => {
-    const {
-      useUsersQuery,
-      useUserQuery,
-      useUsersSearchQuery,
-      useCreateUserMutation,
-      useUpdateUserMutation,
-      useUserManagement,
-    } = await import('@/hooks/queries/useUsersDatabase');
-
-    expect(useUsersQuery).toBeDefined();
-    expect(useUserQuery).toBeDefined();
-    expect(useUsersSearchQuery).toBeDefined();
-    expect(useCreateUserMutation).toBeDefined();
-    expect(useUpdateUserMutation).toBeDefined();
-    expect(useUserManagement).toBeDefined();
-  });
-
   it('should import user mappers without errors', async () => {
     const {
       mapUserInputToInsert,
@@ -78,22 +60,6 @@ describe('User Integration - Import Validation', () => {
     expect(mapDatabaseToUser).toBeDefined();
     expect(mapDatabaseUsersArray).toBeDefined();
     expect(mapUserToUserInput).toBeDefined();
-  });
-
-  it('should import user store compatibility layer without errors', async () => {
-    const {
-      useUserStoreCompat,
-      useUserWithQuery,
-      useUserSearchWithQuery,
-      useUsersWithDogCountsCompat,
-      useUsersByRoleWithQuery,
-    } = await import('@/hooks/useUserStoreCompat');
-
-    expect(useUserStoreCompat).toBeDefined();
-    expect(useUserWithQuery).toBeDefined();
-    expect(useUserSearchWithQuery).toBeDefined();
-    expect(useUsersWithDogCountsCompat).toBeDefined();
-    expect(useUsersByRoleWithQuery).toBeDefined();
   });
 
   it('should import user database queries without errors', async () => {
@@ -187,19 +153,5 @@ describe('User Integration - Type Mapping Validation', () => {
     expect(result.dogs).toEqual([]);
     expect(result.roles).toEqual([]);
     expect(result._syncStatus).toBe('synced');
-  });
-});
-
-// Test that the compatibility layer maintains the expected API
-describe('User Integration - Compatibility API Validation', () => {
-  it('should maintain backward compatible API structure', async () => {
-    // This test verifies the API structure without actually running the hooks
-    const { useUserStoreCompat } = await import('@/hooks/useUserStoreCompat');
-
-    // Verify the hook exists and is a function
-    expect(typeof useUserStoreCompat).toBe('function');
-
-    // Test passes if imports work and types are correct
-    expect(true).toBe(true);
   });
 });

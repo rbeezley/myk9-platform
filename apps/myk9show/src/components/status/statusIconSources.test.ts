@@ -32,15 +32,10 @@ const REMOVED_DUPLICATES = [
 ] as const;
 
 const MIGRATED_RENDERERS = [
-  'components/common/CheckInManagementOverlay.tsx',
   'components/common/CheckInStatusBadge.tsx',
   'components/common/CheckInStatusIndicator.tsx',
-  'components/checkin/CheckInExhibitorCard.tsx',
-  'components/checkin/CheckInProgressBar.tsx',
   'components/classes/ClassResultsTable/StatusBadge.tsx',
-  'components/entries/EntryStatusLine.tsx',
   'components/entries/EntryStatusHistory.tsx',
-  'components/entries/EntryStatusStepper.tsx',
   'components/entries/management/PullReconciliationCard.tsx',
   'components/schedule/ElementCard.tsx',
   'components/shows/tabs/schedule/ScheduleClassRow.tsx',

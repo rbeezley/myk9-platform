@@ -26,9 +26,6 @@ import {
 
 const store = vi.hoisted(() => ({ dogs: [] as unknown[] }));
 
-vi.mock('@/hooks/usePeopleQuery', () => ({
-  usePeopleQuery: () => ({ data: [], isLoading: false }),
-}));
 vi.mock('@/hooks/useDogStoreCompat', () => ({
   useDogStoreCompat: () => ({
     addDog: mocks.addDog,

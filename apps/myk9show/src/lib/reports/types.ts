@@ -268,6 +268,8 @@ export interface UKCTrialReportContext {
   venueCity: string | null;
   venueState: string | null;
   clubNumber: string | null;
+  /** MYK9-3829: UKC judge numbers by judge name, for the judge's books and score sheets. */
+  judgeNumbers?: Record<string, string>;
   chairperson: UKCTrialReportOfficial | null;
   secretary: UKCTrialReportOfficial | null;
 }

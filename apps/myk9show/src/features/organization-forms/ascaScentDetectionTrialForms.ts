@@ -3,8 +3,6 @@
  * drawn onto the official pages at the cell positions of the 7/6/2023 templates. A longer list
  * repeats the whole page. Signature and office-use boxes stay blank.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-
 import {
   didNotRun,
   isListedOnReport,
@@ -22,20 +20,8 @@ import { trialJudgeNames } from '@/lib/reports/trialJudges';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 import { chunk } from '@/utils/chunkIds';
 
+import { drawFormPages, type Mark, type Span } from './drawnForm';
 import { formattedTrialDate, textOrUndefined } from './reportValueHelpers';
-import { toWinAnsiSafeText } from './winAnsiText';
-
-/** A cell's left and right edges, in PDF points from the left of the page. */
-type Span = readonly [left: number, right: number];
-
-/** One value to draw: its cell and baseline (measured from the TOP of the page). */
-interface Mark {
-  text: string;
-  span: Span;
-  baseline: number;
-}
-
-const PAGE_HEIGHT = 612;
 
 const REPORT = {
   rows: [231, 251, 271, 292, 312, 333, 353, 374, 394, 415, 435, 455, 476, 496, 517, 537],
@@ -245,47 +231,16 @@ function ascaTrialRosterPages(props: ReportProps): Mark[][] {
   ]);
 }
 
-async function drawMark(page: PDFPage, font: PDFFont, mark: Mark): Promise<void> {
-  let text = (await toWinAnsiSafeText(mark.text)).trim();
-  if (!text) return;
-
-  const [left, right] = mark.span;
-  const width = right - left - 4;
-  let size = 9;
-  while (size > 5 && font.widthOfTextAtSize(text, size) > width) size -= 0.5;
-  while (text.length > 1 && font.widthOfTextAtSize(text, size) > width) text = text.slice(0, -1);
-
-  // Ticks sit in the middle of their box; everything else starts at the cell's left edge.
-  const x =
-    text === 'X' ? left + (right - left - font.widthOfTextAtSize(text, size)) / 2 : left + 2;
-  page.drawText(text, { x, y: PAGE_HEIGHT - mark.baseline, size, font, color: rgb(0, 0, 0) });
-}
-
-async function drawPages(templateBytes: Uint8Array, marks: Mark[][]): Promise<Uint8Array> {
-  const source = await PDFDocument.load(templateBytes);
-  const output = await PDFDocument.create();
-  const font = await output.embedFont(StandardFonts.Helvetica);
-
-  for (const pageMarks of marks) {
-    const [page] = await output.copyPages(source, [0]);
-    if (!page) throw new Error('Unable to load the ASCA form template page.');
-    output.addPage(page);
-    for (const mark of pageMarks) await drawMark(page, font, mark);
-  }
-
-  return output.save();
-}
-
 export function buildASCAScentDetectionTrialReportPdf(
   templateBytes: Uint8Array,
   props: ReportProps
 ): Promise<Uint8Array> {
-  return drawPages(templateBytes, ascaTrialReportPages(props));
+  return drawFormPages(templateBytes, ascaTrialReportPages(props));
 }
 
 export function buildASCAScentDetectionTrialRosterPdf(
   templateBytes: Uint8Array,
   props: ReportProps
 ): Promise<Uint8Array> {
-  return drawPages(templateBytes, ascaTrialRosterPages(props));
+  return drawFormPages(templateBytes, ascaTrialRosterPages(props));
 }

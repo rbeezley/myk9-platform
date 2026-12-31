@@ -2,10 +2,12 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import type { UKCTrialReportContext } from '@/lib/reports/types';
+import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { resolveTrialOfficials } from './useTrialOfficials';
 
 /**
- * MYK9-828: the UKC Trial Report's Event Chairperson / Event Secretary blocks,
+ * MYK9-828, MYK9-3829: what the UKC forms print beyond the replicated show data. The judge's
+ * books and score sheets take the club number and judge numbers; the UKC Trial Report's Event Chairperson / Event Secretary blocks,
  * and its City/State/Club ID fields, are not on `ReportProps.trial` or `Show`
  * — they need a show/club/officials/people read of their own. This is
  * online-only (like `useEntryFormData`'s secretary read): a failed or offline
@@ -13,10 +15,44 @@ import { resolveTrialOfficials } from './useTrialOfficials';
  * report failing.
  */
 
-async function fetchUKCTrialReportContext(showId: string): Promise<UKCTrialReportContext> {
-  const [showRead, officialsRead] = await Promise.all([
+type ReportJudge = Pick<ShowJudgeAssignment, 'judgeId' | 'judgeName'>;
+
+/** UKC judge numbers by name; a name two numbers answer to is left out rather than guessed. */
+async function readJudgeNumbers(judges: readonly ReportJudge[]): Promise<Record<string, string>> {
+  const read = await supabase
+    .from('judge_qualifications')
+    .select('person_id, judge_number')
+    .eq('organization', 'UKC')
+    .in(
+      'person_id',
+      judges.map(judge => judge.judgeId)
+    );
+  if (read.error) throw read.error;
+
+  const rows = (read.data ?? []) as Array<{ person_id: string; judge_number: string | null }>;
+  const byName = new Map<string, Set<string>>();
+  for (const judge of judges) {
+    const numbers = byName.get(judge.judgeName.trim()) ?? new Set<string>();
+    const number = rows.find(r => r.person_id === judge.judgeId && r.judge_number?.trim());
+    numbers.add(number?.judge_number?.trim() ?? '');
+    byName.set(judge.judgeName.trim(), numbers);
+  }
+  return Object.fromEntries(
+    [...byName].flatMap(([name, numbers]) => {
+      const [only] = numbers;
+      return numbers.size === 1 && only ? [[name, only]] : [];
+    })
+  );
+}
+
+async function fetchUKCTrialReportContext(
+  showId: string,
+  judges: readonly ReportJudge[]
+): Promise<UKCTrialReportContext> {
+  const [showRead, officialsRead, judgeNumbers] = await Promise.all([
     supabase.from('shows').select('city, state, club_id').eq('id', showId).maybeSingle(),
     supabase.rpc('get_show_officials', { p_show_id: showId }),
+    judges.length > 0 ? readJudgeNumbers(judges) : undefined,
   ]);
   // MYK9-828 review: supabase-js reports a network/RLS/RPC failure as
   // `{error}`, not a throw. Left unchecked, a transient failure resolves as a
@@ -47,17 +83,23 @@ async function fetchUKCTrialReportContext(showId: string): Promise<UKCTrialRepor
     venueCity: (showRead.data as { city: string | null } | null)?.city ?? null,
     venueState: (showRead.data as { state: string | null } | null)?.state ?? null,
     clubNumber,
+    ...(judgeNumbers ? { judgeNumbers } : {}),
     ...officials,
   };
 }
 
 export function useUKCTrialReportContext(
   showId: string | undefined,
-  enabled: boolean
+  enabled: boolean,
+  judges: readonly ReportJudge[] = []
 ): UseQueryResult<UKCTrialReportContext> {
   return useQuery({
-    queryKey: [...queryKeys.showOfficialsReports(showId ?? ''), 'ukc'],
-    queryFn: () => fetchUKCTrialReportContext(showId!),
+    queryKey: [
+      ...queryKeys.showOfficialsReports(showId ?? ''),
+      'ukc',
+      judges.map(judge => judge.judgeId).sort(),
+    ],
+    queryFn: () => fetchUKCTrialReportContext(showId!, judges),
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.moderate,
   });

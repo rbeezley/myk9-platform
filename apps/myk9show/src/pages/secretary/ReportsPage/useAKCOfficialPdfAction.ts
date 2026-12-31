@@ -297,7 +297,7 @@ export function useAKCOfficialPdfAction({
       const { buildOfficialPdfBytes } =
         await import('@/features/organization-forms/officialPdfDownload');
       // One file per copy, so each judge's report stays fillable.
-      const copies = officialPdfCopies(officialPdfConfig, officialPdfProps);
+      const copies = officialPdfCopies(officialPdfConfig, officialPdfProps, classId);
       // An event-wide form splits by trials, not by judge, so its files are numbered.
       const numbered = officialPdfConfig.showWide === true && copies.length > 1;
       for (const [index, copy] of copies.entries()) {
@@ -316,7 +316,7 @@ export function useAKCOfficialPdfAction({
     } finally {
       setIsDownloadingOfficialPdf(false);
     }
-  }, [officialPdfConfig, officialPdfProps]);
+  }, [classId, officialPdfConfig, officialPdfProps]);
 
   const handleOfficialEntryPdfDownload = useCallback(async () => {
     if (dogId !== 'all' && (!officialEntryPdfDog || !officialEntryPdfValues)) {

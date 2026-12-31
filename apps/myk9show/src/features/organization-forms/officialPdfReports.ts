@@ -23,6 +23,8 @@ import {
 
 // Loaded on demand: the drawn forms bring pdf-lib, which the Reports page keeps out of its bundle.
 const loadAscaTrialForms = () => import('./ascaScentDetectionTrialForms');
+const loadUKCJudgesBook = () => import('./ukcNoseworkJudgesBook');
+const loadUKCScoreSheet = () => import('./ukcNoseworkScoreSheet');
 
 type ReportIdWithOfficialPdf =
   | 'akc-judge-report'
@@ -53,6 +55,8 @@ export interface OfficialPdfReportConfig {
   copies?: (props: ReportProps) => ReportProps[];
   /** MYK9-3683: a form with no fillable fields, drawn onto the official page. */
   draw?: (templateBytes: Uint8Array, props: ReportProps) => Promise<Uint8Array>;
+  /** MYK9-3829: with a class picked, the form carries only that class's dogs. */
+  followsClass?: boolean;
   /** MYK9-3683: one form for the whole event, so it is built from show-wide props. */
   showWide?: boolean;
   templateId: OrganizationFormTemplateId;
@@ -80,7 +84,8 @@ const UKC_TRIAL_REPORT_CONFIG = {
 
 const UKC_JUDGES_BOOK_ELEMENT_CONFIG = {
   actionLabel: 'Download UKC Element Judges Book PDF',
-  downloadMode: 'static',
+  draw: async (templateBytes: Uint8Array, props: ReportProps) =>
+    (await loadUKCJudgesBook()).buildUKCNoseworkJudgesBookPdf(templateBytes, props, 'element'),
   filenamePrefix: 'ukc-element-judges-book',
   templateId: 'ukc-nosework-judges-book-element',
   values: emptyPdfValues,
@@ -88,7 +93,12 @@ const UKC_JUDGES_BOOK_ELEMENT_CONFIG = {
 
 const UKC_JUDGES_BOOK_HANDLER_DISCRIMINATION_CONFIG = {
   actionLabel: 'Download UKC Handler Discrimination Judges Book PDF',
-  downloadMode: 'static',
+  draw: async (templateBytes: Uint8Array, props: ReportProps) =>
+    (await loadUKCJudgesBook()).buildUKCNoseworkJudgesBookPdf(
+      templateBytes,
+      props,
+      'handler-discrimination'
+    ),
   filenamePrefix: 'ukc-handler-discrimination-judges-book',
   templateId: 'ukc-nosework-judges-book-handler-discrimination',
   values: emptyPdfValues,
@@ -96,8 +106,10 @@ const UKC_JUDGES_BOOK_HANDLER_DISCRIMINATION_CONFIG = {
 
 const UKC_TRIAL_SCORE_SHEET_CONFIG = {
   actionLabel: 'Download UKC Trial Score Sheet PDF',
-  downloadMode: 'static',
+  draw: async (templateBytes: Uint8Array, props: ReportProps) =>
+    (await loadUKCScoreSheet()).buildUKCNoseworkScoreSheetPdf(templateBytes, props),
   filenamePrefix: 'ukc-trial-score-sheet',
+  followsClass: true,
   templateId: 'ukc-nosework-trial-score-sheet',
   values: emptyPdfValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -234,9 +246,14 @@ export function getOfficialPdfMissingFieldLabels(reportId: string, props: Report
 
 export function officialPdfCopies(
   config: OfficialPdfReportConfig,
-  props: ReportProps
+  props: ReportProps,
+  classId = 'all'
 ): ReportProps[] {
-  return config.copies?.(props) ?? [props];
+  const selected =
+    config.followsClass && classId !== 'all'
+      ? { ...props, entries: props.entries.filter(entry => entry.classId === classId) }
+      : props;
+  return config.copies?.(selected) ?? [selected];
 }
 
 export function buildOfficialPdfFilename(

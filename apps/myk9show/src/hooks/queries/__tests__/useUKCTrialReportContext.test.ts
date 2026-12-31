@@ -174,6 +174,38 @@ describe('useUKCTrialReportContext', () => {
     expect(result.current.data).toBeUndefined();
   });
 
+  it('reads UKC judge numbers by name, leaving out a name two numbers answer to', async () => {
+    const qualifications = tableStub({
+      data: [
+        { person_id: 'j1', judge_number: '9876' },
+        { person_id: 'j2', judge_number: '1111' },
+        { person_id: 'j3', judge_number: '2222' },
+      ],
+    });
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'shows') {
+        return tableStub({ data: { city: null, state: null, club_id: null } });
+      }
+      if (table === 'judge_qualifications') return qualifications;
+      if (table === 'people') return tableStub({ data: [] });
+      throw new Error(`Unexpected table: ${table}`);
+    });
+    rpcMock.mockResolvedValue({ data: [], error: null });
+    const judges = [
+      { judgeId: 'j1', judgeName: 'Jamie Judge' },
+      { judgeId: 'j2', judgeName: 'Pat Twin' },
+      { judgeId: 'j3', judgeName: 'Pat Twin' },
+    ];
+
+    const { result } = renderHook(() => useUKCTrialReportContext('show-1', true, judges), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(qualifications.eq).toHaveBeenCalledWith('organization', 'UKC');
+    expect(result.current.data?.judgeNumbers).toEqual({ 'Jamie Judge': '9876' });
+  });
+
   it('picks the same official every time when a show names more than one per role', async () => {
     fromMock.mockImplementation((table: string) => {
       if (table === 'shows') {

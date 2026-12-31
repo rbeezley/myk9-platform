@@ -12,7 +12,14 @@ import { isShowWideOfficialPdfReport } from '@/features/organization-forms/offic
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import { useAKCOfficialPdfAction } from './useAKCOfficialPdfAction';
 
-const UKC_TRIAL_REPORT_TYPES = new Set(['ukc-nosework-trial-report', 'trial-secretary-report']);
+// The UKC forms that print the club number, officials or judge numbers.
+const UKC_CONTEXT_REPORT_TYPES = new Set([
+  'ukc-nosework-trial-report',
+  'trial-secretary-report',
+  'ukc-nosework-judges-book-element',
+  'ukc-nosework-judges-book-handler-discrimination',
+  'ukc-nosework-trial-score-sheet',
+]);
 
 // The non-UKC forms that print the named officials (MYK9-1386, MYK9-3683).
 // 'trial-secretary-report' also serves UKC, which reads them through the UKC context above.
@@ -58,7 +65,8 @@ export function useOfficialReportDownload(input: {
 
   const ukcTrialReportContextQuery = useUKCTrialReportContext(
     show?.id,
-    UKC_TRIAL_REPORT_TYPES.has(reportType) && selectedTrialIsUKC
+    UKC_CONTEXT_REPORT_TYPES.has(reportType) && selectedTrialIsUKC,
+    show?.assignedJudges
   );
 
   const officialsQuery = useTrialOfficials(
@@ -138,7 +146,7 @@ export function useOfficialReportDownload(input: {
     officialPdfProps,
     officialClassPdfProps,
     ukcTrialReportContextLoading:
-      UKC_TRIAL_REPORT_TYPES.has(reportType) &&
+      UKC_CONTEXT_REPORT_TYPES.has(reportType) &&
       selectedTrialIsUKC &&
       ukcTrialReportContextQuery.isFetching,
     // MYK9-3513: isFetching, so a re-read after an officials save is not downloaded over.

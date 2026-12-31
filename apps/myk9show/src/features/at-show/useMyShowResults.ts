@@ -12,6 +12,7 @@ type OwnResultsData = {
   results: ReadonlyMap<string, OwnShowResult>;
   serverConfirmed: boolean;
   classIds: ReadonlySet<string>;
+  ranClassIds: ReadonlySet<string>;
 };
 
 type OwnRow = {
@@ -60,16 +61,22 @@ export function useMyShowResultsRead(showId: string | undefined): {
     const wasCached = queryClient.getQueryData(queryKey) !== undefined;
     let entries: ReplicatedEntry[] | null = null;
     let classes: ReplicatedClass[] | null = null;
+    // No server answer to hold on to (the read failed, or fell back to the replica): any signal
+    // is worth another try.
+    const unanswered = () => {
+      const state = queryClient.getQueryState<OwnResultsData>(queryKey);
+      return state?.status === 'error' || state?.data?.serverConfirmed === false;
+    };
 
     const onRows = (changed: (scope: Parameters<typeof ownEntriesSignature>[1]) => boolean) => {
       const data = queryClient.getQueryData<OwnResultsData>(queryKey);
-      // No server answer to hold on to: any signal is worth another try.
-      if (data && !data.serverConfirmed) return refresh();
+      if (unanswered()) return refresh();
       const scope = {
         showId,
         personId,
         entryIds: new Set(data?.results.keys()),
         classIds: data?.classIds ?? new Set<string>(),
+        ranClassIds: data?.ranClassIds ?? new Set<string>(),
       };
       if (changed(scope)) refresh();
     };
@@ -78,7 +85,7 @@ export function useMyShowResultsRead(showId: string | undefined): {
       const previous = entries;
       entries = next;
       if (previous === null) {
-        if (wasCached) refresh();
+        if (wasCached || unanswered()) refresh();
         return;
       }
       onRows(scope => ownEntriesSignature(previous, scope) !== ownEntriesSignature(next, scope));
@@ -108,9 +115,11 @@ export function useMyShowResultsRead(showId: string | undefined): {
         source === 'confirmed' || source === 'confirmed-move-up-link-unavailable';
       const results = new Map<string, OwnShowResult>();
       const classIds = new Set<string>();
+      const ranClassIds = new Set<string>();
       for (const row of (rows ?? []) as OwnRow[]) {
         if (!row.id || row.show_id !== showId) continue;
         if (row.class_id) classIds.add(row.class_id);
+        if (row.class_id && row.is_scored === true) ranClassIds.add(row.class_id);
         results.set(row.id, {
           isScored: row.is_scored === true,
           resultStatus: row.result_status ?? null,
@@ -126,7 +135,7 @@ export function useMyShowResultsRead(showId: string | undefined): {
           dogCoOwnerId: row.dog?.co_owner_id,
         });
       }
-      return { results, serverConfirmed, classIds };
+      return { results, serverConfirmed, classIds, ranClassIds };
     },
     enabled: !!personId && !!showId,
     retry: 1,

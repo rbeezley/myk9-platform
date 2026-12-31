@@ -14,6 +14,8 @@ export interface OwnShowScope {
   /** From the account read: it also knows co-owned dogs, and rows the replica does not hold. */
   entryIds: ReadonlySet<string>;
   classIds: ReadonlySet<string>;
+  /** Classes the read says an own dog has run in, which the replica may not hold. */
+  ranClassIds: ReadonlySet<string>;
 }
 
 const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
@@ -38,7 +40,7 @@ export function ownClassesSignature(
   entries: readonly ReplicatedEntry[],
   scope: OwnShowScope
 ): string {
-  const ran = new Set<string>();
+  const ran = new Set(scope.ranClassIds);
   const classIds = new Set(scope.classIds);
   for (const entry of entries) {
     if (entry.showId !== scope.showId || !entry.classId || !isOwnEntry(entry, scope)) continue;

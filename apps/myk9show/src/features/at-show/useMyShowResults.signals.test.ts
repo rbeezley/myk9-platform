@@ -42,9 +42,9 @@ const emit = (table: 'entries' | 'classes', rows: unknown[]) =>
     listeners[table](rows);
   });
 
-async function mountRead(source = 'confirmed') {
+async function mountRead(source = 'confirmed', row: Record<string, unknown> = {}) {
   getUserEntries.mockResolvedValue({
-    data: [{ id: 'e1', show_id: 'show-1', class_id: 'c1' }],
+    data: [{ id: 'e1', show_id: 'show-1', class_id: 'c1', ...row }],
     error: null,
     source,
   });
@@ -115,8 +115,38 @@ describe('useMyShowResults re-reads only for this person (MYK9-3861)', () => {
 
   it('retries on any signal while the server has not answered', async () => {
     await mountRead('replica-after-error');
+    const calls = getUserEntries.mock.calls.length;
     await emit('entries', [theirs, mine]);
+    await waitFor(() => expect(getUserEntries.mock.calls.length).toBeGreaterThan(calls));
+  });
+
+  it('retries on a signal after a read that failed outright', async () => {
+    getUserEntries.mockResolvedValue({ data: [], error: new Error('boom'), source: 'confirmed' });
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
+    renderHook(() => useMyShowResults('show-1'), { wrapper });
+    // The hook's own single retry, then the query stands in error.
+    await waitFor(
+      () =>
+        expect(client.getQueryState(['at-show', 'my-results', 'person-1', 'show-1'])?.status).toBe(
+          'error'
+        ),
+      { timeout: 5000 }
+    );
+    const calls = getUserEntries.mock.calls.length;
+
+    await emit('entries', [mine]);
+
+    await waitFor(() => expect(getUserEntries.mock.calls.length).toBeGreaterThan(calls));
+  });
+
+  it('follows the dog count of a class the read says my dog ran in, replica or not', async () => {
+    await mountRead('confirmed', { is_scored: true });
+    await emit('entries', []);
     await waitFor(() => expect(getUserEntries).toHaveBeenCalledTimes(2));
+    await emit('classes', [{ ...myClass, scoredCount: 2 }, otherClass]);
+    await waitFor(() => expect(getUserEntries).toHaveBeenCalledTimes(3));
   });
 
   it('re-reads an answer cached from before this mount', async () => {

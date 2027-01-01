@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ALLOW_PRODUCTION_FIXTURE_SIGN_IN,
@@ -63,6 +65,44 @@ describe('outboundProblem', () => {
     expect(outboundProblem('connected', 'connected')).toBeNull();
     expect(outboundProblem('connected', 'refused')).toMatch(/would prove nothing/);
     expect(outboundProblem('connected', 'unknown')).toMatch(/would prove nothing/);
+  });
+});
+
+describe('the job’s closed network', () => {
+  // The script is run as written, with a `sudo` that only records what it was asked to do.
+  function rulesFor(group: string): string[] {
+    const bin = mkdtempSync(join(tmpdir(), 'close-outbound-'));
+    const log = join(bin, 'sudo.log');
+    writeFileSync(join(bin, 'sudo'), `#!/bin/sh\necho "$*" >> '${log}'\n`, { mode: 0o755 });
+    execFileSync('bash', [resolve('../../scripts/ci/close-outbound-network.sh'), group], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    });
+    const lines = readFileSync(log, 'utf8').trim().split('\n');
+    rmSync(bin, { recursive: true, force: true });
+    return lines;
+  }
+
+  it('lets the group reach named loopback addresses and the resolver, and nothing else', () => {
+    const own = '-A OUTPUT -m owner --gid-owner some-job';
+    expect(rulesFor('some-job').filter(line => line.includes('tables'))).toEqual([
+      `iptables ${own} -o lo -d 127.0.0.1 -j ACCEPT`,
+      `iptables ${own} -o lo -p udp --dport 53 -j ACCEPT`,
+      `iptables ${own} -o lo -p tcp --dport 53 -j ACCEPT`,
+      `iptables ${own} -j REJECT`,
+      `ip6tables ${own} -o lo -d ::1 -j ACCEPT`,
+      `ip6tables ${own} -j REJECT`,
+    ]);
+  });
+
+  it.each([
+    ['landing-capture', 'landing-capture.yml'],
+    ['people-directory-offline', 'people-directory-offline.yml'],
+  ])('is the one %s uses, and runs again when it changes', (group, file) => {
+    const workflow = readFileSync(resolve('../../.github/workflows', file), 'utf8');
+    expect(workflow).toContain(`bash ../../scripts/ci/close-outbound-network.sh ${group}\n`);
+    expect(workflow).toContain("- 'scripts/ci/close-outbound-network.sh'");
+    // A rule written in the workflow itself could open what the script closes.
+    expect(workflow).not.toMatch(/-A OUTPUT/);
   });
 });
 
@@ -195,18 +235,14 @@ describe('the capture spec and its job', () => {
   });
 
   it('closes the network for both address families before the control and the capture', () => {
-    const rule = workflow.indexOf('-m owner --gid-owner landing-capture -j REJECT');
+    const rule = workflow.indexOf(
+      'bash ../../scripts/ci/close-outbound-network.sh landing-capture'
+    );
     const control = workflow.indexOf('capture/egressProbe.ts open');
     const confined = workflow.indexOf(
       "sg landing-capture -c 'pnpm exec tsx src/test/e2e/capture/egressProbe.ts closed'"
     );
     const capture = workflow.indexOf("'pnpm exec playwright test --config=playwright.ci.config.ts");
-    expect(workflow).toMatch(/for firewall in iptables ip6tables; do/);
-    // The one thing the group is let through to is the loopback interface.
-    const accepts = workflow.split('\n').filter(line => line.includes('-j ACCEPT'));
-    expect(accepts.map(line => line.trim())).toEqual([
-      'sudo "$firewall" -A OUTPUT -m owner --gid-owner landing-capture -o lo -j ACCEPT',
-    ]);
     // The job makes its own account passwords and is given none of the repository's.
     expect(workflow).not.toMatch(/secrets\.E2E_/);
     expect(workflow).toMatch(/value="Job-\$\(openssl rand -hex 16\)-9a"/);
@@ -274,6 +310,7 @@ describe('the capture spec and its job', () => {
       'apps/myk9show/playwright.ci.config.ts',
       'scripts/qa/isolated-e2e-lifecycle.ts',
       'supabase/seed-demo.sql',
+      'scripts/ci/close-outbound-network.sh',
     ]);
     for (const path of paths.filter(path => !path.includes('*'))) {
       expect(existsSync(resolve(app, '../..', path)), path).toBe(true);

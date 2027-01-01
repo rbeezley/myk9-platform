@@ -6,6 +6,7 @@ import { sortByExhibitorOrder } from '../paper-scoring-types';
 import { nextUnscoredAfter } from '../paperScoresheetHelpers';
 import type { ScoresheetSportType } from '@myk9/scoring-ui';
 import type { ScoringEntry } from '../types';
+import type { PaperDraftStore } from '../hooks/usePaperDrafts';
 import type { DeskTimeRule, SessionSettings } from '../paper-scoring-types';
 
 interface SplitPanelViewProps {
@@ -18,9 +19,12 @@ interface SplitPanelViewProps {
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   onFormClose?: (() => void) | undefined;
-  onDraftChange?: ((entry: ScoringEntry | null) => void) | undefined;
-  /** A dog listed only for its unsaved input: not part of the class's progress. */
-  heldEntryId?: string | undefined;
+  /** Keeps each dog's unsaved input while its form is away. */
+  drafts?: PaperDraftStore | undefined;
+  /** Dogs listed only for their unsaved input: not part of the class's progress. */
+  heldIds?: ReadonlySet<string> | undefined;
+  /** Dogs with something entered and not saved. */
+  draftIds?: ReadonlySet<string> | undefined;
   /** Dogs whose score has not reached the server. */
   unsentIds?: ReadonlySet<string> | undefined;
   isSaving: boolean;
@@ -38,16 +42,17 @@ export function SplitPanelView({
   onClearResult,
   onFormOpen,
   onFormClose,
-  onDraftChange,
-  heldEntryId,
+  drafts,
+  heldIds,
   unsentIds,
+  draftIds,
   isSaving,
   timeRule,
   sportType,
 }: SplitPanelViewProps) {
   const sorted = useMemo(() => sortByExhibitorOrder(entries), [entries]);
   const selectedEntry = sorted.find(e => e.entryId === selectedEntryId) ?? null;
-  const inClass = sorted.filter(entry => entry.entryId !== heldEntryId);
+  const inClass = sorted.filter(entry => !heldIds?.has(entry.entryId));
   const allEntriesScored = inClass.length > 0 && inClass.every(entry => entry.isScored);
 
   return (
@@ -60,6 +65,7 @@ export function SplitPanelView({
             isActive={entry.entryId === selectedEntryId}
             showPlacement={allEntriesScored}
             notSent={unsentIds?.has(entry.entryId)}
+            notSaved={draftIds?.has(entry.entryId)}
             onClick={() => onSelectEntry(entry.entryId)}
           />
         ))}
@@ -75,9 +81,9 @@ export function SplitPanelView({
             onClearResult={onClearResult}
             onFormOpen={onFormOpen}
             onFormClose={onFormClose}
-            onDraftChange={onDraftChange}
+            drafts={drafts}
             onClose={() => onSelectEntry(null)}
-            hasNext={nextUnscoredAfter(entries, selectedEntry.entryId) !== null}
+            hasNext={nextUnscoredAfter(inClass, selectedEntry.entryId) !== null}
             isSaving={isSaving}
             timeRule={timeRule}
             sportType={sportType}

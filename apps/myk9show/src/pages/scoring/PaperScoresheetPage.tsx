@@ -42,7 +42,7 @@ import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
 import { useSaveError } from './hooks/useSaveError';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 import { usePaperLiveSync } from './hooks/usePaperLiveSync';
-import { useHeldDraft } from './hooks/useHeldDraft';
+import { usePaperDrafts } from './hooks/usePaperDrafts';
 import { useUnsentEntries } from './hooks/useUnsentEntries';
 import { UnsentScoresNote } from './components/UnsentScoresNote';
 import { SaveErrorBanner } from './components/SaveErrorBanner';
@@ -231,7 +231,7 @@ export function PaperScoresheetPage() {
   const maxTimeGate = useDeskMaxTimeGate(classId, breadcrumb.showId, !isLoading && !error);
 
   usePaperLiveSync(showId);
-  const { listed, draft, setDraft, heldEntryId } = useHeldDraft(entries);
+  const { listed, heldIds, draftIds, store: drafts } = usePaperDrafts(classId, entries);
   const { unsent, unsentIds, hasRefused } = useUnsentEntries(listed);
 
   const userId = user?.id ?? 'anonymous';
@@ -258,9 +258,9 @@ export function PaperScoresheetPage() {
     if (!entries.some(entry => entry.entryId === requestedEntryId)) return;
     appliedRequestRef.current = requestedEntryId;
     // Arriving late, it does not take over a form with something typed (MYK9-3833).
-    if (draft && draft.entryId !== requestedEntryId) return;
+    if (onScreenEntryId !== requestedEntryId && drafts.get(onScreenEntryId ?? '')) return;
     scoring.selectEntry(requestedEntryId);
-  }, [draft, entries, requestedEntryId, scoring]);
+  }, [drafts, entries, onScreenEntryId, requestedEntryId, scoring]);
 
   useEffect(() => {
     const pending = pendingAdvanceRef.current;
@@ -455,9 +455,10 @@ export function PaperScoresheetPage() {
         ) : scoring.mode === 'split' ? (
           <SplitPanelView
             entries={listed}
-            heldEntryId={heldEntryId}
+            heldIds={heldIds}
             unsentIds={unsentIds}
-            onDraftChange={setDraft}
+            draftIds={draftIds}
+            drafts={drafts}
             settings={scoring.sessionSettings}
             selectedEntryId={onScreenEntryId}
             onSelectEntry={scoring.selectEntry}
@@ -473,8 +474,8 @@ export function PaperScoresheetPage() {
         ) : (
           <SequentialView
             entries={listed}
-            heldEntryId={heldEntryId}
-            onDraftChange={setDraft}
+            heldIds={heldIds}
+            drafts={drafts}
             currentIndex={sequentialIndex}
             settings={scoring.sessionSettings}
             onNavigate={index => {

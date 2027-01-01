@@ -14,6 +14,7 @@ import {
 import { logger } from '@myk9/core';
 import { affectsClassEnrichment, invalidateClassEnrichment } from './classEnrichmentCache';
 import { clearHideCountsOwed } from './hideCountsOwed';
+import { completeClassByScores } from './classCompletionByScores';
 import { buildRingsideClassRpc, RINGSIDE_CLASS_RPC_KEYS } from './ringsideClassRpc';
 import {
   SET_CLASS_JUDGE_RPC,
@@ -178,6 +179,11 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
     } catch {
       return undefined;
     }
+  }
+
+  /** MYK9-3796: true when the queued scores will complete the class, so nothing is sent. */
+  async completeByScores(classId: string): Promise<boolean> {
+    return this.pickQueue ? completeClassByScores(this, this.pickQueue, classId) : false;
   }
 
   /**

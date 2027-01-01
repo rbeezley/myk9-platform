@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  refundedRemovalsText,
   summarizeShowDayReconciliation,
   type DeskCollectionWindow,
   type ShowDayReconciliationEntry,
@@ -129,14 +130,81 @@ describe('summarizeShowDayReconciliation', () => {
 
   it('totals already-refunded removals separately', () => {
     const summary = summarizeShowDayReconciliation(
-      [{ id: 'refunded', entry_fee: '40', entry_status: 'withdrawn', payment_status: 'Refunded' }],
+      [
+        {
+          id: 'refunded',
+          entry_fee: '40',
+          entry_status: 'withdrawn',
+          payment_status: 'Refunded',
+          refund_amount: '40.00',
+        },
+      ],
       WINDOW
     );
 
     expect(summary.removals.removed).toBe(1);
     expect(summary.refundedCount).toBe(1);
     expect(summary.refundedAmount).toBe(40);
+    expect(summary.refundedWithoutAmountCount).toBe(0);
     expect(summary.refundReviewCount).toBe(0);
+  });
+
+  // MYK9-3898: a card refund of part of the fee still stamps the entry 'refunded'.
+  it('adds what a partial card refund returned, not the whole entry fee', () => {
+    const summary = summarizeShowDayReconciliation(
+      [
+        {
+          id: 'partial',
+          entry_fee: 50,
+          entry_status: 'scratched',
+          payment_status: 'refunded',
+          payment_method: 'online',
+          refund_amount: 15,
+          refunded_at: AT_SHOW,
+        },
+      ],
+      WINDOW
+    );
+
+    expect(summary.removals.pulled).toBe(1);
+    expect(summary.refundedCount).toBe(1);
+    expect(summary.refundedAmount).toBe(15);
+    expect(summary.refundReviewCount).toBe(0);
+    expect(refundedRemovalsText(summary)).toBe('$15.00 marked refunded.');
+  });
+
+  it('counts a refunded removal with no recorded amount without pricing it at its fee', () => {
+    const summary = summarizeShowDayReconciliation(
+      [
+        {
+          id: 'card',
+          entry_fee: 50,
+          entry_status: 'scratched',
+          payment_status: 'refunded',
+          refund_amount: '15.00',
+        },
+        // A desk refund marks every desk-paid entry on the form refunded, with no amount.
+        { id: 'desk', entry_fee: 40, entry_status: 'withdrawn', payment_status: 'refunded' },
+      ],
+      WINDOW
+    );
+
+    expect(summary.refundedCount).toBe(2);
+    expect(summary.refundedAmount).toBe(15);
+    expect(summary.refundedWithoutAmountCount).toBe(1);
+    expect(refundedRemovalsText(summary)).toBe(
+      '$15.00 marked refunded; 1 with no amount recorded.'
+    );
+  });
+
+  it('says no amount was recorded when no refunded removal has one', () => {
+    const summary = summarizeShowDayReconciliation(
+      [{ id: 'desk', entry_fee: 40, entry_status: 'withdrawn', payment_status: 'refunded' }],
+      WINDOW
+    );
+
+    expect(summary.refundedAmount).toBe(0);
+    expect(refundedRemovalsText(summary)).toBe('marked refunded, no amount recorded.');
   });
 
   it('normalizes payment status case for refund review', () => {

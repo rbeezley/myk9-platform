@@ -48,9 +48,12 @@ async function expectForbiddenPairsRefused(page: Page): Promise<void> {
 
     for (const { id, reason } of REFUSED) {
       await expect(chipById(page, `chip-${id}`)).toBeDisabled();
-      await expect(page.locator(`[id="chip-reason-${id}"]`)).toContainText(
-        new RegExp(`${reason}.*Not with Container Novice A`)
-      );
+      // One assertion for all three claims: on this class, with this wording, on screen.
+      await expect(
+        page
+          .locator(`[id="chip-reason-${id}"]`)
+          .filter({ hasText: new RegExp(`${reason}.*Not with Container Novice A`) })
+      ).toBeVisible();
     }
   } finally {
     if ((await picked.count()) > 0) {

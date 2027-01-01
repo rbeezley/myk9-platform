@@ -127,6 +127,34 @@ describe("UKC judge's books", () => {
     ]);
   });
 
+  it('prints the recorded run of a scored dog also marked pulled, with no place', async () => {
+    const pulled = { isScored: true, checkInStatus: 'pulled' } as const;
+    const pdf = await buildUKCNoseworkJudgesBookPdf(
+      await element(),
+      props([
+        // A device that has not synced the held ribbon still carries the old place.
+        entry({ ...pulled, resultText: 'qualified', searchTimeSeconds: 45.5, finalPlacement: 1 }),
+        entry({
+          id: 'e2',
+          armband: '102',
+          runOrder: 2,
+          ...pulled,
+          resultText: 'excused',
+          resultReason: 'Eliminated during search',
+        }),
+      ]),
+      'element'
+    );
+
+    const text = await drawn(pdf);
+    expect(text).toEqual(
+      expect.arrayContaining(['00:45.50', 'EX', '#102 Eliminated during search'])
+    );
+    expect(text).not.toContain('AB');
+    // The page number and page count are the only 1s: neither dog prints a place.
+    expect(text.filter(t => t === '1')).toHaveLength(2);
+  });
+
   it('prints what the phones recorded for the judge to check', async () => {
     const pdf = await buildUKCNoseworkJudgesBookPdf(
       await element(),

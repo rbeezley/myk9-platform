@@ -143,8 +143,19 @@ function at([left, right, baseline]: Line, text: string): Mark {
   return { text, span: [left, right], baseline };
 }
 
-function rowValues(entry: ReportEntry): Record<Column, string> {
+/**
+ * MYK9-3851: the book records what the judge saw, so a scored dog also marked pulled keeps its
+ * recorded run here. Reports elsewhere still call it absent.
+ */
+function bookOutcome(entry: ReportEntry): ReturnType<typeof reportEntryOutcome> {
   const outcome = reportEntryOutcome(entry);
+  if (outcome !== 'absent' || !entry.isScored) return outcome;
+  const run = reportEntryOutcome({ ...entry, checkInStatus: 'no-status' });
+  return run === 'unscored' ? outcome : run;
+}
+
+function rowValues(entry: ReportEntry): Record<Column, string> {
+  const outcome = bookOutcome(entry);
   const ran = entry.isScored && outcome !== 'absent';
   const placement = entry.finalPlacement ?? 0;
   return {
@@ -155,7 +166,11 @@ function rowValues(entry: ReportEntry): Record<Column, string> {
     fault: ran && (entry.totalFaults ?? 0) > 0 ? 'X' : '',
     time: ran && entry.searchTimeSeconds ? formatReportTime(entry.searchTimeSeconds) : '',
     nq: NQ_CODES[outcome] ?? '',
-    place: outcome === 'placed' && placement >= 1 && placement <= 4 ? String(placement) : '',
+    // A pulled dog's ribbon is held (MYK9-3790), whatever place a stale copy still carries.
+    place:
+      outcome === 'placed' && entry.checkInStatus !== 'pulled' && placement >= 1 && placement <= 4
+        ? String(placement)
+        : '',
   };
 }
 
@@ -177,7 +192,7 @@ const LINES_PER_PAGE = 28;
 /** "#12 reason" for each excused or disqualified dog; the book must carry every word. */
 function reasonsFor(rows: ReportEntry[]): string[] {
   return rows.flatMap(entry => {
-    const outcome = reportEntryOutcome(entry);
+    const outcome = bookOutcome(entry);
     const reason = entry.resultReason?.trim();
     return (outcome === 'excused' || outcome === 'disqualified') && reason
       ? [`#${armbandText(entry)} ${reason.replace(/\s+/g, ' ')}`]

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3163",
+  "kb": 6,
+  "reason": "Offline coin flips: the queued-flip, save and overlay code a secretary needs with no connection, so it has to be precached."
+}

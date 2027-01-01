@@ -101,7 +101,14 @@ export async function computeLocalPlacements(
   const classIds = new Set(replicated.map(entry => entry.classId));
   // No account, no queue of its own.
   const queuedFlips = userId === null ? [] : await queuedFlipsFor(classIds);
-  if (!hasState && !queuedFlips?.length && !(offline && unsyncedIds.size > 0)) return null;
+  // An unread queue (`null`) is not an empty one: a recorded flip may have a correction waiting.
+  const mayHoldFlip =
+    queuedFlips === null
+      ? replicated.some(
+          entry => numberField(entry, 'placementTiebreak', 'placement_tiebreak') !== null
+        )
+      : queuedFlips.length > 0;
+  if (!hasState && !mayHoldFlip && !(offline && unsyncedIds.size > 0)) return null;
 
   const [show, classes, trials, dogs] = await Promise.all([
     replicatedShowsTable.getShowById(showId).catch(() => null),

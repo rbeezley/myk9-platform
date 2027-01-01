@@ -51,7 +51,8 @@ export interface OverlayContext {
   state: LocalPlacementState;
   /**
    * Coin flips saved on this device and not yet sent, oldest first (MYK9-3163). `null` when the
-   * queue could not be read: a class this would place shows no placements and keeps its snapshot.
+   * queue could not be read: any class a flip could change (one holding unsent work, a snapshot or
+   * a recorded flip, which may have a correction waiting) shows no placements and records nothing.
    */
   queuedFlips: readonly QueuedCoinFlip[] | null;
 }
@@ -118,7 +119,11 @@ export function applyLocalPlacements(
   const snapshots: Record<string, ClassSnapshot> = {};
   for (const [classId, members] of byClass) {
     const holdsUnsent = context.offline && members.some(m => context.unsyncedIds.has(m.id));
-    const holdsFlip = flippedClasses.has(classId);
+    // With the queue unread, a recorded flip may have a correction waiting behind it.
+    const holdsFlip =
+      context.queuedFlips === null
+        ? members.some(m => m.tiebreak !== null)
+        : flippedClasses.has(classId);
     const waiting = Boolean(context.state.snapshots[classId]);
     if (!holdsUnsent && !holdsFlip && !waiting) continue;
     if (context.queuedFlips === null || members.some(m => !m.ruleKnown)) {

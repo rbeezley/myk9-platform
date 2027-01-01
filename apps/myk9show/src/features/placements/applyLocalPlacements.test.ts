@@ -209,4 +209,19 @@ describe('applyLocalPlacements with a coin flip waiting to be sent (MYK9-3163)',
     expect(placed(result, 'b')).toEqual([null, null]);
     expect(result.snapshots).toEqual({});
   });
+
+  // A synced class with no snapshot: only its recorded flip says a correction may be waiting.
+  it('hides a class with a recorded flip while the queue cannot be read, and no other', () => {
+    const result = applyLocalPlacements(
+      [
+        entry('a', { tiebreak: 1 }),
+        entry('b', { tiebreak: 2 }),
+        entry('c', { classId: 'class-2' }),
+      ],
+      { ...offline([], EMPTY_STATE, false), queuedFlips: null }
+    );
+    expect(placed(result, 'a')).toEqual([null, null]);
+    expect(result.placements.has('c')).toBe(false);
+    expect(result.snapshots).toEqual({});
+  });
 });

@@ -8,6 +8,7 @@ import { type RingsideReplication } from '@myk9/ringside';
 import { replicatedClassesTable, replicatedTrialsTable } from '@/services/replication';
 import { getTrialTimezone } from '@/features/registries';
 import { clockTimeToInstant } from '@/features/show-map/cockpit/cockpitTime';
+import { withDeviceFinish } from './deviceFinishedClass';
 import { toShowClassStatusWrite } from './ringsideClassStatusMap';
 
 /**
@@ -26,6 +27,9 @@ import { toShowClassStatusWrite } from './ringsideClassStatusMap';
 export function buildRingsideReplication(): RingsideReplication {
   return {
     updateClassStatus: async (classId, status, additionalFields) => {
+      // MYK9-3796: already Completed, or finished on this phone (the server completes it from the
+      // queued scores), so there is nothing to write.
+      if (status === 'completed' && (await readsCompleted(classId))) return;
       const { classStatus, ringPhase } = toShowClassStatusWrite(status);
       const ringPhaseTime =
         status === 'briefing'
@@ -50,6 +54,11 @@ export function buildRingsideReplication(): RingsideReplication {
       });
     },
   };
+}
+
+async function readsCompleted(classId: string): Promise<boolean> {
+  const cls = await replicatedClassesTable.get(classId);
+  return !!cls && (await withDeviceFinish(cls)).classStatus === 'completed';
 }
 
 /** "HH:MM" from a time input → the "HH:MM:SS" the `time` column stores. */

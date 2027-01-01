@@ -37,6 +37,8 @@ export interface AtShowClassGroup {
   nextUpByClassId: Map<string, AtShowNextUpPreview>;
   /** Replicated entries per class id, so a combined A & B card can merge both sections' queues. */
   entriesByClassId?: Map<string, ReplicatedEntry[]>;
+  /** MYK9-3796: classes whose status was set by hand, which this phone never reads as finished. */
+  handSetClassIds?: ReadonlySet<string>;
 }
 
 /** Render the class name from element + level (+ section). The '-' "no section" sentinel is handled by resolveClassSection inside composeClassTitle. */
@@ -232,7 +234,16 @@ export async function fetchAtShowClassList(showId: string): Promise<AtShowClassG
         return toClassEntry(cls, classEntriesForClass, favoriteClassIds);
       });
       classEntries.sort((a, b) => a.class_order - b.class_order);
-      return { trial, classes: classEntries, nextUpByClassId, entriesByClassId: entriesByClass };
+      const handSetClassIds = new Set(
+        classes.filter(cls => cls.statusSource === 'manual').map(cls => cls.id)
+      );
+      return {
+        trial,
+        classes: classEntries,
+        nextUpByClassId,
+        entriesByClassId: entriesByClass,
+        handSetClassIds,
+      };
     })
   );
 }

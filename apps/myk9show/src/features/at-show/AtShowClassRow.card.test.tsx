@@ -73,6 +73,16 @@ describe('upload indicator and Offline Scoring badge', () => {
     expect(screen.getByText('Offline Scoring')).toBeInTheDocument();
   });
 
+  // MYK9-3796: a class this phone finished reads Completed; the upload line says what waits.
+  it('reads Completed, with the upload line, for a finished class with scores queued', () => {
+    renderRow(classEntry({ class_status: 'completed', completed_count: 4 }), {
+      queuedScoreCount: 3,
+    });
+    expect(screen.getByText('3 scores not sent yet')).toBeInTheDocument();
+    expect(screen.getByText('Completed')).toBeInTheDocument();
+    expect(screen.queryByText('Offline Scoring')).not.toBeInTheDocument();
+  });
+
   it('uses the singular for one queued score', () => {
     renderRow(classEntry(), { queuedScoreCount: 1 });
     expect(screen.getByText('1 score not sent yet')).toBeInTheDocument();

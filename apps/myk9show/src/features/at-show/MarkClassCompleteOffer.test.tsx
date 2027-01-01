@@ -14,6 +14,13 @@ vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { MarkClassCompleteOffer } from './MarkClassCompleteOffer';
 
+// MYK9-3796: the rule has its own tests; here it is "finished on this phone" or not.
+const finished = vi.hoisted(() => new Set<string>());
+vi.mock('./deviceFinishedClass', () => ({
+  withDeviceFinish: async (cls: { id?: string }) =>
+    finished.has(cls.id ?? '') ? { ...cls, classStatus: 'completed', finishedOnDevice: true } : cls,
+}));
+
 const allScored = { pending: 0, completed: 6 };
 
 function renderOffer(
@@ -35,6 +42,7 @@ function renderOffer(
 
 describe('MarkClassCompleteOffer (MYK9-2013)', () => {
   beforeEach(() => {
+    finished.clear();
     classes.rows = {
       'class-1': { classStatus: 'in_progress', isScoringFinalized: false },
       'class-2': { classStatus: 'completed', isScoringFinalized: true },
@@ -52,6 +60,19 @@ describe('MarkClassCompleteOffer (MYK9-2013)', () => {
     await waitFor(() => expect(updateClassStatus).toHaveBeenCalledWith('class-1', 'completed'));
     expect(updateClassStatus).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it('says the class is completed, with no button, when scores still wait (MYK9-3796)', async () => {
+    finished.add('class-1');
+    classes.rows['class-1'] = {
+      id: 'class-1',
+      classStatus: 'in_progress',
+      isScoringFinalized: false,
+    } as never;
+    renderOffer(['class-1'], { updateClassStatus: vi.fn(async () => {}) });
+
+    expect(await screen.findByText('Class completed. Scores still to send.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Mark class complete' })).not.toBeInTheDocument();
   });
 
   it('on a combined list writes only the section still open', async () => {

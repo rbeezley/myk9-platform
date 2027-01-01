@@ -14,6 +14,7 @@ import {
   replicatedShowsTable,
   replicatedTrialsTable,
 } from '@/services/replication';
+import { useDeviceFinishedGroups } from './useDeviceFinishedGroups';
 import {
   areAtShowEntryCountsKnown,
   fetchAtShowClassList,
@@ -155,7 +156,8 @@ export function useAtShowClassList(showId: string | undefined): UseAtShowClassLi
   // Keyed off the query data (not a `?? []` fallback) so the merged map keeps a
   // stable identity across renders where nothing refetched.
   const groupsData = groupsQuery.data;
-  const groups = useMemo(() => groupsData ?? [], [groupsData]);
+  const storedGroups = useMemo(() => groupsData ?? [], [groupsData]);
+  const groups = useDeviceFinishedGroups(showId, storedGroups);
   const shouldCheckClassHydration =
     !!showId && groupsData !== undefined && !groupsData.some(group => group.classes.length > 0);
   const classStructureKey = groupsData

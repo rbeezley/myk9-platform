@@ -39,23 +39,26 @@ export function PaymentOptionCard<T extends string>({
       aria-pressed={selected}
       onClick={() => onSelect(value)}
       className={cn(
-        'relative w-full rounded-lg border-2 p-4 text-left transition-all duration-150',
+        'relative w-full rounded-lg border-2 p-[12px] text-left sm:p-4 transition-all duration-150',
+        // MYK9-3894: the row below stacks on the card's own width, in rem, so it follows text size.
+        '[container-type:inline-size]',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         selected
           ? 'border-primary bg-primary/5 shadow-sm'
           : 'border-border bg-card hover:border-muted-foreground/40 hover:bg-accent/50'
       )}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 [@container(max-width:14rem)]:flex-col [@container(max-width:14rem)]:items-start">
         <div
           className={cn(
             'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors',
+            '[@container(max-width:14rem)]:hidden',
             selected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
           )}
         >
           <Icon className="h-5 w-5" />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 break-words [@container(max-width:14rem)]:w-full">
           {badge ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-foreground">{title}</span>
@@ -69,6 +72,7 @@ export function PaymentOptionCard<T extends string>({
         <div
           className={cn(
             'flex h-5 w-5 shrink-0 items-center justify-center transition-colors',
+            '[@container(max-width:14rem)]:order-first',
             selected ? 'text-primary' : 'text-muted-foreground'
           )}
         >

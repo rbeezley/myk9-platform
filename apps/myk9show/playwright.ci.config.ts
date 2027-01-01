@@ -176,6 +176,9 @@ const REGRESSION_SPECS = [
   // 375x812, 768x850 and 1366x850, with one compact stepper (MYK9-2990). jsdom cannot measure.
   '**/registrationClassStepPhone.spec.ts',
   '**/registrationDogStepPhone.spec.ts',
+  // Exhibitor-authed, writes blocked: payment options stay readable at 150% and 200% text on a
+  // phone (MYK9-3894). jsdom cannot measure.
+  '**/registrationPaymentOptionPhone.spec.ts',
   // Secretary-authed, writes nothing (every write is blocked or answered locally): Quick Create's
   // "Use This Person", the Dogs Added row's Remove and the step footer stay inside the slide-out at
   // 320/375/768/1280 (MYK9-1137). jsdom cannot measure layout.

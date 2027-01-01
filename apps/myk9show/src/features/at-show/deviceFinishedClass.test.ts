@@ -21,7 +21,12 @@ vi.mock('@/services/replication/unsentWork', () => ({
 }));
 
 import { buildRingsideReplication } from './ringsideCapabilities';
-import { isFinishedOnDevice, withDeviceFinish } from './deviceFinishedClass';
+import {
+  forgetDeviceFinishes,
+  isFinishedOnDevice,
+  subscribeDeviceFinish,
+  withDeviceFinish,
+} from './deviceFinishedClass';
 
 const scored = (id: string) => ({ id, classId: 'c1', isScored: true });
 const waiting = (entryId: string, state = 'waiting') => ({ entryId, state });
@@ -32,6 +37,7 @@ const complete = () => buildRingsideReplication().updateClassStatus('c1', 'compl
 describe('a class finished on this phone (MYK9-3796)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forgetDeviceFinishes();
     mocks.updateClass.mockResolvedValue(undefined);
     mocks.getClass.mockResolvedValue(openClass);
     mocks.getEntriesByClass.mockResolvedValue([scored('e1'), scored('e2')]);
@@ -82,6 +88,31 @@ describe('a class finished on this phone (MYK9-3796)', () => {
     });
   });
 
+  // The class row downloads a moment after the last score uploads.
+  it('stays Completed once the scores are sent, until a dog is without a result', async () => {
+    await withDeviceFinish(openClass);
+    mocks.readDeviceUnsentWork.mockResolvedValue({ scores: [] });
+    await expect(withDeviceFinish(openClass)).resolves.toMatchObject({ classStatus: 'completed' });
+
+    mocks.getEntriesByClass.mockResolvedValue([scored('e1'), scored('e2'), { id: 'e3' }]);
+    await expect(withDeviceFinish(openClass)).resolves.toBe(openClass);
+  });
+
+  it('gives that up when a score is refused', async () => {
+    await withDeviceFinish(openClass);
+    mocks.readDeviceUnsentWork.mockResolvedValue({ scores: [waiting('e2', 'refused')] });
+    await expect(withDeviceFinish(openClass)).resolves.toBe(openClass);
+  });
+
+  it('tells readers when the unsent queue changes', () => {
+    const listener = vi.fn();
+    const stop = subscribeDeviceFinish(listener);
+    window.dispatchEvent(new Event('replication:upload-complete'));
+    stop();
+    window.dispatchEvent(new Event('replication:upload-complete'));
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('never suppresses another status', async () => {
     await buildRingsideReplication().updateClassStatus('c1', 'in_progress');
     expect(mocks.updateClass).toHaveBeenCalledTimes(1);
@@ -89,7 +120,7 @@ describe('a class finished on this phone (MYK9-3796)', () => {
 
   it('leaves a cancelled class alone', () => {
     const facts = { expected: 2, accounted: 2, waiting: 1, refused: 0 };
-    expect(isFinishedOnDevice({ classStatus: 'cancelled' }, facts)).toBe(false);
-    expect(isFinishedOnDevice({ classStatus: 'in_progress' }, facts)).toBe(true);
+    expect(isFinishedOnDevice({ id: 'c1', classStatus: 'cancelled' }, facts)).toBe(false);
+    expect(isFinishedOnDevice({ id: 'c1', classStatus: 'in_progress' }, facts)).toBe(true);
   });
 });

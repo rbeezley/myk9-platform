@@ -5,20 +5,23 @@
  */
 import { useMemo } from 'react';
 import type { AtShowClassGroup } from './atShowClassListAdapter';
-import { isFinishedOnDevice } from './deviceFinishedClass';
+import { hasDeviceFinishes, isFinishedOnDevice } from './deviceFinishedClass';
 import { useClassScoreQueue, type ClassScoreQueue } from './useQueuedScoresByClass';
 
 export function applyDeviceFinish(
   groups: AtShowClassGroup[],
   { queued, refused }: ClassScoreQueue
 ): AtShowClassGroup[] {
-  if (queued.size === 0) return groups;
+  if (queued.size === 0 && !hasDeviceFinishes()) return groups;
   return groups.map(group => ({
     ...group,
     classes: group.classes.map(card =>
-      !group.handSetClassIds?.has(card.id) &&
       isFinishedOnDevice(
-        { classStatus: card.is_cancelled ? 'cancelled' : card.class_status },
+        {
+          id: card.id,
+          classStatus: card.is_cancelled ? 'cancelled' : card.class_status,
+          statusSource: group.handSetClassIds?.has(card.id) ? 'manual' : undefined,
+        },
         {
           expected: card.entry_count,
           accounted: card.completed_count,

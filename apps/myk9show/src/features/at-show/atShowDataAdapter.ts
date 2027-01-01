@@ -38,7 +38,7 @@ import {
 import { buildShowArmbandMaps, resolveEntryArmband } from '@/features/_shared/entryArmband';
 import type { ShowChangeSignal } from '@/features/show-live-sync/showChangeSignal';
 import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
-import { withDeviceFinish } from './deviceFinishedClass';
+import { subscribeDeviceFinish, withDeviceFinish } from './deviceFinishedClass';
 import { buildRingsideStatusInfo, withCombinedStatusLabel } from './ringsideStatusInfo';
 import { scoresheetKeyForClass } from '@/pages/scoring/types';
 import { settleRingRestores } from '@/utils/checkInTransitions';
@@ -563,11 +563,13 @@ export function createAtShowDataDependencies(): Pick<
       const unsubscribeEntries = replicatedEntriesTable.subscribe(() => callback());
       const unsubscribeClasses = replicatedClassesTable.subscribe(() => callback());
       const unsubscribeArmbands = replicatedArmbandsTable.subscribe(() => callback());
+      const unsubscribeDeviceFinish = subscribeDeviceFinish(() => callback());
 
       return () => {
         unsubscribeEntries();
         unsubscribeClasses();
         unsubscribeArmbands();
+        unsubscribeDeviceFinish();
       };
     },
   };

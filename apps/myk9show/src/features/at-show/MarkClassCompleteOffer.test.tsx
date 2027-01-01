@@ -17,6 +17,7 @@ import { MarkClassCompleteOffer } from './MarkClassCompleteOffer';
 // MYK9-3796: the rule has its own tests; here it is "finished on this phone" or not.
 const finished = vi.hoisted(() => new Set<string>());
 vi.mock('./deviceFinishedClass', () => ({
+  subscribeDeviceFinish: () => () => {},
   withDeviceFinish: async (cls: { id?: string }) =>
     finished.has(cls.id ?? '') ? { ...cls, classStatus: 'completed', finishedOnDevice: true } : cls,
 }));

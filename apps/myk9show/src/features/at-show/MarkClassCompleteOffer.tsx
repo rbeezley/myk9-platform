@@ -14,7 +14,7 @@ import {
   shouldOfferMarkComplete,
   type ClassCompletionFields,
 } from './markClassComplete';
-import { withDeviceFinish } from './deviceFinishedClass';
+import { subscribeDeviceFinish, withDeviceFinish } from './deviceFinishedClass';
 
 export interface MarkClassCompleteOfferProps {
   classIds: readonly (string | undefined)[];
@@ -35,6 +35,7 @@ function useClassRows(classIds: readonly string[], version: unknown) {
     classes: [],
   });
   const [reads, setReads] = useState(0);
+  useEffect(() => subscribeDeviceFinish(() => setReads(n => n + 1)), []);
   useEffect(() => {
     let cancelled = false;
     void Promise.all(

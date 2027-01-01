@@ -9,7 +9,6 @@ import {
   createDog,
   updateDog,
   searchDogs,
-  getDogStatistics,
   getOwnedLiveDogsByPerson,
 } from '@/services/database/dogs';
 import { queryKeys, cacheStrategies } from '@/lib/queryClient';
@@ -161,22 +160,6 @@ export const useDogsSearchQuery = (searchTerm: string, enabled = true) => {
     },
     enabled: !!searchTerm && searchTerm.length >= 2 && !!personId && enabled,
     ...cacheStrategies.dynamic, // 1 minute stale for search results
-  });
-};
-
-// Get dog statistics for the current user
-export const useDogStatisticsQuery = () => {
-  const personId = useCurrentPersonId();
-
-  return useQuery({
-    queryKey: ['dogs', 'statistics', personId],
-    queryFn: async () => {
-      const { data, error } = await getDogStatistics(personId!);
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!personId,
-    ...cacheStrategies.static, // 30 minutes stale for statistics
   });
 };
 

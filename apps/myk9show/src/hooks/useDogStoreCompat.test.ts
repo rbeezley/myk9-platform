@@ -59,7 +59,6 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
   }),
   useCreateDogMutation: () => ({ mutateAsync: mockMutateAsync, isPending: false, error: null }),
   useDeleteDogMutation: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
-  useDogStatisticsQuery: () => ({ data: null, isLoading: false }),
 }));
 
 vi.mock('@/hooks/dogStoreCompatHelpers', () => ({

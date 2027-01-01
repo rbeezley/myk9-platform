@@ -110,7 +110,7 @@ describe('ComplimentaryPremiumSection', () => {
     const user = userEvent.setup();
     renderSection();
 
-    await user.type(await screen.findByLabelText(/expiration date/i), '2026-12-31');
+    await user.type(await screen.findByLabelText(/expiration date/i), futureDateInputValue());
     await user.type(screen.getByLabelText(/reason/i), 'thanks for testing');
     await user.click(screen.getByRole('button', { name: /grant complimentary premium/i }));
 

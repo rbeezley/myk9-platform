@@ -4,6 +4,7 @@ import { toLocalDateOnly } from '@/utils/date-format';
 import { getReportScopeSearchParams } from '@/lib/reports/reportScope';
 import type { ReportScope } from '@/lib/reports/types';
 
+import { ENTRY_DOG_PARAM, readEntryDogId } from '@/features/registration/entryDogContext';
 import { parseCockpitDays, serializeCockpitDays } from './cockpitDayFilter';
 import { parseCockpitStatuses, serializeCockpitStatuses } from './cockpitStatusFilter';
 import { parseCockpitList, serializeCockpitList } from './cockpitClassFilters';
@@ -94,6 +95,11 @@ export function writeCockpitUrlState(
   // exhibitors" on reopen/refresh.
   const requestedRosterView = previous.get('view')?.trim();
   if (requestedRosterView) params.set('view', requestedRosterView);
+
+  // MYK9-3730: the dog carried from "Enter a show" rides along, or the desk's own rewrite on
+  // opening takes away the "Enter <dog>" button above it.
+  const entryDogId = readEntryDogId(previous);
+  if (entryDogId) params.set(ENTRY_DOG_PARAM, entryDogId);
 
   // Select classes is a mode of this schedule (MYK9-1324): a day chip or a tick's rewrite must
   // not leave it, nor lose the `returnTo` its Done restores.

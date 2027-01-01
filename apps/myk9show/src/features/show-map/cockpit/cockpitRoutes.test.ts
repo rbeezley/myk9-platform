@@ -410,3 +410,17 @@ describe('resolveShowDeskReturn from the Needs Attention tab (MYK9-3254)', () =>
     expect(resolveShowDeskReturn('/shows/show-2/attention', 'show-1')).toBeNull();
   });
 });
+
+// MYK9-3730: the Show Desk rewrites its URL as it opens. Losing `dogId` there took
+// the "Enter <dog>" button away a moment after it appeared.
+describe('writeCockpitUrlState and a carried entry dog', () => {
+  it('keeps the dog when the desk focuses a class', () => {
+    const written = writeCockpitUrlState(new URLSearchParams('dogId=dog-1'), {
+      ...normalizeCockpitUrlState(new URLSearchParams()),
+      focusedClassId: 'class-1',
+    });
+
+    expect(written.get('dogId')).toBe('dog-1');
+    expect(written.get('focus')).toBe('class-1');
+  });
+});

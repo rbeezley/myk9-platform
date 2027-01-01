@@ -3,6 +3,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { logger } from '@/services/LoggingService';
 import { CloneFromShowCombobox } from './CloneFromShowCombobox';
 import { CloneStatusBanner } from './CloneStatusBanner';
+import { PremiumImportCard } from '@/features/premium-import/PremiumImportCard';
+import { usePremiumUpload } from '@/features/premium-import/upload';
 import { useWizardStore } from '@/store/wizardStore';
 import { WizardStyleRow } from '@/features/premium/stylePicker/WizardStyleRow';
 import { useClubStore } from '@/store/clubStore';
@@ -75,6 +77,8 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
   );
   const { userWithRoles } = useAuthContext();
   const cloneHydrating = cloneHydration.status === 'hydrating';
+  const readingPremium = usePremiumUpload(state => state.status === 'reading');
+  const formPaused = cloneHydrating || readingPremium;
 
   const organizationEditable = canChangeShowOrganization({
     mode,
@@ -212,13 +216,15 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
             {/* Sibling, not child: the clone's status and recovery never depend on the
                 picker's show-list query. */}
             <CloneStatusBanner />
+            <PremiumImportCard />
           </>
         )}
 
         <div
           data-testid="clone-locked-show-details"
-          inert={cloneHydrating}
-          aria-busy={cloneHydrating}
+          inert={formPaused}
+          aria-busy={formPaused}
+          className={readingPremium ? 'opacity-50' : undefined}
         >
           {part === 'basics' && (
             <>

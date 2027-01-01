@@ -14,15 +14,15 @@ where the clone picker is hidden. One pre-fill and review surface, no new page.
 
 ## What is filled
 
-| From the premium | Rule |
-| --- | --- |
-| Show name, organization, location | Filled, marked Check. No map pin. Host club is never changed; a different club name is reported. |
-| Entry fee, day of show fee, junior fee | Filled only when there is one plain amount. Tiers or discounts: left blank, the premium's words quoted. |
-| Trials and classes | AKC, UKC, ASCA scent work. Matched to the registry's class list; unmatched classes are listed, never guessed. |
-| Judges | Preselected only on one exact name match among qualified judges. Otherwise listed. Never created. |
-| Chairman and other officials | Listed only. |
-| Dates (show, trial, entry window) | Filled only if still in the future, otherwise blank. |
-| Event numbers, limits, waivers, premium wording | Not read in this version. |
+| From the premium                                | Rule                                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Show name, organization, location               | Filled, marked Check. No map pin. Host club is never changed; a different club name is reported.              |
+| Entry fee, day of show fee, junior fee          | Filled only when there is one plain amount. Tiers or discounts: left blank, the premium's words quoted.       |
+| Trials and classes                              | AKC, UKC, ASCA scent work. Matched to the registry's class list; unmatched classes are listed, never guessed. |
+| Judges                                          | Preselected only on one exact name match among qualified judges. Otherwise listed. Never created.             |
+| Chairman and other officials                    | Listed only.                                                                                                  |
+| Dates (show, trial, entry window)               | Filled only if still in the future, otherwise blank.                                                          |
+| Event numbers, limits, waivers, premium wording | Not read in this version.                                                                                     |
 
 ## Review
 
@@ -43,10 +43,10 @@ where the clone picker is hidden. One pre-fill and review surface, no new page.
 
 PDF pages cost about 3,000 to 4,600 input tokens each (text plus page image).
 
-| Model | 10 pages | 30 pages |
-| --- | --- | --- |
-| Claude Sonnet 5.6 ($2 / $10 per million) | about 15 cents | about 40 cents |
-| Claude Haiku 5.5 ($0.10 / $0.50) | under 1 cent | 5 to 10 cents (higher rate past 100k tokens) |
+| Model                                    | 10 pages       | 30 pages                                     |
+| ---------------------------------------- | -------------- | -------------------------------------------- |
+| Claude Sonnet 5.6 ($2 / $10 per million) | about 15 cents | about 40 cents                               |
+| Claude Haiku 5.5 ($0.10 / $0.50)         | under 1 cent   | 5 to 10 cents (higher rate past 100k tokens) |
 
 Estimates, not measured. Start on Sonnet 5.6; move to Haiku only if it scores as well on the test set.
 

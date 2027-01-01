@@ -67,6 +67,9 @@ export default defineConfig({
       '../../supabase/functions/_shared/showPublicFacts.test.ts',
       // MYK9-3128: the venue profile resolver shared by generate-premium and the premium checklist.
       '../../supabase/functions/_shared/venueProfile.test.ts',
+      // MYK9-3040: reading an uploaded premium (parsing, limits order, model request).
+      '../../supabase/functions/_shared/premiumImport.test.ts',
+      '../../supabase/functions/extract-premium/*.test.ts',
       '../../supabase/functions/_shared/brandedEmail.test.ts',
       '../../supabase/functions/_shared/entryReceiptBody.test.ts',
       '../../supabase/functions/push-trigger-scoring/*.test.ts',

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { createTestQueryClient, render, screen } from '@/test/utils/testUtils';
 import { supabase } from '@/lib/supabase';
 import { PaymentStatus, type PaymentMethod } from '@/types/show-registration-types';
 import { PayAtShowNotice } from '../PayAtShowNotice';
@@ -26,15 +26,18 @@ function renderNotice(
   paymentMethod: PaymentMethod,
   { totalFees = 60, paymentStatus = PaymentStatus.PENDING } = {}
 ) {
-  return render(
+  const queryClient = createTestQueryClient();
+  const view = render(
     <PayAtShowNotice
       entryId="entry-1"
       paymentMethod={paymentMethod}
       paymentStatus={paymentStatus}
       totalFees={totalFees}
       clubName="Prairie Dog Club"
-    />
+    />,
+    { queryClient }
   );
+  return { ...view, queryClient };
 }
 
 beforeEach(() => {
@@ -78,10 +81,13 @@ describe('PayAtShowNotice', () => {
 
   it('says nothing when the form owes nothing', async () => {
     form(6_000, 0, 0, 6_000);
-    renderNotice('check');
+    const { queryClient } = renderNotice('check');
 
-    await vi.waitFor(() => expect(maybeSingle).toHaveBeenCalled());
-    await vi.waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    // The answer has to have arrived, or silence proves nothing: it is silent while loading too.
+    await vi.waitFor(() =>
+      expect(queryClient.getQueryData(['entry-form-due-cents', 'entry-1'])).toBe(0)
+    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('names no amount when the form cannot be read', async () => {

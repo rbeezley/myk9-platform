@@ -12,7 +12,11 @@ export function openCartForPay(showId: string, exhibitorId: string): Promise<Ens
   return reuseOpenCartOrEnsure(showId, exhibitorId, {
     currentCart: () => useCartStore.getState().cart,
     readCartHold: cartId =>
-      supabase.from('entry_carts').select('status, expires_at').eq('id', cartId).maybeSingle(),
+      supabase
+        .from('entry_carts')
+        .select('status, expires_at, stripe_checkout_session_id')
+        .eq('id', cartId)
+        .maybeSingle(),
     ensureCart: (showIdArg, exhibitorIdArg) =>
       useCartStore.getState().ensureCart(showIdArg, exhibitorIdArg),
   });

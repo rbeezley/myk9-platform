@@ -210,24 +210,40 @@ export function resetEnsureCartInFlight(): void {
  */
 export const PAY_REUSE_MIN_HOLD_MS = 5 * 60_000;
 
+/**
+ * How long Pay waits on the one-row check before it stops waiting and runs the
+ * full opener, whose own deadline (`CART_OPEN_TIMEOUT_MS`) then bounds the tap.
+ */
+export const PAY_REUSE_READ_TIMEOUT_MS = 5_000;
+
+export interface CartHoldRow {
+  status: string;
+  expires_at: string;
+  stripe_checkout_session_id: string | null;
+}
+
 export interface ReuseOpenCartDeps {
   /** The cart the store holds now (the class step opened it). */
   currentCart: () => CartWithDetails | null;
   /** One read of that cart's row, so the check is the server's, not the snapshot's. */
-  readCartHold: (
-    cartId: string
-  ) => PromiseLike<{ data: { status: string; expires_at: string } | null; error: unknown }>;
+  readCartHold: (cartId: string) => PromiseLike<{ data: CartHoldRow | null; error: unknown }>;
   ensureCart: (showId: string, exhibitorId: string) => Promise<EnsureCartResult>;
   now?: () => number;
+  readTimeoutMs?: number;
 }
 
 /**
  * Pay's opener (MYK9-3892). The class step already opened this exhibitor's cart
  * for the show, and Pay empties and refills its lines anyway, so when one read
- * shows that cart is still active with time left on its hold, it is used as it
- * is. Recovery, a lapsed hold, another show or exhibitor, a read that fails, or
- * an opener already running all take the full `ensureCartOnce` path as before.
- * stripe-checkout still re-checks the cart's expiry and every class.
+ * shows that cart is still active with time left on its hold, and still links
+ * the same Stripe page the store knows of, it is used as it is. The page check
+ * matters because `clearCart` decides from the store's copy whether to abandon
+ * a cart with a page open (so a late payment can be refunded) or just delete
+ * its lines: a page opened in another tab must send Pay through the full opener,
+ * which reloads the cart. Recovery, a lapsed hold, another show or exhibitor, a
+ * read that fails or stalls, or an opener already running all take the full
+ * `ensureCartOnce` path as before. stripe-checkout still re-checks the cart's
+ * expiry and every class.
  */
 export async function reuseOpenCartOrEnsure(
   showId: string,
@@ -237,20 +253,38 @@ export async function reuseOpenCartOrEnsure(
   const cart = deps.currentCart();
   const opening = ensureCartInFlight.has(`${showId}:${exhibitorId}`);
   if (cart && !opening && cart.show_id === showId && cart.exhibitor_id === exhibitorId) {
-    try {
-      const { data, error } = await deps.readCartHold(cart.id);
-      const now = (deps.now ?? Date.now)();
-      if (
-        !error &&
-        data?.status === 'active' &&
-        new Date(data.expires_at).getTime() - now > PAY_REUSE_MIN_HOLD_MS &&
-        deps.currentCart()?.id === cart.id
-      ) {
-        return { kind: 'ready', cart };
-      }
-    } catch {
-      // A failed read proves nothing either way; the full opener decides.
+    const row = await readHoldWithin(deps, cart.id);
+    const now = (deps.now ?? Date.now)();
+    if (
+      row &&
+      row.status === 'active' &&
+      new Date(row.expires_at).getTime() - now > PAY_REUSE_MIN_HOLD_MS &&
+      row.stripe_checkout_session_id === (cart.stripe_checkout_session_id ?? null) &&
+      deps.currentCart()?.id === cart.id
+    ) {
+      return { kind: 'ready', cart };
     }
   }
   return deps.ensureCart(showId, exhibitorId);
+}
+
+/** The cart row, or null when the read failed, threw or did not answer in time. */
+async function readHoldWithin(
+  deps: ReuseOpenCartDeps,
+  cartId: string
+): Promise<CartHoldRow | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<null>(resolve => {
+    timer = setTimeout(() => resolve(null), deps.readTimeoutMs ?? PAY_REUSE_READ_TIMEOUT_MS);
+  });
+  const read = Promise.resolve(deps.readCartHold(cartId)).then(
+    ({ data, error }) => (error ? null : data),
+    // A failed read proves nothing either way; the full opener decides.
+    () => null
+  );
+  try {
+    return await Promise.race([read, timedOut]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }

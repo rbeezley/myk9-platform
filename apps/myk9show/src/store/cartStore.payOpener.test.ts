@@ -23,8 +23,12 @@ const cart = (overrides: Partial<CartWithDetails> = {}) =>
     ...overrides,
   }) as unknown as CartWithDetails;
 
-const held = (msLeft: number, status = 'active') => ({
-  data: { status, expires_at: new Date(NOW + msLeft).toISOString() },
+const held = (msLeft: number, status = 'active', session: string | null = null) => ({
+  data: {
+    status,
+    expires_at: new Date(NOW + msLeft).toISOString(),
+    stripe_checkout_session_id: session,
+  },
   error: null,
 });
 
@@ -57,6 +61,7 @@ describe('reuseOpenCartOrEnsure (MYK9-3892)', () => {
     ['the hold is about to end', async () => held(PAY_REUSE_MIN_HOLD_MS)],
     ['the hold has lapsed', async () => held(-60_000)],
     ['the cart is no longer active', async () => held(30 * 60_000, 'checked_out')],
+    ['another tab opened a Stripe page', async () => held(30 * 60_000, 'active', 'cs_other')],
     ['the cart row is gone', async () => ({ data: null, error: null })],
     ['the read failed', async () => ({ data: null, error: { message: 'boom' } })],
     [
@@ -109,5 +114,42 @@ describe('reuseOpenCartOrEnsure (MYK9-3892)', () => {
     await reuseOpenCartOrEnsure(SHOW, EXHIBITOR, d);
 
     expect(d.ensureCart).toHaveBeenCalledWith(SHOW, EXHIBITOR);
+  });
+
+  it('reuses a cart whose Stripe page is the one the store knows of', async () => {
+    const d = deps({
+      currentCart: vi.fn(() => cart({ stripe_checkout_session_id: 'cs_1' })),
+      readCartHold: vi.fn(async () => held(30 * 60_000, 'active', 'cs_1')),
+    });
+    const result = await reuseOpenCartOrEnsure(SHOW, EXHIBITOR, d);
+
+    expect(d.ensureCart).not.toHaveBeenCalled();
+    expect(result.kind).toBe('ready');
+  });
+
+  it('opens in full when the store knows of a page the row no longer links', async () => {
+    const d = deps({ currentCart: vi.fn(() => cart({ stripe_checkout_session_id: 'cs_1' })) });
+    await reuseOpenCartOrEnsure(SHOW, EXHIBITOR, d);
+
+    expect(d.ensureCart).toHaveBeenCalledWith(SHOW, EXHIBITOR);
+  });
+
+  it('stops waiting on a stalled read and opens in full', async () => {
+    vi.useFakeTimers();
+    try {
+      const d = deps({
+        readCartHold: vi.fn(() => new Promise<ReturnType<typeof held>>(() => {})),
+        readTimeoutMs: 5_000,
+      });
+      const pending = reuseOpenCartOrEnsure(SHOW, EXHIBITOR, d);
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(d.ensureCart).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+
+      await expect(pending).resolves.toEqual({ kind: 'ready', cart: cart({ id: 'cart-opened' }) });
+      expect(d.ensureCart).toHaveBeenCalledWith(SHOW, EXHIBITOR);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

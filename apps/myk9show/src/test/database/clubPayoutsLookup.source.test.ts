@@ -16,10 +16,14 @@ function functionSource(name: (typeof functions)[number]): string {
 
 function lookupSlice(name: (typeof functions)[number]): string {
   const source = functionSource(name);
-  const start = source.indexOf(".from('club_stripe_accounts')");
-  expect(start).toBeGreaterThanOrEqual(0);
+  const read = source.indexOf(".from('club_stripe_accounts')");
+  expect(read).toBeGreaterThanOrEqual(0);
   // Only one lookup of the club's account per function.
-  expect(source.indexOf(".from('club_stripe_accounts')", start + 1)).toBe(-1);
+  expect(source.indexOf(".from('club_stripe_accounts')", read + 1)).toBe(-1);
+  // From where the lookup's answer is taken to the gate's refusal. stripe-checkout
+  // starts the read early with the other gate reads (MYK9-3892) and takes it here.
+  const start = source.indexOf('const clubAccountLookup: ClubAccountLookup = await');
+  expect(start).toBeGreaterThanOrEqual(0);
   const end = source.indexOf('return corsResponse(', start);
   expect(end).toBeGreaterThan(start);
   return source.slice(start, end);

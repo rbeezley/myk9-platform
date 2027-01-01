@@ -3,6 +3,7 @@ import { PaymentStatus } from '@/types/show-registration-types';
 import { getEffectivePaymentStatus } from './entryManagementUtils';
 import { buildMoneyAttribution } from '@/features/financial/moneyRoot';
 import { entryCountsTowardFormTotal } from './entryAmountOwed';
+import { isExpiredWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
 
 export interface EnrollmentGroup {
   /** Unique per group (registrationId | pi:<intent> | entry:<id>) — the React
@@ -104,8 +105,15 @@ export function groupEntriesByEnrollment(allEntries: EntryManagementEntry[]): En
       // MYK9-1961: a Free or refunded entry's money question is closed, so neither
       // its fee nor what it still shows as paid is in the form's figures: the rule
       // the server's form total applies (`entryCountsTowardFormTotal`).
+      //
+      // MYK9-3905: a wait-list offer that ran out unpaid is not an entry, so nothing is owed on
+      // it until the secretary accepts it (MYK9-3819's rule). A card offer has no form (it gets
+      // one at checkout) and a mail-in offer never runs out, so a run-out offer is always here.
+      // Money paid on it late is still money received.
       if (entryCountsTowardFormTotal(moneyRoot)) {
-        group.totalAmount += moneyRoot.totalFee;
+        if (!isExpiredWaitlistOfferEntry(entry.rawEntryStatus)) {
+          group.totalAmount += moneyRoot.totalFee;
+        }
         group.paidAmount += moneyRoot.paidAmount;
       }
     }

@@ -29,6 +29,8 @@ export function EntryFormFooter({
     );
   }
   const due = remainingDollars > 0;
+  // MYK9-3905: a form that owes nothing and was paid nothing (a run-out wait-list offer, a Free
+  // entry) was never "Paid in full"; the dashboard card says "nothing due" for it too.
   return (
     <footer className="flex flex-wrap justify-between gap-2 border-t px-5 py-3.5 text-sm text-muted-foreground">
       <span>
@@ -36,7 +38,11 @@ export function EntryFormFooter({
         Total {formatFeeDollars(totalDollars)} · {formatFeeDollars(paidDollars)} paid
       </span>
       <span className={cn('font-semibold', due ? 'text-destructive' : 'text-success')}>
-        {due ? `${formatFeeDollars(remainingDollars)} still due` : 'Paid in full'}
+        {due
+          ? `${formatFeeDollars(remainingDollars)} still due`
+          : paidDollars > 0
+            ? 'Paid in full'
+            : 'Nothing due'}
       </span>
     </footer>
   );

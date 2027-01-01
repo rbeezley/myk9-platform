@@ -15,6 +15,7 @@ import {
   type ShowRegistrationGroup,
 } from './showRegistrationProjection';
 import { isExpiredOfferInReview } from '@/services/entryDisplay/classReEntry';
+import { isExpiredWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
 import { getRegistrationReviewLabel } from './reviewStateLabels';
 import {
   AMOUNT_NOT_AVAILABLE,
@@ -101,6 +102,11 @@ function paymentLabel(group: ShowRegistrationGroup): string {
     }
     // MYK9-2724: the form's own money decides, whatever its entries are stamped.
     if (formMoneyCovered(group)) return 'No balance due';
+    // MYK9-3905: a wait-list offer that ran out unpaid owes nothing until it is accepted
+    // (`groupEntriesByEnrollment`), so a form of nothing else is not waiting on a payment.
+    if (group.entries.every(entry => isExpiredWaitlistOfferEntry(entry.rawEntryStatus))) {
+      return 'Nothing due';
+    }
     // MYK9-3189 (S1): the same "$180 paid, $90 still due" the dashboard card and the open form say.
     return (
       formBalanceLine(group) ??

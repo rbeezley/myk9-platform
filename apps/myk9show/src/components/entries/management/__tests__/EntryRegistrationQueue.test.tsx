@@ -648,3 +648,21 @@ describe('EntryRegistrationQueue expired wait-list offer', () => {
     expect(screen.queryByText('Waitlist offer expired') !== null).toBe(said);
   });
 });
+
+describe('EntryRegistrationQueue run-out wait-list offer money (MYK9-3905)', () => {
+  it.each([
+    ['still waiting on the secretary', false],
+    ['replaced by a newer entry', true],
+  ])('owes nothing on a formless offer %s', (_case, supersededOffer) => {
+    renderGroupsFor({
+      ...entry('entry-1', '', 'Alice Martin'),
+      totalFee: 30,
+      rawEntryStatus: 'promotion-expired',
+      ...(supersededOffer ? { supersededOffer: true as const } : {}),
+    });
+
+    expect(screen.getByText('Nothing due')).toBeInTheDocument();
+    expect(screen.queryByText(/still due/)).toBeNull();
+    expect(screen.queryByText('Not paid yet')).toBeNull();
+  });
+});

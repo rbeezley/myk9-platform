@@ -34,6 +34,8 @@ import {
 import { dollarsToCents } from '@/features/financial/entryAccounting';
 import { CLUB_REFUND_LABEL } from '@/features/financial/formMoney';
 import { formatCents } from '@/lib/format/cents';
+import { CLUB_SHOW_PAYOUT_FIGURES_KEY } from '@/features/payments/useClubShowPayoutFigures';
+import { queryKeys } from '@/lib/queryClient';
 import { getTodayLocal, parseLocalDateString } from '@/utils/dateLocal';
 
 const METHODS: { value: ClubRefundMethod; label: string }[] = [
@@ -73,6 +75,8 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
     queryKey: clubSettledRefundsQueryKey(moneyEntryId),
     queryFn: () => listClubSettledRefunds(moneyEntryId),
     enabled: isOnline,
+    // Another official may have recorded or reversed one since the last open.
+    staleTime: 0,
   });
 
   // The loaded ledger is fresher than the entry prop, which is stale until the host reloads.
@@ -106,6 +110,17 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
   const amountIsMalformed = amountText !== '' && !/^\d+(\.\d{1,2})?$/.test(amountText);
   const amountValid = !amountIsMalformed && amountCents > 0 && amountCents <= remainingCents;
 
+  const refreshLedger = () =>
+    queryClient.invalidateQueries({ queryKey: clubSettledRefundsQueryKey(moneyEntryId) });
+  // The entry's own screens reload through `onChanged`; these two are read elsewhere.
+  const refreshAfterWrite = () => {
+    void refreshLedger();
+    void queryClient.invalidateQueries({ queryKey: CLUB_SHOW_PAYOUT_FIGURES_KEY });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.showFinancialReportForms(entry.showId ?? ''),
+    });
+  };
+
   const record = useMutation({
     mutationFn: () => {
       recordKeyRef.current ??= newClubRefundRetryKey();
@@ -122,12 +137,14 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
     onSuccess: row => {
       recordKeyRef.current = null;
       toast.success(`Recorded ${formatCents(dollarsToCents(row.amount))} the club paid back.`);
-      void queryClient.invalidateQueries({ queryKey: clubSettledRefundsQueryKey(moneyEntryId) });
+      refreshAfterWrite();
       onChanged();
       onClose();
     },
     onError: err => {
       if (err instanceof ClubSettledRefundError && err.code) recordKeyRef.current = null;
+      // The write may have landed, or someone else's did: show what the server holds.
+      void refreshLedger();
       setError(messageFor(err, 'Club settled refund failed'));
     },
   });
@@ -146,13 +163,14 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
       setConfirmingId(null);
       setReverseError(null);
       toast.success('Marked as a mistake. The amount is available again.');
-      void queryClient.invalidateQueries({ queryKey: clubSettledRefundsQueryKey(moneyEntryId) });
+      refreshAfterWrite();
       onChanged();
     },
     onError: (err, original) => {
       if (err instanceof ClubSettledRefundError && err.code) {
         reverseKeysRef.current.delete(original.id);
       }
+      void refreshLedger();
       setReverseError(messageFor(err, 'Club settled refund reversal failed'));
     },
   });
@@ -160,7 +178,9 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
   const reversedIds = new Set((rows ?? []).map(row => row.reverses_id).filter(Boolean));
   const payments = (rows ?? []).filter(row => row.reverses_id === null);
   const busy = record.isPending || reverse.isPending;
-  const canSave = isOnline && amountValid && paidOn !== '' && !busy;
+  const today = getTodayLocal();
+  const paidOnInFuture = paidOn > today;
+  const canSave = isOnline && amountValid && paidOn !== '' && !paidOnInFuture && !busy;
 
   return (
     <>
@@ -197,9 +217,15 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
           <Input
             id="club-refund-date"
             type="date"
+            max={today}
             value={paidOn}
             onChange={e => setPaidOn(e.target.value)}
           />
+          {paidOnInFuture && (
+            <p className="text-xs text-destructive">
+              The date can’t be in the future. Record only money already paid.
+            </p>
+          )}
         </div>
 
         <fieldset className="space-y-1">

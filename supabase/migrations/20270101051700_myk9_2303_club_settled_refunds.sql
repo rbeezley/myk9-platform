@@ -213,6 +213,8 @@ DECLARE
   v_row     public.club_settled_refunds%ROWTYPE;
   v_balance numeric;
   v_total   numeric;
+  v_today   date;
+  v_paid_on date;
 BEGIN
   IF p_amount IS NULL OR p_amount <= 0 OR p_amount <> round(p_amount, 2) THEN
     RAISE EXCEPTION 'invalid_amount' USING ERRCODE = 'P0001';
@@ -234,8 +236,12 @@ BEGIN
     RAISE EXCEPTION 'not_authorized' USING ERRCODE = 'P0001';
   END IF;
 
+  v_today := (now() AT TIME ZONE private.show_time_zone(v_entry.show_id))::date;
+  v_paid_on := COALESCE(p_paid_on, v_today);
+
   -- Retry: the same key for this entry returns the row already written; another
-  -- entry's key, or a reversal's key, is a conflict.
+  -- entry's key, or a reversal's key, is a conflict. The same key with other details is
+  -- refused, so a correction made before the retry is never dropped in silence.
   IF p_client_refund_id IS NOT NULL THEN
     SELECT * INTO v_row FROM public.club_settled_refunds
      WHERE client_refund_id = p_client_refund_id;
@@ -243,8 +249,20 @@ BEGIN
       IF v_row.entry_id <> p_entry_id OR v_row.reverses_id IS NOT NULL THEN
         RAISE EXCEPTION 'retry_key_conflict' USING ERRCODE = 'P0001';
       END IF;
+      IF v_row.amount <> p_amount
+         OR v_row.method <> p_method
+         OR v_row.paid_on <> COALESCE(p_paid_on, v_row.paid_on)
+         OR v_row.reference IS DISTINCT FROM NULLIF(btrim(p_reference), '')
+         OR v_row.note IS DISTINCT FROM NULLIF(btrim(p_note), '') THEN
+        RAISE EXCEPTION 'retry_details_changed' USING ERRCODE = 'P0001';
+      END IF;
       RETURN to_jsonb(v_row) || jsonb_build_object('club_refunded_amount', v_entry.club_refunded_amount);
     END IF;
+  END IF;
+
+  -- Money not yet paid is not a refund.
+  IF v_paid_on > v_today THEN
+    RAISE EXCEPTION 'paid_on_in_future' USING ERRCODE = 'P0001';
   END IF;
 
   IF v_entry.payment_method IS DISTINCT FROM 'online' OR v_entry.stripe_payment_intent_id IS NULL THEN
@@ -307,7 +325,7 @@ BEGIN
     show_id, entry_id, amount, paid_on, method, reference, note, recorded_by, client_refund_id
   )
   VALUES (
-    v_entry.show_id, v_entry.id, p_amount, COALESCE(p_paid_on, CURRENT_DATE), p_method,
+    v_entry.show_id, v_entry.id, p_amount, v_paid_on, p_method,
     NULLIF(btrim(p_reference), ''), NULLIF(btrim(p_note), ''),
     public.get_my_person_id(), p_client_refund_id
   )
@@ -325,7 +343,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.record_club_settled_refund(uuid, numeric, date, text, text, text, uuid) IS
-  'MYK9-2303: records money the club paid an exhibitor directly after the show payout completed. Caller must be the show''s secretary, its club admin or a site admin. The entry must be card-paid, the show''s payout completed, no refund made outside the app on its checkout (refunded_outside_app), no app refund left unstamped (card_refund_unreconciled), and the amount within (entry_fee - discount_amount) - refund_amount - club_refunded_amount. Retry-safe on p_client_refund_id. Returns the ledger row plus the entry''s new club_refunded_amount. Refusals are P0001 with a stable code as the message.';
+  'MYK9-2303: records money the club paid an exhibitor directly after the show payout completed. Caller must be the show''s secretary, its club admin or a site admin. The entry must be card-paid, the show''s payout completed, no refund made outside the app on its checkout (refunded_outside_app), no app refund left unstamped (card_refund_unreconciled), the paid date not after today on the show''s calendar, and the amount within (entry_fee - discount_amount) - refund_amount - club_refunded_amount. Retry-safe on p_client_refund_id: the same details return the saved row, other details are refused (retry_details_changed). Returns the ledger row plus the entry''s new club_refunded_amount. Refusals are P0001 with a stable code as the message.';
 
 REVOKE ALL ON FUNCTION public.record_club_settled_refund(uuid, numeric, date, text, text, text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.record_club_settled_refund(uuid, numeric, date, text, text, text, uuid) TO authenticated;

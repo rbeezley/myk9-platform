@@ -168,7 +168,7 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000230151
 
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       10, current_date, 'check', '1001', NULL, NULL)$q$,
+       10, current_date - 1, 'check', '1001', NULL, NULL)$q$,
   'payout_not_completed');
 
 RESET ROLE;
@@ -180,7 +180,7 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000230151
 
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       10, current_date, 'check', '1001', NULL, NULL)$q$,
+       10, current_date - 1, 'check', '1001', NULL, NULL)$q$,
   'payout_not_completed');
 
 RESET ROLE;
@@ -191,7 +191,7 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000230151
 
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       10, current_date, 'check', '1001', NULL, NULL)$q$,
+       10, current_date - 1, 'check', '1001', NULL, NULL)$q$,
   'payout_not_completed');
 
 RESET ROLE;
@@ -202,7 +202,7 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000230151
 
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       10, current_date, 'check', '1001', NULL, NULL)$q$,
+       10, current_date - 1, 'check', '1001', NULL, NULL)$q$,
   'payout_not_completed');
 
 -- Nothing was written by any refusal.
@@ -239,7 +239,7 @@ BEGIN
   SET LOCAL ROLE authenticated;
   BEGIN
     PERFORM public.record_club_settled_refund(
-      ('00000000-0000-0000-0000-0000002300' || p_entry)::uuid, 5, current_date, 'check', NULL, NULL, NULL);
+      ('00000000-0000-0000-0000-0000002300' || p_entry)::uuid, 5, current_date - 1, 'check', NULL, NULL, NULL);
     RAISE EXCEPTION 'recorded';
   EXCEPTION WHEN OTHERS THEN
     RESET ROLE;
@@ -299,13 +299,13 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000230155', true);
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       10, current_date, 'check', '1001', NULL, NULL)$q$,
+       10, current_date - 1, 'check', '1001', NULL, NULL)$q$,
   'not_authorized');
 
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000230154', true);
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       10, current_date, 'check', '1001', NULL, NULL)$q$,
+       10, current_date - 1, 'check', '1001', NULL, NULL)$q$,
   'not_authorized');
 
 -- Neither can read the ledger (nothing exists yet; re-checked below with rows).
@@ -315,37 +315,43 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000230151
 
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230093',
-       10, current_date, 'check', NULL, NULL, NULL)$q$,
+       10, current_date - 1, 'check', NULL, NULL, NULL)$q$,
   'not_card_paid');
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230094',
-       10, current_date, 'check', NULL, NULL, NULL)$q$,
+       10, current_date - 1, 'check', NULL, NULL, NULL)$q$,
   'not_card_paid');
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230999',
-       10, current_date, 'check', NULL, NULL, NULL)$q$,
+       10, current_date - 1, 'check', NULL, NULL, NULL)$q$,
   'entry_not_found');
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       0, current_date, 'check', NULL, NULL, NULL)$q$,
+       0, current_date - 1, 'check', NULL, NULL, NULL)$q$,
   'invalid_amount');
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       -5, current_date, 'check', NULL, NULL, NULL)$q$,
+       -5, current_date - 1, 'check', NULL, NULL, NULL)$q$,
   'invalid_amount');
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       1.005, current_date, 'check', NULL, NULL, NULL)$q$,
+       1.005, current_date - 1, 'check', NULL, NULL, NULL)$q$,
   'invalid_amount');
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       10, current_date, 'venmo', NULL, NULL, NULL)$q$,
+       10, current_date - 1, 'venmo', NULL, NULL, NULL)$q$,
   'invalid_method');
+
+-- The day after today on the show's calendar is refused: that money is not paid yet.
+SELECT public.t2303_expect(
+  $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
+       10, (now() AT TIME ZONE 'America/Chicago')::date + 1, 'check', NULL, NULL, NULL)$q$,
+  'paid_on_in_future');
 
 -- Cap: $40 entry, $15 Stripe refund, so $25 is the most. $25.01 is refused.
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       25.01, current_date, 'check', NULL, NULL, NULL)$q$,
+       25.01, current_date - 1, 'check', NULL, NULL, NULL)$q$,
   'amount_exceeds_balance');
 
 -- --- record: the secretary, partial, with a retry key ------------------------
@@ -354,7 +360,7 @@ DECLARE
   v_first jsonb; v_retry jsonb;
 BEGIN
   v_first := public.record_club_settled_refund(
-    '00000000-0000-0000-0000-000000230091', 10, current_date, 'check', '1042', 'refund by check',
+    '00000000-0000-0000-0000-000000230091', 10, current_date - 1, 'check', '1042', 'refund by check',
     '00000000-0000-0000-0000-000000230d01');
   IF (v_first->>'amount')::numeric <> 10
      OR (v_first->>'club_refunded_amount')::numeric <> 10
@@ -367,7 +373,7 @@ BEGIN
 
   -- The same key again writes nothing and returns the same row.
   v_retry := public.record_club_settled_refund(
-    '00000000-0000-0000-0000-000000230091', 10, current_date, 'check', '1042', 'refund by check',
+    '00000000-0000-0000-0000-000000230091', 10, current_date - 1, 'check', '1042', 'refund by check',
     '00000000-0000-0000-0000-000000230d01');
   -- authenticated has no SELECT on public.entries (reads go through the views), so the
   -- cached total is read from the RPC's own return here and from the table as owner below.
@@ -380,10 +386,20 @@ BEGIN
 END;
 $$;
 
+-- The same key with other details is refused, never answered with the old row as if it were new.
+SELECT public.t2303_expect(
+  $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
+       10, current_date - 1, 'check', '1043', 'refund by check', '00000000-0000-0000-0000-000000230d01')$q$,
+  'retry_details_changed');
+SELECT public.t2303_expect(
+  $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
+       12, current_date - 1, 'check', '1042', 'refund by check', '00000000-0000-0000-0000-000000230d01')$q$,
+  'retry_details_changed');
+
 -- The same key for another entry is a conflict.
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230092',
-       5, current_date, 'cash', NULL, NULL, '00000000-0000-0000-0000-000000230d01')$q$,
+       5, current_date - 1, 'cash', NULL, NULL, '00000000-0000-0000-0000-000000230d01')$q$,
   'retry_key_conflict');
 
 -- The sibling entry of the same checkout is untouched, and so are the Stripe columns
@@ -422,7 +438,7 @@ SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000230152
 -- $15 of $25 remains.
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       15.01, current_date, 'cash', NULL, NULL, NULL)$q$,
+       15.01, current_date - 1, 'cash', NULL, NULL, NULL)$q$,
   'amount_exceeds_balance');
 
 DO $$
@@ -430,7 +446,7 @@ DECLARE
   v jsonb;
 BEGIN
   v := public.record_club_settled_refund(
-    '00000000-0000-0000-0000-000000230091', 15, current_date, 'cash', NULL, NULL, NULL);
+    '00000000-0000-0000-0000-000000230091', 15, (now() AT TIME ZONE 'America/Chicago')::date, 'cash', NULL, NULL, NULL);
   IF (v->>'club_refunded_amount')::numeric <> 25
      OR v->>'recorded_by' <> '00000000-0000-0000-0000-000000230052' THEN
     RAISE EXCEPTION 'FAIL club admin record returned %', v;
@@ -442,7 +458,7 @@ $$;
 -- Fully settled: even one cent more is refused.
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       0.01, current_date, 'cash', NULL, NULL, NULL)$q$,
+       0.01, current_date - 1, 'cash', NULL, NULL, NULL)$q$,
   'amount_exceeds_balance');
 
 -- --- reversal restores the balance; a second reversal is refused -------------
@@ -507,10 +523,10 @@ $$;
 -- The reversal restored the $15: recording $15 works again, $15.01 does not.
 SELECT public.t2303_expect(
   $q$SELECT public.record_club_settled_refund('00000000-0000-0000-0000-000000230091',
-       15.01, current_date, 'other', NULL, NULL, NULL)$q$,
+       15.01, current_date - 1, 'other', NULL, NULL, NULL)$q$,
   'amount_exceeds_balance');
 SELECT public.record_club_settled_refund(
-  '00000000-0000-0000-0000-000000230091', 15, current_date, 'other', NULL, 'right one', NULL);
+  '00000000-0000-0000-0000-000000230091', 15, current_date - 1, 'other', NULL, 'right one', NULL);
 
 -- Read the cached total as the owner: authenticated has no SELECT on public.entries.
 RESET ROLE;

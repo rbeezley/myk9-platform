@@ -66,6 +66,35 @@ describe('PullReconciliationActions', () => {
     expect(onOpenRefund).toHaveBeenCalledWith(entry);
   });
 
+  it('a partial card refund still opens the dialog for what the club pays back itself', async () => {
+    const onOpenRefund = vi.fn();
+    const entry = makeEntry({
+      paymentStatus: PaymentStatus.REFUNDED,
+      stripePaymentIntentId: 'pi_1',
+      refundedAt: '2026-11-10T10:00:00Z',
+      refundAmount: 15,
+    });
+    const { user } = render(
+      <PullReconciliationActions entry={entry} onOpenRefund={onOpenRefund} onResolved={vi.fn()} />
+    );
+
+    expect(screen.getByText('Refund issued')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Club refund records' }));
+    expect(onOpenRefund).toHaveBeenCalledWith(entry);
+  });
+
+  it('a full card refund shows only that it was issued', () => {
+    const entry = makeEntry({
+      paymentStatus: PaymentStatus.REFUNDED,
+      stripePaymentIntentId: 'pi_1',
+      refundedAt: '2026-11-10T10:00:00Z',
+      refundAmount: 25,
+    });
+    render(<PullReconciliationActions entry={entry} onOpenRefund={vi.fn()} onResolved={vi.fn()} />);
+    expect(screen.getByText('Refund issued')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   async function saveDenial() {
     const onResolved = vi.fn();
     const { user } = render(

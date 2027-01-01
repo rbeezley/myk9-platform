@@ -119,7 +119,8 @@ describe('offersRefundDialog', () => {
   it('keeps an entry the club paid back reachable even after a card refund stamped it', () => {
     const entry = {
       paymentMethod: 'online',
-      paymentStatus: PaymentStatus.PAID_ONLINE,
+      paymentStatus: PaymentStatus.REFUNDED,
+      stripePaymentIntentId: 'pi_1',
       refundedAt: '2026-11-01T00:00:00Z',
       clubRefundedAmount: 10,
       totalFee: 10,
@@ -133,7 +134,8 @@ describe('offersRefundDialog', () => {
     expect(
       offersRefundDialog({
         paymentMethod: 'online',
-        paymentStatus: PaymentStatus.PAID_ONLINE,
+        paymentStatus: PaymentStatus.REFUNDED,
+        stripePaymentIntentId: 'pi_1',
         refundedAt: '2026-11-01T00:00:00Z',
         clubRefundedAmount: 0,
         totalFee: 20,
@@ -145,7 +147,8 @@ describe('offersRefundDialog', () => {
   it('offers the dialog after a partial card refund with no club record yet', () => {
     const entry = {
       paymentMethod: 'online',
-      paymentStatus: PaymentStatus.PAID_ONLINE,
+      paymentStatus: PaymentStatus.REFUNDED,
+      stripePaymentIntentId: 'pi_1',
       refundedAt: '2026-11-01T00:00:00Z',
       totalFee: 50,
       refundAmount: 15,
@@ -158,11 +161,25 @@ describe('offersRefundDialog', () => {
     expect(
       offersRefundDialog({
         paymentMethod: 'online',
-        paymentStatus: PaymentStatus.PAID_ONLINE,
+        paymentStatus: PaymentStatus.REFUNDED,
+        stripePaymentIntentId: 'pi_1',
         refundedAt: '2026-11-01T00:00:00Z',
         totalFee: 50,
         discountAmount: 10,
         refundAmount: 40,
+      })
+    ).toBe(false);
+  });
+
+  it('does not offer it for an online signup settled and refunded at the desk', () => {
+    expect(
+      offersRefundDialog({
+        paymentMethod: 'online',
+        paymentStatus: PaymentStatus.REFUNDED,
+        stripePaymentIntentId: null,
+        refundedAt: '2026-11-01T00:00:00Z',
+        totalFee: 50,
+        refundAmount: 15,
       })
     ).toBe(false);
   });

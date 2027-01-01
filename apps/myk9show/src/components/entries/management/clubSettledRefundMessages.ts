@@ -12,6 +12,10 @@ export const CLUB_REFUND_ERROR_MESSAGES: Record<string, string> = {
   amount_exceeds_balance: 'That is more than is left to refund on this entry. Lower the amount.',
   invalid_amount: 'Enter an amount greater than zero.',
   invalid_method: 'Choose how the club paid it back: check, cash or other.',
+  paid_on_in_future:
+    'That date is after today on the show’s calendar. Enter the day the club paid it back.',
+  retry_details_changed:
+    'The earlier attempt was saved, with the details listed below. If they are wrong, mark that record as a mistake and record it again.',
   already_reversed: 'This record was already marked as a mistake.',
   not_reversible: 'This record cannot be reversed.',
   retry_key_conflict:

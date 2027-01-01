@@ -6,8 +6,11 @@ import {
   type ClubShowPayoutFiguresRow,
 } from './clubShowPayoutFigures';
 
+/** Every club's figures, for a write that does not know the club id. */
+export const CLUB_SHOW_PAYOUT_FIGURES_KEY = ['club-show-payout-figures'] as const;
+
 export function clubShowPayoutFiguresQueryKey(clubId: string | undefined) {
-  return ['club-show-payout-figures', clubId] as const;
+  return [...CLUB_SHOW_PAYOUT_FIGURES_KEY, clubId] as const;
 }
 
 /**

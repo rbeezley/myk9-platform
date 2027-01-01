@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
 import { render } from '@/test/utils/testUtils';
 import { RefundEntryDialog } from '../RefundEntryDialog';
 import { ClubRefundBadge } from '../ClubRefundBadge';
@@ -138,7 +140,10 @@ describe('club settled refund form in the refund dialog', () => {
 
   it('keeps the card form out of reach after a partial card refund until the payout completes', async () => {
     svc.status.mockResolvedValue('pending');
-    renderDialog({ refundedAt: '2026-11-10T10:00:00Z' });
+    renderDialog({
+      refundedAt: '2026-11-10T10:00:00Z',
+      paymentStatus: PaymentStatus.REFUNDED,
+    });
     expect(
       await screen.findByText(/A card refund was already issued for this entry/)
     ).toBeInTheDocument();
@@ -147,7 +152,10 @@ describe('club settled refund form in the refund dialog', () => {
   });
 
   it('shows the club form for the same entry once the payout completed', async () => {
-    renderDialog({ refundedAt: '2026-11-10T10:00:00Z' });
+    renderDialog({
+      refundedAt: '2026-11-10T10:00:00Z',
+      paymentStatus: PaymentStatus.REFUNDED,
+    });
     expect(await screen.findByText('Refunded by the club')).toBeInTheDocument();
     expect(screen.queryByText(/A card refund was already issued/)).not.toBeInTheDocument();
   });
@@ -193,6 +201,8 @@ describe('club settled refund form in the refund dialog', () => {
     ['not_authorized', /only this show.s secretary or club admin/i],
     ['not_card_paid', /was not paid by card/i],
     ['invalid_amount', /greater than zero/i],
+    ['paid_on_in_future', /after today on the show.s calendar/i],
+    ['retry_details_changed', /earlier attempt was saved/i],
   ])('maps %s to secretary language', async (code, message) => {
     svc.record.mockRejectedValue(new ClubSettledRefundError(code, code));
     const { onRefunded } = renderDialog();
@@ -201,6 +211,52 @@ describe('club settled refund form in the refund dialog', () => {
     await user.click(screen.getByRole('button', { name: /save record/i }));
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(onRefunded).not.toHaveBeenCalled();
+  });
+
+  it('refuses a date paid in the future', async () => {
+    renderDialog();
+    fireEvent.change(await screen.findByLabelText(/date paid/i), {
+      target: { value: '2999-01-01' },
+    });
+    expect(screen.getByText(/can.t be in the future/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /save record/i })).toBeDisabled();
+  });
+
+  it('reads the ledger again after an unconfirmed save, so a record that landed shows', async () => {
+    svc.record.mockRejectedValue(new ClubSettledRefundError('fetch failed'));
+    renderDialog();
+    const user = userEvent.setup();
+    await screen.findByText(/\$10.00 paid/);
+    svc.list.mockResolvedValue([earlier, { ...earlier, id: 'row-2', amount: 25 }]);
+    await user.click(screen.getByRole('button', { name: /save record/i }));
+    expect(await screen.findByText(/\$25.00 paid/)).toBeInTheDocument();
+  });
+
+  it('reads the payout status and the ledger again on every open', async () => {
+    const props = { onOpenChange: vi.fn(), entry, onRefunded: vi.fn() };
+    const { rerender } = render(<RefundEntryDialog open {...props} />);
+    await screen.findByText(/\$10.00 paid/);
+    rerender(<RefundEntryDialog open={false} {...props} />);
+    svc.list.mockResolvedValue([earlier, { ...earlier, id: 'row-2', amount: 7 }]);
+    rerender(<RefundEntryDialog open {...props} />);
+    expect(await screen.findByText(/\$7.00 paid/)).toBeInTheDocument();
+    expect(svc.status).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the club payout figures and the report after a record', async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    svc.record.mockResolvedValue({ ...earlier, id: 'row-2', amount: 25 });
+    renderDialog();
+    const user = userEvent.setup();
+    await screen.findByText(/\$10.00 paid/);
+    await user.click(screen.getByRole('button', { name: /save record/i }));
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['club-show-payout-figures'] })
+    );
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.showFinancialReportForms('show-1'),
+    });
+    invalidate.mockRestore();
   });
 
   it('says it could not confirm for an unknown failure', async () => {

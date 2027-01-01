@@ -93,6 +93,7 @@ export const mapReplicatedEntryToDbRow = (
     check_in_status: entry.checkInStatus ?? entry.check_in_status ?? null,
     discount_amount: entry.discountAmount ?? entry.discount_amount ?? null,
     refund_amount: entry.refundAmount ?? entry.refund_amount ?? null,
+    club_refunded_amount: entry.clubRefundedAmount ?? entry.club_refunded_amount ?? null,
     refunded_at: entry.refundedAt ?? entry.refunded_at ?? null,
     // MYK9-1637: server-derived card attribution; the money rule reads it.
     card_paid: entry.cardPaid ?? entry.card_paid ?? false,

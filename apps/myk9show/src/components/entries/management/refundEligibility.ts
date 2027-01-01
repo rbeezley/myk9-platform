@@ -52,13 +52,21 @@ export function isStripeRefundable(
  * withdraw outcome, bulk menu and pull reconciliation read as "a card refund is owed". */
 export function offersRefundDialog(
   entry: Pick<EntryManagementEntry, 'paymentMethod' | 'refundedAt' | 'paymentStatus' | 'totalFee'> &
-    Partial<Pick<EntryManagementEntry, 'clubRefundedAmount' | 'refundAmount' | 'discountAmount'>>
+    Partial<
+      Pick<
+        EntryManagementEntry,
+        'clubRefundedAmount' | 'refundAmount' | 'discountAmount' | 'stripePaymentIntentId'
+      >
+    >
 ): boolean {
   if (isStripeRefundable(entry)) return true;
   if (entry.paymentMethod !== 'online') return false;
   if ((entry.clubRefundedAmount ?? 0) > 0) return true;
+  // Any card refund, partial ones included, stamps the entry `refunded`. So does a desk refund of
+  // an online signup settled by check, which has no Stripe payment and nothing to record here.
   return (
-    entry.paymentStatus === PaymentStatus.PAID_ONLINE &&
+    entry.paymentStatus === PaymentStatus.REFUNDED &&
+    Boolean(entry.stripePaymentIntentId) &&
     remainingBalanceCents(
       entry.totalFee,
       entry.discountAmount,

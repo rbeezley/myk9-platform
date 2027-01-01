@@ -150,6 +150,8 @@ export function RefundEntryDialog({
     queryKey: showPayoutStatusQueryKey(entry?.showId ?? ''),
     queryFn: () => getShowPayoutStatus(entry?.showId ?? ''),
     enabled: open && Boolean(entry?.showId),
+    // Another official may have run the payout since the last open.
+    staleTime: 0,
   });
   const clubMode = payoutStatus === 'completed' || payoutSentRefusal;
 

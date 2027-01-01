@@ -19,6 +19,8 @@ import type { WhatIsLeftInput } from './whatIsLeft';
 
 export interface HandlerClashEntry {
   id?: string | undefined;
+  /** Which dog the entry is, so the count is of dogs; `undefined`/`null` counts the entry alone. */
+  dog_id?: string | null | undefined;
   class_id?: string | null | undefined;
   /** `undefined` = this read does not carry the column; `null` = no handler person on the row. */
   handler_id?: string | null | undefined;
@@ -77,14 +79,17 @@ export function readHandlerClashes(
     if (!key) continue;
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
-  let count = 0;
+  // MYK9-3850: the line says dogs, so a dog clashing in several classes counts once.
+  const dogs = new Set<string | HandlerClashEntry>();
   const classIds = new Set<string>();
   const entryIds: string[] = [];
   for (const [key, group] of groups) {
     if (group.length < 2) continue;
-    count += group.length;
     classIds.add(key.split('\u0000')[0] as string);
-    for (const entry of group) if (entry.id) entryIds.push(entry.id);
+    for (const entry of group) {
+      dogs.add(entry.dog_id ?? entry);
+      if (entry.id) entryIds.push(entry.id);
+    }
   }
-  return { count, classIds: [...classIds], entryIds };
+  return { count: dogs.size, classIds: [...classIds], entryIds };
 }

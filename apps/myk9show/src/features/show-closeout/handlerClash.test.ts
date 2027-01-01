@@ -21,6 +21,24 @@ describe('readHandlerClashes', () => {
     ).toEqual({ count: 2, classIds: ['c1'], entryIds: ['a', 'b'] });
   });
 
+  // MYK9-3850: the Finish line says dogs, so a dog clashing in two classes counts once.
+  it('counts each dog once across every class it clashes in', () => {
+    const entry = (class_id: string, dog_id: string) =>
+      e(class_id, 'p1', { id: `${class_id}-${dog_id}`, dog_id });
+    expect(
+      readHandlerClashes([
+        entry('c1', 'daisy'),
+        entry('c1', 'tucker'),
+        entry('c2', 'daisy'),
+        entry('c2', 'tucker'),
+      ])
+    ).toEqual({
+      count: 2,
+      classIds: ['c1', 'c2'],
+      entryIds: ['c1-daisy', 'c1-tucker', 'c2-daisy', 'c2-tucker'],
+    });
+  });
+
   // MYK9-2704 finding 76: the owner's person id sits on both dogs, but the desk names two people.
   it('counts by the handler shown, not the person id', () => {
     const shown = (name: string, source = 'assigned-text') => ({

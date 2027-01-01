@@ -283,6 +283,8 @@ export interface CartState {
     options?: { isCurrent?: () => boolean }
   ) => Promise<CartWithDetails | null>;
   addItem: (item: NewCartItem) => Promise<boolean>;
+  /** MYK9-3892: every line as one insert; resolves how many lines are now in the cart. */
+  addItems: (items: NewCartItem[]) => Promise<number>;
   removeItem: (itemId: string) => Promise<boolean>;
   /** Delete every line of these dogs as one write, after earlier writes settle (MYK9-2862). */
   removeDogLines: (dogIds: string[]) => Promise<boolean>;

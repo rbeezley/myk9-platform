@@ -306,6 +306,7 @@ export async function submitPaymentStep(submitted: SubmitPaymentStepContext): Pr
           clearCart: ctx.cart.clearCart,
           ensureCart: ctx.cart.ensureCart,
           addItem: ctx.cart.addItem,
+          addItems: ctx.cart.addItems,
           abandonCart: ctx.cart.abandonCart,
           startCheckout: filled =>
             startWizardCardCheckout({

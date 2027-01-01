@@ -5,6 +5,7 @@
  */
 
 import { formatCents } from '@/lib/format/cents';
+import type { EntryCartItemInsert, NewCartItem } from './cartStore.types';
 
 // ── PLATFORM FEE: THE CLIENT HALF OF A DUPLICATED EXPRESSION ──────────────
 // This is the SECOND implementation of the fee math. The authoritative one is
@@ -150,3 +151,18 @@ export const CART_ITEM_SELECT =
 
 export const CART_SHOW_SELECT =
   '*, show:shows(id, name, organization, start_date, entry_close_date, entry_close_time, trials(id, name, trial_number, date, timezone))';
+
+/** The row an `addItem`/`addItems` line becomes on `cartId`. */
+export function toCartItemInsert(cartId: string, item: NewCartItem): EntryCartItemInsert {
+  return {
+    cart_id: cartId,
+    dog_id: item.dogId,
+    class_id: item.classId,
+    handler_id: item.handlerId || null,
+    handler_name: item.handlerName?.trim() || null,
+    entry_fee_cents: item.entryFeeCents,
+    ...(item.juniorFeeDeclared ? { junior_fee_declared: true } : {}),
+    jump_height: item.jumpHeight || null,
+    special_requests: item.specialRequests || null,
+  };
+}

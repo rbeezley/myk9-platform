@@ -10,6 +10,7 @@ import {
 } from '@/features/payments/denyPullRefundDecision';
 import { getSuggestedPullRefundDecision } from '@/features/payments/pullReconciliation';
 import { refreshApp } from '@/services/pwa/refreshApp';
+import { ClubRefundBadge } from './ClubRefundBadge';
 import { isStripeRefundable } from './refundEligibility';
 import { RefundReasonForm } from './RefundReasonForm';
 import { DeskPullActions } from './DeskPullActions';
@@ -29,7 +30,29 @@ export function PullReconciliationActions({
   const [isAskingReason, setIsAskingReason] = useState(false);
   const [reason, setReason] = useState('');
 
-  if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) {
+  const cardRefunded = (entry.refundAmount ?? 0) > 0 || Boolean(entry.refundedAt);
+
+  // MYK9-2303: the club already paid this back itself, so there is nothing left to deny. The button
+  // opens the same dialog, which after the payout lists the club's records.
+  if ((entry.clubRefundedAmount ?? 0) > 0) {
+    return (
+      <div className="flex flex-wrap items-center gap-2" onClick={event => event.stopPropagation()}>
+        {cardRefunded && <Badge variant="secondary">Refund issued</Badge>}
+        <ClubRefundBadge entry={entry} />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => onOpenRefund(entry)}
+        >
+          Club refund records
+        </Button>
+      </div>
+    );
+  }
+
+  if (cardRefunded) {
     return <Badge variant="secondary">Refund issued</Badge>;
   }
 

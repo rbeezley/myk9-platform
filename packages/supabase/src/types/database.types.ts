@@ -2060,6 +2060,88 @@ export type Database = {
           },
         ]
       }
+      club_settled_refunds: {
+        Row: {
+          amount: number
+          client_refund_id: string | null
+          created_at: string
+          entry_id: string
+          id: string
+          method: string | null
+          note: string | null
+          paid_on: string | null
+          recorded_by: string | null
+          reference: string | null
+          reverses_id: string | null
+          show_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          client_refund_id?: string | null
+          created_at?: string
+          entry_id: string
+          id?: string
+          method?: string | null
+          note?: string | null
+          paid_on?: string | null
+          recorded_by?: string | null
+          reference?: string | null
+          reverses_id?: string | null
+          show_id: string
+        }
+        Update: {
+          amount?: number
+          client_refund_id?: string | null
+          created_at?: string
+          entry_id?: string
+          id?: string
+          method?: string | null
+          note?: string | null
+          paid_on?: string | null
+          recorded_by?: string | null
+          reference?: string | null
+          reverses_id?: string | null
+          show_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_settled_refunds_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_settled_refunds_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_settled_refunds_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results_replication"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_settled_refunds_reverses_id_fkey"
+            columns: ["reverses_id"]
+            isOneToOne: true
+            referencedRelation: "club_settled_refunds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_settled_refunds_show_id_fkey"
+            columns: ["show_id"]
+            isOneToOne: false
+            referencedRelation: "shows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_stripe_accounts: {
         Row: {
           club_id: string
@@ -3029,6 +3111,7 @@ export type Database = {
           class_change_requested_at: string | null
           class_change_target_class_id: string | null
           class_id: string | null
+          club_refunded_amount: number
           comped: boolean | null
           comped_reason: string | null
           confirmation_claimed_until: string | null
@@ -3149,6 +3232,7 @@ export type Database = {
           class_change_requested_at?: string | null
           class_change_target_class_id?: string | null
           class_id?: string | null
+          club_refunded_amount?: number
           comped?: boolean | null
           comped_reason?: string | null
           confirmation_claimed_until?: string | null
@@ -3268,6 +3352,7 @@ export type Database = {
           class_change_requested_at?: string | null
           class_change_target_class_id?: string | null
           class_id?: string | null
+          club_refunded_amount?: number
           comped?: boolean | null
           comped_reason?: string | null
           confirmation_claimed_until?: string | null
@@ -13640,6 +13725,7 @@ export type Database = {
           check_in_status: string | null
           class_element: string | null
           class_id: string | null
+          club_refunded_amount: number | null
           class_level: string | null
           class_name: string | null
           class_results_released_at: string | null
@@ -13968,6 +14054,7 @@ export type Database = {
           check_in_status: string | null
           class_element: string | null
           class_id: string | null
+          club_refunded_amount: number | null
           class_level: string | null
           class_name: string | null
           class_results_released_at: string | null
@@ -15579,6 +15666,7 @@ export type Database = {
       club_show_payout_figures: {
         Args: { p_club_id: string }
         Returns: {
+          club_refunded_cents: number
           collected_cents: number
           owed_cents: number
           paid_cents: number
@@ -17583,6 +17671,18 @@ export type Database = {
         Args: { p_follow: boolean; p_show_id: string }
         Returns: undefined
       }
+      record_club_settled_refund: {
+        Args: {
+          p_amount: number
+          p_client_refund_id: string
+          p_entry_id: string
+          p_method: string
+          p_note: string
+          p_paid_on: string
+          p_reference: string
+        }
+        Returns: Json
+      }
       record_enrollment_payment: {
         Args: {
           p_amount?: number
@@ -18220,6 +18320,10 @@ export type Database = {
         }[]
       }
       retire_club_waiver: { Args: { p_waiver_id: string }; Returns: undefined }
+      reverse_club_settled_refund: {
+        Args: { p_client_refund_id: string; p_note: string; p_refund_id: string }
+        Returns: Json
+      }
       reverse_move_up_entry: {
         Args: { p_destination_entry_id: string }
         Returns: string

@@ -67,6 +67,9 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   // Re-creates the armband trigger: retired words there are read in the re-acceptance list and
   // the backfill's filter; nothing writes entry_status.
   '20261230234300_myk9_3834_offer_entry_armband.sql',
+  // Updates only entries.club_refunded_amount. The quoted words are payment and payout states in
+  // the reads it re-creates (the entry views, financial_report_forms, club_show_payout_figures).
+  '20270101051700_myk9_2303_club_settled_refunds.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

@@ -22,6 +22,7 @@ const SERVER_OWNED_PAYMENT_FIELDS = [
   'discount_amount',
   'refund_amount',
   'refunded_at',
+  'club_refunded_amount',
   // MYK9-1637: server-derived card attribution, so a local overlay may not assert it.
   'card_paid',
   // The money root: a move-up successor owes nothing itself, so a local overlay

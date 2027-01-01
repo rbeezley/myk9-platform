@@ -14,7 +14,7 @@ import { EntryStatus } from '@/types/show-registration-types';
 import type { BulkActionResult, EntryManagementEntry } from '@/types/entry-management-types';
 import { canPullEntry } from './checkInDesk/deskEditable';
 import { isPaymentRequestable } from './paymentRequestEligibility';
-import { isStripeRefundable } from './refundEligibility';
+import { offersRefundDialog } from './refundEligibility';
 import { isCompable } from './compEligibility';
 import { getEligibleForBulkAction } from './bulkActionEligibility';
 import { STATUS_COMMAND_LABELS } from './reviewStateLabels';
@@ -202,7 +202,7 @@ export const entryActions: ReadonlyArray<EntryActionDefinition> = [
     sectionLabel: 'Payment',
     icon: <Undo2 className="h-4 w-4" />,
     applicableWhen: (entry, handlers) =>
-      Boolean(handlers.onOpenRefund) && isStripeRefundable(entry),
+      Boolean(handlers.onOpenRefund) && offersRefundDialog(entry),
     run: (entry, handlers) => handlers.onOpenRefund?.(entry),
   },
   {

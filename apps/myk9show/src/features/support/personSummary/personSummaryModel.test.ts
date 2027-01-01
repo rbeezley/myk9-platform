@@ -27,6 +27,7 @@ const form = (overrides: Record<string, unknown>): FormMoneyRow =>
     card_refunded_cents: 0,
     card_order_refunded_cents: 0,
     card_held_cents: 0,
+    club_refunded_cents: 0,
     marked_paid_online: false,
     outstanding_cents: 0,
     ...overrides,
@@ -81,15 +82,23 @@ describe('summarizePersonMoney', () => {
           form({ payer_id: 'p1', desk_paid_cents: 6000, desk_refunded_cents: 1500 }),
           form({ payer_id: 'someone-else', desk_paid_cents: 9999 }),
         ],
-        [form({ payer_id: 'p1', card_collected_cents: 2500, outstanding_cents: 1000 })],
+        // The club paid $5 of this one back itself (MYK9-2303): still money this person got back.
+        [
+          form({
+            payer_id: 'p1',
+            card_collected_cents: 2500,
+            club_refunded_cents: 500,
+            outstanding_cents: 1000,
+          }),
+        ],
       ],
       'p1'
     );
     expect(summary).toEqual({
       forms: 2,
       collected: 85,
-      refunded: 15,
-      net: 70,
+      refunded: 20,
+      net: 65,
       outstanding: 10,
     });
   });

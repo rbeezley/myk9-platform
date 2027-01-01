@@ -53,6 +53,19 @@ describe('PullReconciliationActions', () => {
     refreshApp.mockReset();
   });
 
+  it('a removal the club already paid back shows that, and offers its records instead of a denial', async () => {
+    const onOpenRefund = vi.fn();
+    const entry = makeEntry({ clubRefundedAmount: 10 });
+    const { user } = render(
+      <PullReconciliationActions entry={entry} onOpenRefund={onOpenRefund} onResolved={vi.fn()} />
+    );
+
+    expect(screen.getByText('Refunded by the club $10.00')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /refund$/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Club refund records' }));
+    expect(onOpenRefund).toHaveBeenCalledWith(entry);
+  });
+
   async function saveDenial() {
     const onResolved = vi.fn();
     const { user } = render(

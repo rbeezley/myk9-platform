@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Chip } from '@/components/base/Chip';
 import { formatCurrency } from '@/lib/utils';
+import { CLUB_REFUND_LABEL } from '@/features/financial/formMoney';
 import { countRawEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { describeEntryRemovals } from '@/features/payments/pullReconciliation';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
@@ -256,6 +257,14 @@ export function ShowCloseoutSummary({
           <p className="mt-3 text-sm text-muted-foreground">
             {describeEntryRemovals(recon.refundedRemovals)}: {formatCurrency(recon.refundedAmount)}{' '}
             marked refunded.
+          </p>
+        )}
+
+        {/* MYK9-2303: money the club paid back itself after the payout. Not a Stripe refund and
+            not cash-box money, so it sits outside both figures above. */}
+        {recon.clubRefundedAmount > 0 && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {CLUB_REFUND_LABEL}: {formatCurrency(recon.clubRefundedAmount)}
           </p>
         )}
       </div>

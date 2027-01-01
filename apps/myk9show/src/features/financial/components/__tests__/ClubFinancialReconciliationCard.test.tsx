@@ -111,6 +111,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a refund the club paid itself after the payout (MYK9-2303)', () => {
+  it('reads beside Paid, which does not change', () => {
+    mockFigures([payoutFiguresWith('completed', { club_refunded_cents: 1000 })]);
+    renderCard();
+    expect(screen.getByTestId('payout-figures')).toHaveTextContent(
+      'Collected $50.00 · Refunded $0.00 · Paid $50.00 · Refunded by the club $10.00'
+    );
+  });
+
+  it('is not mentioned when there is none', () => {
+    mockFigures([payoutFiguresWith('completed')]);
+    renderCard();
+    expect(screen.getByTestId('payout-figures')).not.toHaveTextContent('by the club');
+  });
+});
+
 describe('ClubFinancialReconciliationCard: loading and failure', () => {
   it('figures loading: a skeleton, no figure and no payout sentence', () => {
     mockFigures([], { isLoading: true });

@@ -21,6 +21,7 @@ export function formRow(overrides: Partial<FormMoneyRow>): FormMoneyRow {
     cardRefundedCents: 0,
     cardOrderRefundedCents: 0,
     cardHeldCents: 0,
+    clubRefundedCents: 0,
     markedPaidOnline: false,
     outstandingCents: 0,
     ...overrides,

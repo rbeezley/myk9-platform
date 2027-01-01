@@ -67,6 +67,8 @@ export interface ReportEntry {
   payerName?: string;
   discountAmount?: number;
   refundAmount?: number;
+  /** MYK9-2303: `entries.club_refunded_amount`, what the club paid back directly after the payout. */
+  clubRefundedAmount?: number;
   comped?: boolean;
   compedReason?: string;
   /**

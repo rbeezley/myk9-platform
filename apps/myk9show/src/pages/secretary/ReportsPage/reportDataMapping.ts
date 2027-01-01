@@ -153,6 +153,9 @@ function mapReportEntry(
     ...(e.registration_read_failed ? { enrollmentReadFailed: true } : {}),
     ...(e.discount_amount != null ? { discountAmount: Number(e.discount_amount) } : {}),
     ...(e.refund_amount != null ? { refundAmount: Number(e.refund_amount) } : {}),
+    ...(e.club_refunded_amount != null
+      ? { clubRefundedAmount: Number(e.club_refunded_amount) }
+      : {}),
     ...(e.comped != null ? { comped: Boolean(e.comped) } : {}),
     ...(e.comped_reason ? { compedReason: e.comped_reason } : {}),
     ...(e.card_paid === true ? { cardPaid: true } : {}),

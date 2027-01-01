@@ -96,6 +96,7 @@ function holdsMoney(row: FormMoneyRow): boolean {
     row.cardCollectedCents !== 0 ||
     row.cardRefundedCents !== 0 ||
     row.cardOrderRefundedCents !== 0 ||
+    row.clubRefundedCents !== 0 ||
     row.outstandingCents !== 0 ||
     row.markedPaidOnline
   );

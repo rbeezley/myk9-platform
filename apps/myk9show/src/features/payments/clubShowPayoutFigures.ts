@@ -29,6 +29,7 @@ export interface ClubShowPayoutFiguresRow {
   payout_completed_at: string | null;
   payout_created_at: string | null;
   paid_cents: number;
+  club_refunded_cents: number;
 }
 
 /**
@@ -60,6 +61,8 @@ export interface ClubShowPayoutFigures {
   collectedCents: number;
   /** Refunded against those entries (sumRefundedCents). */
   refundedCents: number;
+  /** MYK9-2303: paid back by the club itself after the payout. In no other figure here. */
+  clubRefundedCents: number;
   /**
    * What the payout run sends: each entry's fee less its refund, floored at 0, recomputed live
    * (the ledger's computedNetCents). Deliberately not a parked row's stored amount_cents, which
@@ -117,6 +120,7 @@ export function toClubShowPayoutFigures(row: ClubShowPayoutFiguresRow): ClubShow
     showDeleted: row.show_deleted,
     collectedCents: row.collected_cents,
     refundedCents: row.refunded_cents,
+    clubRefundedCents: row.club_refunded_cents,
     owedCents: row.owed_cents,
     payout,
     paid,

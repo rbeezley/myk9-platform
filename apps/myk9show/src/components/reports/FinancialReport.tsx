@@ -25,6 +25,7 @@ import type { RefundsWaiting } from '@/features/waiting-for-you/refundsToDecide'
 import {
   buildFormMoneyMethodBreakdown,
   buildFormMoneySummary,
+  CLUB_REFUND_LABEL,
   type FormMoneyRow,
   type FormMoneySummary,
 } from '@/features/financial/formMoney';
@@ -264,6 +265,7 @@ function FinancialSummaryTable({
           <th>Free entries</th>
           <th>Collected</th>
           <th>Refunded</th>
+          {money.clubRefunded > 0 && <th>{CLUB_REFUND_LABEL}</th>}
           <th>Outstanding</th>
           <th>Net Retained</th>
           {waitingAmount > 0 && <th>Refunds waiting for a decision</th>}
@@ -277,6 +279,7 @@ function FinancialSummaryTable({
           <td>{formatFee(fees.waived)}</td>
           <td>{formatFee(money.collected)}</td>
           <td>{formatFee(money.refunded)}</td>
+          {money.clubRefunded > 0 && <td>{formatFee(money.clubRefunded)}</td>}
           <td>{formatFee(money.outstanding)}</td>
           <td>{formatFee(money.net)}</td>
           {/* Beside Net Retained, not taken from it, until the CPA answers (MYK9-3831). */}

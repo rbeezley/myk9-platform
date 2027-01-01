@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,7 +25,7 @@ describe('BlockedStepJump (MYK9-3887)', () => {
         </>
       );
       await userEvent.click(screen.getByRole('button', { name: 'Go to the agreement' }));
-      expect(screen.getByRole('checkbox', { name: 'I agree' })).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole('checkbox', { name: 'I agree' })).toHaveFocus());
       expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
         behavior: 'smooth',
         block: 'center',

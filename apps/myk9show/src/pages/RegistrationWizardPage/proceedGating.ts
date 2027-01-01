@@ -204,9 +204,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       }
       if (ctx.agreementMissing) return AGREEMENT_MISSING_REASON;
       if (ctx.needsAgreement && !ctx.agreedToEntryAgreement) {
-        return ctx.agreementOnBehalf
-          ? SIGNED_FORM_UNTICKED_REASON
-          : AGREEMENT_UNTICKED_REASON;
+        return ctx.agreementOnBehalf ? SIGNED_FORM_UNTICKED_REASON : AGREEMENT_UNTICKED_REASON;
       }
       if (ctx.waiversBlockedReason) return ctx.waiversBlockedReason;
       return null;

@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PermissionGuard } from '@/components/rbac/PermissionGuard';
 import { REGISTRATION_PERMISSIONS } from '@/hooks/useRegistrationPermissions';
@@ -15,6 +16,14 @@ import type { PaymentMethodSelectorProps } from './types';
 import { usePaymentDetailsFields } from './usePaymentDetailsFields';
 import { PaymentOptionCard } from './PaymentOptionCard';
 import { ReceivedAsToggle } from './ReceivedAsToggle';
+
+/** Indent under the chosen option; in px on phones so large text does not eat the width. */
+const DETAIL_PANEL = cn(
+  'ml-[8px] border-l-2 border-primary/20 pl-[8px] sm:ml-4 sm:pl-4',
+  'break-words [container-type:inline-size] [&_[role=alert]]:p-[12px] sm:[&_[role=alert]]:p-4',
+  '[@container(max-width:14rem)]:[&_[role=alert]>svg]:hidden',
+  '[@container(max-width:14rem)]:[&_[role=alert]>svg~*]:pl-0'
+);
 
 export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
   paymentMethod,
@@ -66,10 +75,10 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="px-[12px] sm:px-6">
         <CardTitle className="text-base">Payment Method</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-[12px] sm:px-6">
         <div role="group" aria-label="Payment method">
           <div className="space-y-3">
             {!allowCardCheckout && cardCheckoutUnavailableReason && (
@@ -96,7 +105,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
                 {/* INTENT: No card form here — Stripe-hosted checkout keeps payment
                     details off myK9 pages and preserves user trust. */}
                 {paymentMethod === 'credit_card' && (
-                  <div className="ml-4 border-l-2 border-primary/20 pl-4">
+                  <div className={DETAIL_PANEL}>
                     <Alert>
                       <CreditCard className="h-4 w-4" />
                       <AlertDescription>{PAYMENT_MESSAGES.CARD_CHECKOUT_REDIRECT}</AlertDescription>
@@ -118,7 +127,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
             )}
 
             {showCheck && paymentMethod === 'check' && (
-              <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
+              <div className={cn(DETAIL_PANEL, 'space-y-3')}>
                 <Alert>
                   <AlertDescription>
                     Please bring your check made payable to {checkPayee} on the day of the show.
@@ -148,7 +157,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
             )}
 
             {showCash && paymentMethod === 'cash' && (
-              <div className="ml-4 border-l-2 border-primary/20 pl-4">
+              <div className={DETAIL_PANEL}>
                 <Alert>
                   <AlertDescription>
                     Please bring exact cash amount on the day of the show.
@@ -176,7 +185,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
             )}
 
             {allowDeskPayment && paymentMethod === 'secretary_paid' && (
-              <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
+              <div className={cn(DETAIL_PANEL, 'space-y-3')}>
                 <Alert>
                   <AlertDescription>
                     Mark this registration as paid when payment has been received outside the online
@@ -249,7 +258,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
             )}
 
             {allowDeskPayment && paymentMethod === 'group_payment' && (
-              <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
+              <div className={cn(DETAIL_PANEL, 'space-y-3')}>
                 <Alert>
                   <AlertDescription>
                     This registration is part of a group payment arrangement.
@@ -291,7 +300,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
             )}
 
             {paymentMethod === 'waived' && (
-              <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
+              <div className={cn(DETAIL_PANEL, 'space-y-3')}>
                 <Alert>
                   <AlertTriangle className="h-4 w-4" />
                   <AlertDescription>

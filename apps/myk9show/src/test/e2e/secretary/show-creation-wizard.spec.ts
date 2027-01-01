@@ -8,6 +8,7 @@ import {
   openWizardStep,
   pickEntryPeriodAndOpenOfficials,
   selectFirstShowToClone,
+  startBlankShow,
   selectRange,
 } from '../shared/wizardStep';
 
@@ -21,8 +22,9 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     });
   });
 
-  test('Step 1 (Basics) renders current required show details', async ({ page }) => {
+  test('Basics renders current required show details', async ({ page }) => {
     await signInAsSecretary(page, '/secretary/create-show/wizard');
+    await startBlankShow(page);
 
     await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible();
     await expect(page.getByLabel(/Show Name/i)).toBeVisible();
@@ -44,7 +46,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await signInAsSecretary(page, '/secretary/create-show/wizard');
     await cloneAndOpenEntries(page);
     await expect(
-      page.getByLabel('Wizard progress').getByText('Step 2 of 7', { exact: true })
+      page.getByLabel('Wizard progress').getByText('Step 3 of 8', { exact: true })
     ).toBeVisible();
     await expect(page.getByRole('button', { name: /Entry Period/i })).toBeVisible();
     await expect(page.getByLabel(/Pre-Entry Fee/i)).toBeVisible();
@@ -56,9 +58,10 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
 
   // MYK9-643: at 150% zoom on a phone the breadcrumb, the clone picker and
   // "Locate address" pushed the page 92px sideways.
-  test('Step 1 does not scroll sideways at 150% zoom on a phone', async ({ page }) => {
+  test('Basics does not scroll sideways at 150% zoom on a phone', async ({ page }) => {
     await page.setViewportSize(PHONE_AT_150_PERCENT_ZOOM);
     await signInAsSecretary(page, '/secretary/create-show/wizard');
+    await startBlankShow(page);
     await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('button', { name: /Locate address/i })).toBeVisible();
     await expectNoHorizontalScroll(page, 'show wizard step 1');
@@ -66,9 +69,10 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
 
   // MYK9-643: every one of these measured 40px (the Back button 32px) at
   // 390x844, under docs/INTENT.md's 44px floor.
-  test('every Step 1 control meets the 44px touch floor at phone width', async ({ page }) => {
+  test('every Basics control meets the 44px touch floor at phone width', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAsSecretary(page, '/secretary/create-show/wizard');
+    await startBlankShow(page);
     await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible({ timeout: 15000 });
 
     const controls = {
@@ -153,25 +157,27 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     );
   });
 
-  // A clone hides the picker until Start fresh, and the fee is on Entries while the picker is on
-  // Basics (MYK9-3047), so this walk types the name only. The fee half (the dialog names the exact
-  // fee, and Keep starts no clone) is CloneFromShowCombobox.test.tsx, "a form with entries of her
-  // own (MYK9-2958)".
+  // The picker is on Start and the fee on Entries, so this walk types the name only. The fee half
+  // (the dialog names the exact fee, and Keep starts no clone) is CloneFromShowCombobox.test.tsx,
+  // "a form with entries of her own (MYK9-2958)".
   test('cloning over a typed name asks first and keeps it on cancel (MYK9-2958)', async ({
     page,
   }) => {
     await signInAsSecretary(page, '/secretary/create-show/wizard');
+    await startBlankShow(page);
 
     const showName = page.getByLabel(/Show Name/i);
-    await expect(showName).toBeVisible({ timeout: 15000 });
     await showName.fill('Autumn Test Trial');
+    await openWizardStep(page, 'Start');
 
     const sourceName = await selectFirstShowToClone(page);
 
     const confirm = page.getByRole('alertdialog');
     await expect(confirm).toContainText('Autumn Test Trial');
     await confirm.getByRole('button', { name: "Keep what I've entered" }).click();
+    await page.getByRole('button', { name: 'Continue with this show' }).click();
     await expect(showName).toHaveValue('Autumn Test Trial');
+    await openWizardStep(page, 'Start');
 
     await selectFirstShowToClone(page);
     await page.getByRole('alertdialog').getByRole('button', { name: 'Replace with clone' }).click();
@@ -204,7 +210,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
 
     await page.getByRole('button', { name: /^Next$/ }).click();
     await expect(
-      page.getByLabel('Wizard progress').getByText('Step 4 of 7', { exact: true })
+      page.getByLabel('Wizard progress').getByText('Step 5 of 8', { exact: true })
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: /^Trials \(\d+\)$/ })).toBeVisible();
   });
@@ -291,6 +297,7 @@ test.describe('Show Creation Wizard - sticky chrome (MYK9-510)', () => {
     }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await signInAsSecretary(page, '/secretary/create-show/wizard');
+      await startBlankShow(page);
 
       const header = page.getByTestId('show-creation-wizard-header');
       const steps = page.getByTestId('show-creation-wizard-steps');
@@ -411,6 +418,7 @@ test.describe('Show Creation Wizard - fields clear the sticky chrome (MYK9-764)'
     }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await signInAsSecretary(page, '/secretary/create-show/wizard');
+      await startBlankShow(page);
 
       const steps = page.getByTestId('show-creation-wizard-steps');
       const showName = page.getByLabel(/Show Name/i);
@@ -482,6 +490,7 @@ test.describe('Show Creation Wizard - fields clear the sticky chrome (MYK9-764)'
     }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await signInAsSecretary(page, '/secretary/create-show/wizard');
+      await startBlankShow(page);
 
       const back = page.getByTestId('show-creation-wizard-header').getByRole('button').first();
       await expect(back).toBeVisible({ timeout: 30000 });
@@ -522,8 +531,8 @@ test.describe('Show Creation Wizard - compact progress strip (MYK9-2972)', () =>
 
     const steps = page.getByTestId('show-creation-wizard-steps');
     await expect(steps).toBeVisible({ timeout: 30000 });
-    await expect(steps.getByText('Step 1 of 7', { exact: true })).toBeVisible();
-    await expect(steps.getByTestId('wizard-step-current-name')).toHaveText('Basics');
+    await expect(steps.getByText('Step 1 of 8', { exact: true })).toBeVisible();
+    await expect(steps.getByTestId('wizard-step-current-name')).toHaveText('Start');
     const height = await steps.evaluate(el => el.getBoundingClientRect().height);
     expect(height).toBeLessThan(90);
   });

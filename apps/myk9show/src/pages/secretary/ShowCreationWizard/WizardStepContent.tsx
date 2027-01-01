@@ -79,6 +79,8 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
     />
   );
   switch (currentStep) {
+    case WIZARD_STEP.START:
+      return details('start');
     case WIZARD_STEP.ENTRIES:
       return (
         <>

@@ -58,6 +58,7 @@ export type ShowStatus = 'draft' | 'unpublished' | 'published';
 
 /** One-word rail titles (docs/INTENT rail rule); MYK9-3047 split Show Details into three. */
 export const WIZARD_STEPS: WizardStep[] = [
+  { id: WIZARD_STEP.START, label: 'Start' },
   { id: WIZARD_STEP.BASICS, label: 'Basics' },
   { id: WIZARD_STEP.ENTRIES, label: 'Entries' },
   { id: WIZARD_STEP.OFFICIALS, label: 'Officials' },
@@ -83,7 +84,7 @@ const ADD_CLASSES_STEPS: readonly number[] = [WIZARD_STEP.CLASSES, WIZARD_STEP.R
  * show only, so an existing show's limits are never overwritten from here.
  */
 const ADD_TRIALS_STEPS: readonly number[] = WIZARD_STEPS.map(step => step.id).filter(
-  id => id !== WIZARD_STEP.LIMITS
+  id => id !== WIZARD_STEP.LIMITS && id !== WIZARD_STEP.START
 );
 
 export function getAllowedWizardSteps(editMode: EditMode | undefined): readonly number[] | null {
@@ -105,7 +106,7 @@ export function isWizardStepAllowed(
 
 /** The step Next goes to from `step`, or null when there is none inside the allowed set. */
 export function getNextAllowedStep(allowed: readonly number[] | null, step: number): number | null {
-  for (let candidate = step + 1; candidate < WIZARD_STEPS.length; candidate += 1) {
+  for (let candidate = step + 1; candidate <= WIZARD_STEP.REVIEW; candidate += 1) {
     if (isWizardStepAllowed(allowed, candidate)) return candidate;
   }
   return null;
@@ -116,7 +117,7 @@ export function getPreviousAllowedStep(
   allowed: readonly number[] | null,
   step: number
 ): number | null {
-  for (let candidate = step - 1; candidate >= 0; candidate -= 1) {
+  for (let candidate = step - 1; candidate >= WIZARD_STEP.START; candidate -= 1) {
     if (isWizardStepAllowed(allowed, candidate)) return candidate;
   }
   return null;
@@ -124,5 +125,5 @@ export function getPreviousAllowedStep(
 
 /** A step's 1-based number among the steps the mode visits (all of them when `allowed` is null). */
 export function wizardStepPosition(allowed: readonly number[] | null, step: number): number {
-  return allowed ? Math.max(allowed.indexOf(step) + 1, 1) : step + 1;
+  return allowed ? Math.max(allowed.indexOf(step) + 1, 1) : step - WIZARD_STEP.START + 1;
 }

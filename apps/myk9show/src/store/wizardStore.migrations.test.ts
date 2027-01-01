@@ -240,3 +240,20 @@ describe('v8 removed judges (MYK9-3506)', () => {
     expect(migrated.trials[0]!.classes.map(c => c.judgeId)).toEqual(['ann', undefined]);
   });
 });
+
+describe('wizard store migration to the Start step (MYK9-3040)', () => {
+  const draft = (name: string) => ({
+    show: { name, onlineEntriesEnabled: true },
+    trials: [],
+    currentStep: 0,
+    completedSteps: [],
+  });
+
+  it('opens an untouched draft on Start', () => {
+    expect(migrateWizardState(draft(''), 8)).toMatchObject({ currentStep: -1 });
+  });
+
+  it('leaves a draft with something entered on Basics', () => {
+    expect(migrateWizardState(draft('Spring Trial'), 8)).toMatchObject({ currentStep: 0 });
+  });
+});

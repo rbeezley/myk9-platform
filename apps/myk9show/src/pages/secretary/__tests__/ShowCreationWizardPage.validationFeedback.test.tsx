@@ -49,6 +49,8 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
       scrolled.push(this);
     });
     Element.prototype.scrollIntoView = scrollIntoView;
+    useWizardStore.getState().resetWizard();
+    useWizardStore.setState({ currentStep: WIZARD_STEP.BASICS });
   });
 
   afterEach(() => {
@@ -104,7 +106,7 @@ describe('ShowCreationWizardPage — Step 1 Next-button feedback', () => {
       useWizardStore.setState({
         show: initialShow,
         trials: [],
-        currentStep: 0,
+        currentStep: WIZARD_STEP.BASICS,
         completedSteps: initialCompleted,
       });
     beforeEach(restoreStore);

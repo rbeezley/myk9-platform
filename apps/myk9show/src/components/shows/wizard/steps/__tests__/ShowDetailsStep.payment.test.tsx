@@ -95,9 +95,15 @@ describe('ShowDetailsStep — Payment Methods section', () => {
   // MYK9-604: a clone replaces the draft's organization with the source show's. On an
   // existing show (add-trials / add-classes) that would send a foreign organization to a
   // show whose organization is fixed, so cloning is a create-only starting point.
-  it('offers clone-from-show, with its status banner beside the picker, when creating', () => {
-    render(<ShowDetailsStep part="basics" mode="create" />);
+  it('offers clone-from-show, with its status banner beside the picker, on Start', () => {
+    render(<ShowDetailsStep part="start" mode="create" />);
     expect(screen.getByTestId('clone-from-show')).toBeInTheDocument();
+    expect(screen.getByTestId('clone-status-banner')).toBeInTheDocument();
+  });
+
+  it('keeps the clone status, without the picker, on Basics', () => {
+    render(<ShowDetailsStep part="basics" mode="create" />);
+    expect(screen.queryByTestId('clone-from-show')).not.toBeInTheDocument();
     expect(screen.getByTestId('clone-status-banner')).toBeInTheDocument();
   });
 

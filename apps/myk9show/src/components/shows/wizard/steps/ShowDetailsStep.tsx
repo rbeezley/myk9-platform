@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { logger } from '@/services/LoggingService';
-import { CloneFromShowCombobox } from './CloneFromShowCombobox';
 import { CloneStatusBanner } from './CloneStatusBanner';
-import { PremiumImportCard } from '@/features/premium-import/PremiumImportCard';
+import { PremiumImportSummary } from '@/features/premium-import/PremiumImportCard';
 import { usePremiumStatus } from '@/features/premium-import/upload';
 import { useWizardStore } from '@/store/wizardStore';
 import { WizardStyleRow } from '@/features/premium/stylePicker/WizardStyleRow';
@@ -30,7 +29,10 @@ import {
   MoreOptionsSection,
   OfficialsSection,
   HostClubField,
+  HostClubSummary,
+  StartSection,
 } from './sections';
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { useShowDetailsStepActions } from './useShowDetailsStepActions';
 import { useSuggestedShowName } from './useSuggestedShowName';
 
@@ -204,19 +206,43 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
     addJudgeToShow(personId, { ...judge, phone: '' });
   };
 
+  const selectedClubName = clubs.find(club => club.id === show.clubId)?.name;
+  const clubPicker = (
+    <HostClubField
+      clubId={show.clubId}
+      clubs={clubs}
+      filteredClubs={filteredClubsList}
+      showSearch={showClubSearch}
+      setShowSearch={setShowClubSearch}
+      searchTerm={clubSearchTerm}
+      setSearchTerm={setClubSearchTerm}
+      onSelectClub={clubId => updateShowData({ clubId })}
+      clubCreateDenied={clubCreateDenied}
+      canAddClub={!isExistingShow}
+    />
+  );
+
+  if (part === 'start') {
+    return (
+      <div className={className}>
+        <StartSection
+          clubId={show.clubId || undefined}
+          clubName={selectedClubName}
+          clubField={clubPicker}
+          paused={formPaused}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className={className}>
       <div className="space-y-8">
-        {/* Clone from previous show — optional, prefills every step after it. Create-only: a
-            clone replaces the organization, which an existing show cannot change. Shown on
-            Basics only (MYK9-3047). */}
+        {/* What Start brought in, on Basics only (MYK9-3047). Create-only. */}
         {part === 'basics' && !isExistingShow && (
           <>
-            <CloneFromShowCombobox clubId={show.clubId || undefined} />
-            {/* Sibling, not child: the clone's status and recovery never depend on the
-                picker's show-list query. */}
             <CloneStatusBanner />
-            <PremiumImportCard />
+            <PremiumImportSummary />
           </>
         )}
 
@@ -235,18 +261,15 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
                 organizationValue={isExistingShow ? persistedOrganization : undefined}
                 organizationHint={organizationHint}
                 clubField={
-                  <HostClubField
-                    clubId={show.clubId}
-                    clubs={clubs}
-                    filteredClubs={filteredClubsList}
-                    showSearch={showClubSearch}
-                    setShowSearch={setShowClubSearch}
-                    searchTerm={clubSearchTerm}
-                    setSearchTerm={setClubSearchTerm}
-                    onSelectClub={clubId => updateShowData({ clubId })}
-                    clubCreateDenied={clubCreateDenied}
-                    canAddClub={!isExistingShow}
-                  />
+                  // The picker stays where there is no club yet, or a reason to change it.
+                  !isExistingShow && selectedClubName && !clubCreateDenied ? (
+                    <HostClubSummary
+                      name={selectedClubName}
+                      onChange={() => useWizardStore.getState().setCurrentStep(WIZARD_STEP.START)}
+                    />
+                  ) : (
+                    clubPicker
+                  )
                 }
               />
 

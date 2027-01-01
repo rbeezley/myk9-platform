@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useWizardStore } from '@/store/wizardStore';
 import { act, render, screen } from '@/test/utils/testUtils';
 import { PremiumTag } from './PremiumFieldReview';
-import { PremiumImportCard } from './PremiumImportCard';
+import { PremiumImportSummary } from './PremiumImportCard';
 import type { PremiumImport } from './types';
 
 vi.mock('@/config/features', async importOriginal => {
@@ -47,7 +47,7 @@ describe('premium review on Basics', () => {
   });
 
   it('warns that an AI read it and names what needs attention', () => {
-    render(<PremiumImportCard />);
+    render(<PremiumImportSummary />);
 
     expect(screen.getByText(/An AI read your premium, so it can be wrong/)).toBeInTheDocument();
     expect(

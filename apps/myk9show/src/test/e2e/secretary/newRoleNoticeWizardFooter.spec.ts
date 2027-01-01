@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { startBlankShow } from '../shared/wizardStep';
 import { signInAsSecretary } from '../uat/shared/auth';
 
 /**
@@ -60,7 +61,7 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport);
     await page.route('**/rest/v1/exhibitor_profiles*', asNewlyPromoted);
     await signInAsSecretary(page, '/secretary/create-show/wizard');
-    await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible({ timeout: 15000 });
+    await startBlankShow(page);
 
     // Positive control: the notice is really there.
     const notice = page.getByTestId('new-role-step-banner');

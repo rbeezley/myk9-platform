@@ -1,4 +1,4 @@
-/** MYK9-3040: a club's first show can start from last year's premium (Basics step). */
+/** MYK9-3040: a club's first show can start from last year's premium (picked on Start). */
 import React, { useRef } from 'react';
 import { FileUp, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,8 @@ import { useShowsQuery } from '@/hooks/queries/useShowsDatabase';
 import { useClubStore } from '@/store/clubStore';
 import { useWizardStore } from '@/store/wizardStore';
 import { countLabel } from '@/utils/pluralize';
+import { hasWorkPastStart } from '@/store/wizardSteps';
+import { StartOption } from '@/components/shows/wizard/steps/sections/StartOption';
 import { undoImport } from './draft';
 import type { PremiumImport, PremiumStep } from './types';
 import { cancelPremiumUpload, uploadPremium, usePremiumStatus } from './upload';
@@ -26,11 +28,11 @@ const FAILURES: Record<string, string> = {
 
 const box = 'rounded-2xl border border-primary/20 bg-primary/5 p-5 space-y-3';
 
-export const PremiumImportCard: React.FC = () => {
+/** The upload choice on the Start step: offered, or grayed with the reason it is not. */
+export const PremiumStartCard: React.FC = () => {
   const clubId = useWizardStore(state => state.show.clubId);
   const record = useWizardStore(state => state.premiumImport);
-  // Upload and undo are for the very start: nothing past Basics has been touched yet.
-  const atStart = useWizardStore(state => state.completedSteps.length === 0);
+  const atStart = useAtStart();
   const cloneIdle = useWizardStore(state => state.cloneHydration.status === 'idle');
   // A cloned draft still copies its source's settings on save, so it takes no premium.
   const cloned = useWizardStore(state => Boolean(state.cloneSourceShowId));
@@ -40,15 +42,6 @@ export const PremiumImportCard: React.FC = () => {
   const input = useRef<HTMLInputElement>(null);
 
   if (!features.premiumImport) return null;
-  if (record) return <ImportSummary record={record} canUndo={atStart} />;
-
-  // Only a first show: a club with one has Clone, which is the same job from better data.
-  const firstShow = !isLoading && !isError && !shows?.some(show => show.clubId === clubId);
-  if (
-    status !== 'reading' &&
-    (!club?.authorizedAt || !firstShow || !cloneIdle || cloned || !atStart)
-  )
-    return null;
 
   if (status === 'reading') {
     return (
@@ -64,6 +57,28 @@ export const PremiumImportCard: React.FC = () => {
           Cancel
         </Button>
       </div>
+    );
+  }
+
+  // Only a first show: a club with one can copy it, the same job from better data.
+  const unavailable = record
+    ? `Already filled from ${record.fileName}.`
+    : !clubId
+      ? 'Choose the host club first.'
+      : shows?.some(show => show.clubId === clubId)
+        ? "For a club's first show. Copying an earlier show brings more, with nothing misread."
+        : isError
+          ? 'We could not check for earlier shows.'
+          : !club?.authorizedAt
+            ? 'This club is still waiting for approval.'
+            : !cloneIdle || cloned || !atStart
+              ? 'Only for a new show that has not been started.'
+              : null;
+  if (unavailable || isLoading) {
+    return (
+      <StartOption title="Upload last year's premium" disabled>
+        {unavailable ?? 'Checking this club.'}
+      </StartOption>
     );
   }
 
@@ -83,7 +98,7 @@ export const PremiumImportCard: React.FC = () => {
         }}
       />
       <h3 className="text-base font-semibold text-foreground">
-        {status === 'failed' ? 'We could not read that PDF' : "Have last year's premium?"}
+        {status === 'failed' ? 'We could not read that PDF' : "Upload last year's premium"}
       </h3>
       <p className="text-sm text-muted-foreground">
         {status === 'failed'
@@ -140,6 +155,9 @@ const STEP_LABELS: Record<PremiumStep, string> = {
   classes: 'Classes (Classes step)',
 };
 
+/** Upload and undo are for the very start: nothing past Basics has been touched yet. */
+const useAtStart = () => useWizardStore(state => !hasWorkPastStart(state.completedSteps));
+
 const subheading = 'text-sm font-semibold text-foreground';
 
 const ImportSummary: React.FC<{ record: PremiumImport; canUndo: boolean }> = ({
@@ -188,4 +206,13 @@ const ImportSummary: React.FC<{ record: PremiumImport; canUndo: boolean }> = ({
       )}
     </div>
   );
+};
+
+/** What the premium filled, at the top of Basics. */
+export const PremiumImportSummary: React.FC = () => {
+  const record = useWizardStore(state => state.premiumImport);
+  const atStart = useAtStart();
+  return features.premiumImport && record ? (
+    <ImportSummary record={record} canUndo={atStart} />
+  ) : null;
 };

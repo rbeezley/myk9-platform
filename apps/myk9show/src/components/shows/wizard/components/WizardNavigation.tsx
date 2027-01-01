@@ -6,6 +6,10 @@ import { cn } from '@/lib/utils';
 interface WizardNavigationProps {
   currentStep: number;
   totalSteps: number;
+  /** The step whose Back button leaves the wizard. */
+  firstStep?: number | undefined;
+  /** For a step whose own buttons move on. */
+  hideNext?: boolean | undefined;
   canGoBack: boolean;
   canGoNext: boolean;
   onBack: () => void;
@@ -40,6 +44,8 @@ interface WizardNavigationProps {
 export const WizardNavigation: React.FC<WizardNavigationProps> = ({
   currentStep,
   totalSteps,
+  firstStep = 0,
+  hideNext = false,
   canGoBack,
   canGoNext,
   onBack,
@@ -72,7 +78,7 @@ export const WizardNavigation: React.FC<WizardNavigationProps> = ({
         className="gap-2 px-4 py-3 sm:px-6 hover:-translate-y-0.5 transition-all duration-200"
       >
         <ArrowLeft className="h-4 w-4" />
-        {currentStep === 0 ? 'Cancel' : backLabel || defaultBackLabel}
+        {currentStep === firstStep ? 'Cancel' : backLabel || defaultBackLabel}
       </Button>
 
       {onSaveDraft && (
@@ -93,48 +99,50 @@ export const WizardNavigation: React.FC<WizardNavigationProps> = ({
           tells the secretary how many items still need attention before they
           click. No decorative glow (DESIGN.md: motion is purposeful, not
           decorative). */}
-      <div className="flex flex-col items-end gap-1.5">
-        <Button
-          size="touch"
-          onClick={blockedReasonId && !canGoNext ? undefined : onNext}
-          disabled={blockedReasonId ? isLoading : !canGoNext || isLoading}
-          aria-disabled={!canGoNext || isLoading}
-          {...(blockedReasonId && !canGoNext ? { 'aria-describedby': blockedReasonId } : {})}
-          /* aria-disabled keeps the button focusable so its reason stays
+      {!hideNext && (
+        <div className="flex flex-col items-end gap-1.5">
+          <Button
+            size="touch"
+            onClick={blockedReasonId && !canGoNext ? undefined : onNext}
+            disabled={blockedReasonId ? isLoading : !canGoNext || isLoading}
+            aria-disabled={!canGoNext || isLoading}
+            {...(blockedReasonId && !canGoNext ? { 'aria-describedby': blockedReasonId } : {})}
+            /* aria-disabled keeps the button focusable so its reason stays
              reachable, but it applies none of the `disabled:` styles — without
              these the button looked fully enabled, still hover-lifted, and
              silently did nothing on click. */
-          className={cn(
-            'relative gap-2 px-4 py-3 sm:px-6',
-            // NOT opacity-50. This button is deliberately focusable so its
-            // reason stays reachable, which means it must still meet AA — an
-            // opacity dim measured 2.22:1 light / 2.42:1 dark. It also lost to
-            // the variant's own `hover:opacity-90`, which sits in a different
-            // twMerge group and wins on specificity, so the "disabled" look
-            // evaporated the moment the pointer arrived.
-            !canGoNext &&
-              !isLoading &&
-              'cursor-not-allowed bg-muted text-muted-foreground hover:bg-muted hover:text-muted-foreground hover:opacity-100 hover:translate-y-0'
+            className={cn(
+              'relative gap-2 px-4 py-3 sm:px-6',
+              // NOT opacity-50. This button is deliberately focusable so its
+              // reason stays reachable, which means it must still meet AA — an
+              // opacity dim measured 2.22:1 light / 2.42:1 dark. It also lost to
+              // the variant's own `hover:opacity-90`, which sits in a different
+              // twMerge group and wins on specificity, so the "disabled" look
+              // evaporated the moment the pointer arrived.
+              !canGoNext &&
+                !isLoading &&
+                'cursor-not-allowed bg-muted text-muted-foreground hover:bg-muted hover:text-muted-foreground hover:opacity-100 hover:translate-y-0'
+            )}
+          >
+            {isLoading ? (
+              <>
+                <span>Processing...</span>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              </>
+            ) : (
+              <>
+                {nextLabel || defaultNextLabel}
+                {!isLastStep && <ArrowRight className="h-4 w-4" />}
+              </>
+            )}
+          </Button>
+          {!isLoading && remainingIssueCount > 0 && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {remainingIssueCount} item{remainingIssueCount === 1 ? '' : 's'} remaining
+            </p>
           )}
-        >
-          {isLoading ? (
-            <>
-              <span>Processing...</span>
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            </>
-          ) : (
-            <>
-              {nextLabel || defaultNextLabel}
-              {!isLastStep && <ArrowRight className="h-4 w-4" />}
-            </>
-          )}
-        </Button>
-        {!isLoading && remainingIssueCount > 0 && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {remainingIssueCount} item{remainingIssueCount === 1 ? '' : 's'} remaining
-          </p>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import { useWizardStore, type CloneHydrationSnapshot } from './wizardStore';
 
 function snapshot(sourceShowId: string, sourceShowName: string): CloneHydrationSnapshot {
@@ -65,7 +66,7 @@ describe('wizard store clone hydration', () => {
     useWizardStore.getState().goToStep(1);
 
     // Navigation is held while hydration is active; the page-level Start Fresh remains available.
-    expect(useWizardStore.getState().currentStep).toBe(0);
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.START);
     useWizardStore.getState().resetWizard();
     useWizardStore
       .getState()

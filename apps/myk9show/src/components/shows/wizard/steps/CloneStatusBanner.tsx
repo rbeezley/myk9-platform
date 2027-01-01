@@ -27,7 +27,7 @@ const SummaryGroup: React.FC<{
   items: CloneSummaryItem[];
   testId: string;
 }> = ({ title, items, testId }) => {
-  // The banner is on Basics; a field on a later step (the judges are on Officials, MYK9-3047)
+  // The banner is on Start and Basics; a field on a later step (the judges are on Officials, MYK9-3047)
   // gets no button: jumping there would skip the steps in between. The text still says it.
   const currentStep = useWizardStore(state => state.currentStep);
   if (items.length === 0) return null;

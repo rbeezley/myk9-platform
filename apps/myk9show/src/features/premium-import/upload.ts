@@ -6,6 +6,7 @@ import { logger } from '@/services/LoggingService';
 import { useTemplateStore } from '@/store/templateStore';
 import { useUserStore } from '@/store/userStore';
 import { useWizardStore } from '@/store/wizardStore';
+import { hasWorkPastStart } from '@/store/wizardSteps';
 import { parsePremiumExtraction } from '../../../../../supabase/functions/_shared/premiumImport.ts';
 import { buildImport } from './buildImport';
 import { applyImport } from './draft';
@@ -85,7 +86,7 @@ export async function uploadPremium(file: File, clubId: string, clubName: string
     if (run !== latest || state.cloneGeneration !== generation || state.show.clubId !== clubId)
       return;
     // She pressed on past Basics while it was reading: leave what she has.
-    if (state.completedSteps.length > 0) return;
+    if (hasWorkPastStart(state.completedSteps)) return;
 
     applyImport(
       buildImport(parsePremiumExtraction(data), {

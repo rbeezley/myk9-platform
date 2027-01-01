@@ -1,5 +1,6 @@
 /** MYK9-3040: put a built import into the wizard draft, and take it out again. */
 import { useWizardStore } from '@/store/wizardStore';
+import { WIZARD_STEP, pastStart } from '@/store/wizardSteps';
 import type { BuiltImport } from './buildImport';
 import type { PremiumStep } from './types';
 
@@ -14,6 +15,8 @@ export function applyImport(built: BuiltImport): void {
     ...(built.trials ? { trials: built.trials, seededTrialIds: [] } : {}),
     ...(show.name ? { suggestedShowName: null } : {}),
     premiumImport: built.record,
+    // What was filled is reviewed from Basics.
+    ...pastStart(),
     isDirty: true,
   }));
 }
@@ -44,5 +47,7 @@ export function undoImport(): void {
     ...record.before,
     judgeDetails: Object.fromEntries(Object.entries(judgeDetails).filter(([id]) => !added.has(id))),
     premiumImport: null,
+    currentStep: WIZARD_STEP.START,
+    completedSteps: [],
   });
 }

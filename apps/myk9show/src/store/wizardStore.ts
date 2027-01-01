@@ -7,6 +7,7 @@ import { defaultTrialType, retypeTrialsForOrganization } from './wizardStore.tri
 import { stepTransitionPatch } from './wizardStore.stepTransition';
 import { newWizardTrialId } from './wizardStore.seedTrials';
 import { migrateWizardState, WIZARD_STORE_VERSION } from './wizardStore.migrations';
+import { WIZARD_STEP, pastStart } from './wizardSteps';
 import { withoutJudge } from './wizardStore.judges';
 import { createWizardPersistStorage } from './wizardStorage';
 import {
@@ -166,7 +167,7 @@ function loadDraftPatch(state: WizardState, draft: Partial<WizardState>) {
 }
 
 const initialState: WizardState = {
-  currentStep: 0,
+  currentStep: WIZARD_STEP.START,
   completedSteps: [],
   isDirty: false,
   allowedSteps: null,
@@ -384,6 +385,8 @@ export const useWizardStore = create<WizardState & WizardActions>()(
               snapshot,
             },
             show,
+            // The copy is reviewed from Basics, wherever it was picked.
+            ...pastStart(),
             judgeDetails: snapshot.judgeDetails,
             seededTrialIds: [], // A clone brings its own trials, even none: never seeded.
             cloneSourceShowId: snapshot.sourceShowId,

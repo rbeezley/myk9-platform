@@ -1,5 +1,5 @@
 /**
- * CloneFromShowCombobox — lightweight combobox at the top of step 1.
+ * CloneFromShowCombobox — lightweight combobox on the Start step.
  *
  * Lists the secretary's past shows (filtered to their clubs). Picking one starts a clone
  * (useCloneFromShow), which prefills the wizard once every source class has loaded. This
@@ -25,9 +25,14 @@ import { listManualWork } from './cloneOverwrite';
 interface CloneFromShowComboboxProps {
   /** Optional: restrict to this clubId (pre-selected club context) */
   clubId?: string | undefined;
+  /** Shown when there is no earlier show to clone. */
+  emptyFallback?: React.ReactNode;
 }
 
-export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ clubId }) => {
+export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({
+  clubId,
+  emptyFallback = null,
+}) => {
   const { cloneHydration, show: draftShow, trials, suggestedShowName } = useWizardStore();
   const { userWithRoles } = useAuthContext();
   const [open, setOpen] = useState(false);
@@ -98,8 +103,7 @@ export const CloneFromShowCombobox: React.FC<CloneFromShowComboboxProps> = ({ cl
   }
 
   if (candidateShows.length === 0 && !isLoading) {
-    // No past shows to clone from — render nothing so the form looks clean for new users
-    return null;
+    return <>{emptyFallback}</>;
   }
 
   return (

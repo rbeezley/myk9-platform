@@ -25,6 +25,7 @@ import HorizontalProgressIndicator from '@/components/shows/wizard/components/Ho
 import WizardNavigation from '@/components/shows/wizard/components/WizardNavigation';
 import {
   WIZARD_STEPS,
+  WIZARD_STEP,
   type EditMode,
   type CreatedShow,
   getEditModeTitle,
@@ -568,7 +569,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
                 onFocus={revealFocusedBelowChrome}
                 className={`animate-in fade-in slide-in-from-right-4 p-4 duration-300 sm:p-8 ${WIZARD_CONTENT_SCROLL_MARGIN_CLASS}`}
                 role="region"
-                aria-label={`Step ${stepPosition}: ${WIZARD_STEPS[currentStep]?.label}`}
+                aria-label={`Step ${stepPosition}: ${WIZARD_STEPS.find(step => step.id === currentStep)?.label}`}
               >
                 {editModeResolution.state === 'loading' ||
                 editModeResolution.state === 'unavailable' ||
@@ -619,11 +620,13 @@ const ShowCreationWizardPageContent: React.FC = () => {
             </div>
 
             {/* Navigation - Fixed at bottom, hidden on Review step */}
-            {currentStep < WIZARD_STEPS.length - 1 && (
+            {currentStep < WIZARD_STEP.REVIEW && (
               <div className="relative border-t bg-muted/20 p-4 sm:p-6 rounded-b-2xl">
                 <WizardNavigation
                   currentStep={currentStep}
-                  totalSteps={WIZARD_STEPS.length}
+                  totalSteps={WIZARD_STEP.REVIEW + 1}
+                  firstStep={editMode ? WIZARD_STEP.BASICS : WIZARD_STEP.START}
+                  hideNext={currentStep === WIZARD_STEP.START}
                   canGoBack={canGoBack}
                   canGoNext={canGoNext}
                   onBack={handleBack}

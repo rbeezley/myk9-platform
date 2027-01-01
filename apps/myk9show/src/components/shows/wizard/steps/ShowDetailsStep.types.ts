@@ -6,8 +6,8 @@
 export { SHOW_ORGANIZATIONS as ORGANIZATIONS } from '@/data/organizations';
 export type { OrganizationOption } from '@/data/organizations';
 
-/** Which of the three show-level steps to render (MYK9-3047). */
-export type ShowDetailsPart = 'basics' | 'entries' | 'officials';
+/** Which of the show-level steps to render (MYK9-3047; Start is MYK9-3040). */
+export type ShowDetailsPart = 'start' | 'basics' | 'entries' | 'officials';
 
 export interface ShowDetailsStepProps {
   className?: string;

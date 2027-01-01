@@ -86,10 +86,10 @@ function Probe() {
   return <div data-testid="search">{location.search}</div>;
 }
 
-const renderStep = (search: string) =>
+const renderStep = (search: string, part: 'start' | 'basics' = 'basics') =>
   render(
     <>
-      <ShowDetailsStep part="basics" />
+      <ShowDetailsStep part={part} />
       <Probe />
     </>,
     { initialRoute: `/secretary/create-show/wizard${search}` }
@@ -143,7 +143,7 @@ describe('ShowDetailsStep opened from an existing club (MYK9-889)', () => {
   it('names the preselected host club and presents creating a new club as unnecessary', () => {
     h.clubId = 'c1';
     h.userWithRoles = secretaryOf('c1');
-    renderStep('?clubId=c1');
+    renderStep('?clubId=c1', 'start');
     expect(screen.getByText(/Hosting club: Summit K9 Masters/)).toBeInTheDocument();
     expect(screen.getByText(/nothing to create/i)).toBeInTheDocument();
     expect(

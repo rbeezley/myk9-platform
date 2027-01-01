@@ -15,6 +15,12 @@ export async function openWizardStep(page: Page, label: string): Promise<void> {
     .click();
 }
 
+/** A new show opens on "How do you want to start?" (MYK9-3040); go on to Basics with it blank. */
+export async function startBlankShow(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Start with a blank show' }).click({ timeout: 30000 });
+  await expect(page.getByRole('heading', { name: 'Basics' })).toBeVisible({ timeout: 15000 });
+}
+
 /** Clone the first previous show, pick this month's show dates and press Next to Entries. */
 export async function cloneAndOpenEntries(page: Page) {
   const sourceName = await selectFirstShowToClone(page);

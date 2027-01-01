@@ -42,6 +42,7 @@ import {
   releasePriorSessionForClassGate,
 } from '../_shared/cartClassGate.ts';
 import { decideCartWaivers, refuseAfterRetiringSession } from './waiverGate.ts';
+import { startLeasedCartReads } from './leasedCartReads.ts';
 import { cardPageRefusal, decideCartFormDue } from './formDueGate.ts';
 import {
   CardPageRefusedError,
@@ -379,6 +380,41 @@ function loadCheckoutCart(cartId: string) {
 
 type CheckoutCart = NonNullable<Awaited<ReturnType<typeof loadCheckoutCart>>['data']>;
 
+/** MYK9-3892: every read the gates under the lease need, started at once (leasedCartReads.ts). */
+function startCheckoutGateReads(cart: CheckoutCart) {
+  const classIds = newLineClassIds(cart.items as { class_id: string; entry_id: string | null }[]);
+  return startLeasedCartReads({
+    waivers: () => supabase.rpc('cart_waivers_missing', { p_cart_id: cart.id }),
+    feeRow: () =>
+      supabase
+        .from('platform_settings')
+        .select('platform_fee_percent, platform_fee_flat_cents, platform_fee_min_cents')
+        .eq('id', true)
+        .maybeSingle(),
+    show: () =>
+      supabase
+        .from('shows')
+        .select(
+          `name, pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, early_discount_ends_on, status,
+        entry_open_date, entry_open_time, entry_close_date, entry_close_time, club_id, online_entries_enabled,
+        trials(id, date, timezone)`
+        )
+        .eq('id', cart.show_id)
+        .single(),
+    clubAccount: clubId =>
+      supabase
+        .from('club_stripe_accounts')
+        .select('payouts_enabled')
+        .eq('club_id', clubId)
+        .eq('livemode', stripeLivemode)
+        .maybeSingle(),
+    classAvailability:
+      classIds.length > 0
+        ? () => supabase.rpc('class_entry_availability', classGateRpcArgs(classIds))
+        : null,
+  });
+}
+
 /** Everything after the claim, under this request's lease on the cart. */
 async function checkoutUnderLease(
   corsHeaders: Record<string, string>,
@@ -436,10 +472,11 @@ async function checkoutUnderLease(
     cart.updated_at = recovered.updated_at;
   }
 
+  // MYK9-3892: the reads below are independent, so they are sent together and their answers
+  // are judged in the same order as before. Each gate still decides from its own read alone.
+  const reads = startCheckoutGateReads(cart);
   // MYK9-3064: card fulfilment skips the entries waiver trigger, so check before any hold or session.
-  const waivers = await decideCartWaivers(() =>
-    supabase.rpc('cart_waivers_missing', { p_cart_id: cart_id })
-  );
+  const waivers = await decideCartWaivers(() => reads.waivers);
   if (waivers.kind === 'refuse') {
     const priorSessionId = cart.stripe_checkout_session_id ?? null;
     const out = await refuseAfterRetiringSession(waivers, priorSessionId, {
@@ -461,11 +498,7 @@ async function checkoutUnderLease(
   // the _shared default) if the row is missing. The DB values flow through
   // resolvePlatformFeeRates so the bounds validation is shared with the client
   // preview. flat/min default to 0, i.e. percentage-only (MYK9-197).
-  const { data: feeRow, error: feeRowError } = await supabase
-    .from('platform_settings')
-    .select('platform_fee_percent, platform_fee_flat_cents, platform_fee_min_cents')
-    .eq('id', true)
-    .maybeSingle();
+  const { data: feeRow, error: feeRowError } = await reads.feeRow;
   if (feeRowError) {
     // NEVER silently swallowed. PostgREST answers an unknown column with 400 /
     // 42703, so if this function is deployed BEFORE migration 20260823140000
@@ -491,15 +524,7 @@ async function checkoutUnderLease(
   // legitimate fee change since the item was added — heals the cart to
   // authoritative pricing and asks the user to review; we never silently
   // charge a number the cart page didn't show.
-  const { data: showFees, error: showFeesError } = await supabase
-    .from('shows')
-    .select(
-      `name, pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, early_discount_ends_on, status,
-        entry_open_date, entry_open_time, entry_close_date, entry_close_time, club_id, online_entries_enabled,
-        trials(id, date, timezone)`
-    )
-    .eq('id', cart.show_id)
-    .single();
+  const { data: showFees, error: showFeesError } = await reads.show;
   if (showFeesError || !showFees) {
     console.error(
       `Show fee lookup failed for cart ${cart_id} (show ${cart.show_id}):`,
@@ -535,14 +560,7 @@ async function checkoutUnderLease(
   }
   {
     // MYK9-2193: a failed read answers "try again", never the payouts-off 403.
-    const clubAccountLookup: ClubAccountLookup = showFees.club_id
-      ? await supabase
-          .from('club_stripe_accounts')
-          .select('payouts_enabled')
-          .eq('club_id', showFees.club_id)
-          .eq('livemode', stripeLivemode)
-          .maybeSingle()
-      : { data: null, error: null };
+    const clubAccountLookup: ClubAccountLookup = await reads.clubAccount;
     const clubAccountRefusal = clubPayoutsRefusal(clubAccountLookup);
     if (clubAccountRefusal) {
       if (clubAccountLookup.error) {
@@ -565,12 +583,8 @@ async function checkoutUnderLease(
   // says why. Fails closed: an unreadable verdict never opens a session.
   {
     const cartLines = cart.items as { class_id: string; entry_id: string | null }[];
-    const classIds = newLineClassIds(cartLines);
-    if (classIds.length > 0) {
-      const { data: availability, error: availabilityError } = await supabase.rpc(
-        'class_entry_availability',
-        classGateRpcArgs(classIds)
-      );
+    if (reads.classAvailability) {
+      const { data: availability, error: availabilityError } = await reads.classAvailability;
       if (availabilityError || !availability) {
         console.error(`Class gate read failed for cart ${cart_id}:`, availabilityError);
         return corsResponse(

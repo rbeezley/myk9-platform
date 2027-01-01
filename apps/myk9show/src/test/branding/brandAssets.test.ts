@@ -93,6 +93,13 @@ describe('myK9Show brand assets', () => {
     expect(viteConfig).toMatch(/globIgnores:\s*\[[^\]]*'logo\.png'[^\]]*'logo\.webp'/);
   });
 
+  it('keeps the brand marks no screen shows out of the first download', () => {
+    const viteConfig = readFileSync(join(appRoot, 'vite.config.ts'), 'utf8');
+    expect(viteConfig).toMatch(
+      /globIgnores:\s*\[[^\]]*'brand-mark-64\.png'[^\]]*'brand-mark-128\.png'/
+    );
+  });
+
   it('encodes the transparent WebP losslessly to avoid dark-mode edge fringing', () => {
     const webp = readFileSync(join(appRoot, 'public/logo.webp'));
 

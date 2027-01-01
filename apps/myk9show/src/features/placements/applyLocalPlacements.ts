@@ -49,8 +49,11 @@ export interface OverlayContext {
   offline: boolean;
   isNationals: boolean;
   state: LocalPlacementState;
-  /** Coin flips saved on this device and not yet sent, oldest first (MYK9-3163). */
-  queuedFlips: readonly QueuedCoinFlip[];
+  /**
+   * Coin flips saved on this device and not yet sent, oldest first (MYK9-3163). `null` when the
+   * queue could not be read: a class this would place shows no placements and keeps its snapshot.
+   */
+  queuedFlips: readonly QueuedCoinFlip[] | null;
 }
 
 export interface LocalPlacement {
@@ -106,10 +109,10 @@ export function applyLocalPlacements(
 
   // A later flip of the same tie replaces an earlier one.
   const flipped = new Map<string, number>();
-  for (const flip of context.queuedFlips) {
+  for (const flip of context.queuedFlips ?? []) {
     flip.order.forEach((entryId, index) => flipped.set(entryId, index + 1));
   }
-  const flippedClasses = new Set(context.queuedFlips.map(flip => flip.classId));
+  const flippedClasses = new Set(context.queuedFlips?.map(flip => flip.classId));
 
   const placements = new Map<string, LocalPlacement>();
   const snapshots: Record<string, ClassSnapshot> = {};
@@ -118,8 +121,9 @@ export function applyLocalPlacements(
     const holdsFlip = flippedClasses.has(classId);
     const waiting = Boolean(context.state.snapshots[classId]);
     if (!holdsUnsent && !holdsFlip && !waiting) continue;
-    if (members.some(m => !m.ruleKnown)) {
-      // The ranking rule could not be read here: show no placements rather than old winners.
+    if (context.queuedFlips === null || members.some(m => !m.ruleKnown)) {
+      // The ranking rule or the saved flips could not be read here: show no placements rather
+      // than old winners, and record nothing as shown.
       for (const member of members) {
         placements.set(member.id, { placement: null, tie: null, tiebreak: null });
       }

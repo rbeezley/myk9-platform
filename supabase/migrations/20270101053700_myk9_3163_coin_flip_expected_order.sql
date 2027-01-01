@@ -2,13 +2,13 @@
 -- set_class_tie_order checks what order the caller saw when it was flipped.
 --
 -- p_expected_ids:
---   NULL (default)  no check; the behaviour of 20261029043900 (older app builds);
+--   NULL (default)  no expectation (older app builds);
 --   '{}'            the caller saw no recorded order for this tie;
 --   an array        the caller saw this recorded order and is correcting it.
--- A call whose p_entry_ids is already the recorded order does nothing and
--- succeeds. Otherwise a recorded order that differs from p_expected_ids is
--- refused with MK021, and a change to a recorded order of a class whose results
--- are posted is refused with MK022. Nothing is written.
+-- For every caller, a call whose p_entry_ids is already the recorded order does
+-- nothing and succeeds, and a change to a recorded order of a class whose results
+-- are posted is refused with MK022. A recorded order that differs from a given
+-- p_expected_ids is refused with MK021. A refusal writes nothing.
 --
 -- The function body is the 20261029043900 one plus those checks, and ranks a
 -- timed class as recalculate_class_placements does (no time, no rank). The
@@ -148,38 +148,39 @@ BEGIN
       USING ERRCODE = 'MK017';
   END IF;
 
-  -- MYK9-3163: the caller says what order it saw when the coin was flipped. Read
-  -- under the class and entry locks above, so nothing can record between this
-  -- check and the write. An order is "recorded" only when every dog of the tie
-  -- holds its own tiebreak; anything else reads as not recorded ('{}').
-  IF p_expected_ids IS NOT NULL THEN
-    SELECT CASE
-             WHEN count(e.placement_tiebreak) = v_given
-              AND count(DISTINCT e.placement_tiebreak) = v_given
-             THEN array_agg(e.id ORDER BY e.placement_tiebreak)
-             ELSE '{}'::uuid[]
-           END
-      INTO v_current
-    FROM public.entries e
-    WHERE e.id = ANY (p_entry_ids);
+  -- MYK9-3163: what may replace what. Read under the class and entry locks
+  -- above, so nothing can record or post between these checks and the write. An
+  -- order is "recorded" only when every dog of the tie holds its own tiebreak;
+  -- anything else reads as not recorded ('{}').
+  SELECT CASE
+           WHEN count(e.placement_tiebreak) = v_given
+            AND count(DISTINCT e.placement_tiebreak) = v_given
+           THEN array_agg(e.id ORDER BY e.placement_tiebreak)
+           ELSE '{}'::uuid[]
+         END
+    INTO v_current
+  FROM public.entries e
+  WHERE e.id = ANY (p_entry_ids);
 
-    -- Already so: a queued flip sent twice (the first answer was lost).
-    IF v_current = p_entry_ids THEN
-      SELECT c.version INTO v_version FROM public.classes c WHERE c.id = p_class_id;
-      RETURN v_version;
-    END IF;
-    IF v_current IS DISTINCT FROM p_expected_ids THEN
-      RAISE EXCEPTION 'This tie was recorded differently since this coin flip was saved.'
-        USING ERRCODE = 'MK021',
-              HINT = 'Open the class, look at the recorded order, and change it there if it is wrong.';
-    END IF;
+  -- Already so: a queued flip sent twice (the first answer was lost).
+  IF v_current = p_entry_ids THEN
+    SELECT c.version INTO v_version FROM public.classes c WHERE c.id = p_class_id;
+    RETURN v_version;
+  END IF;
 
-    -- Posted results are not reordered. Release of the class takes the class
-    -- row, so the flag read under the lock above is current.
-    IF v_released AND v_current <> '{}'::uuid[] THEN
-      RAISE EXCEPTION 'The results of this class are posted, so the coin flip cannot be changed.'
-        USING ERRCODE = 'MK022';
-    END IF;
+  -- Every caller, with or without an expectation: posted results are not
+  -- reordered. Releasing a class updates its row, so the flag read under the
+  -- lock above is current.
+  IF v_released AND v_current <> '{}'::uuid[] THEN
+    RAISE EXCEPTION 'The results of this class are posted, so the coin flip cannot be changed.'
+      USING ERRCODE = 'MK022';
+  END IF;
+
+  -- A caller that says what it saw is refused when that is no longer so.
+  IF p_expected_ids IS NOT NULL AND v_current IS DISTINCT FROM p_expected_ids THEN
+    RAISE EXCEPTION 'This tie was recorded differently since this coin flip was saved.'
+      USING ERRCODE = 'MK021',
+            HINT = 'Open the class, look at the recorded order, and change it there if it is wrong.';
   END IF;
 
   UPDATE public.entries e
@@ -196,7 +197,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.set_class_tie_order(uuid, uuid[], uuid[]) IS
-  'MYK9-1473: record the coin flip that decides an exact tie. p_entry_ids must be the whole tie group (every placed-eligible entry of the class with the same ranking keys), in finishing order; refused with MK016 otherwise, and with MK017 for a tie below 4th (no flip needed). MYK9-3163: when p_expected_ids is given it is the recorded order the caller saw (''{}'' for none); a different recorded order is refused with MK021, an order already recorded is a no-op, and changing a recorded order of a posted class is refused with MK022. Show managers only (can_manage_trial). Re-derives the class. Returns the class version.';
+  'MYK9-1473: record the coin flip that decides an exact tie. p_entry_ids must be the whole tie group (every placed-eligible entry of the class with the same ranking keys), in finishing order; refused with MK016 otherwise, and with MK017 for a tie below 4th (no flip needed). MYK9-3163: when p_expected_ids is given it is the recorded order the caller saw (''{}'' for none); a different recorded order is refused with MK021, For every caller an order already recorded is a no-op, and changing a recorded order of a posted class is refused with MK022. Show managers only (can_manage_trial). Re-derives the class. Returns the class version.';
 
 REVOKE ALL ON FUNCTION public.set_class_tie_order(uuid, uuid[], uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_class_tie_order(uuid, uuid[], uuid[]) TO authenticated;

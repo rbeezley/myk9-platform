@@ -803,6 +803,12 @@ BEGIN
   IF pg_temp.ties(k_class) IS DISTINCT FROM '147431=2,147432=1' THEN
     RAISE EXCEPTION 'FAIL 9 a refused change moved placements: %', pg_temp.ties(k_class);
   END IF;
+  -- The two-argument call of an older build is refused too.
+  BEGIN
+    PERFORM public.set_class_tie_order(k_class, ARRAY[k_a, k_b]);
+    RAISE EXCEPTION 'FAIL 9 an older build changed a posted order';
+  EXCEPTION WHEN SQLSTATE 'MK022' THEN NULL;
+  END;
   -- Sent twice after posting: still a no-op, not a refusal.
   PERFORM public.set_class_tie_order(k_class, ARRAY[k_b, k_a], '{}'::uuid[]);
   RAISE NOTICE 'PASS 9 posted results keep their coin flip order (MK022)';

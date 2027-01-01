@@ -32,8 +32,8 @@ function warnPlacementsNotKept(): void {
 
 let warnedFlipsUnread = false;
 /**
- * This show's unsent coin flips. A queue that cannot be read must not take the roster down with
- * it (an offline laptop lives on this read), but the secretary is told, once.
+ * This show's unsent coin flips, or `null` when the queue cannot be read: unknown, never empty.
+ * The read does not throw, so the roster stays available; the secretary is told, once.
  */
 async function queuedFlipsFor(classIds: ReadonlySet<string | null | undefined>) {
   try {
@@ -45,7 +45,7 @@ async function queuedFlipsFor(classIds: ReadonlySet<string | null | undefined>) 
         description: 'Check the placements of tied dogs before you print or post them.',
       });
     }
-    return [];
+    return null;
   }
 }
 
@@ -101,7 +101,7 @@ export async function computeLocalPlacements(
   const classIds = new Set(replicated.map(entry => entry.classId));
   // No account, no queue of its own.
   const queuedFlips = userId === null ? [] : await queuedFlipsFor(classIds);
-  if (!hasState && queuedFlips.length === 0 && !(offline && unsyncedIds.size > 0)) return null;
+  if (!hasState && !queuedFlips?.length && !(offline && unsyncedIds.size > 0)) return null;
 
   const [show, classes, trials, dogs] = await Promise.all([
     replicatedShowsTable.getShowById(showId).catch(() => null),

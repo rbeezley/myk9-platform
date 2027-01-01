@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ entries: [] as Array<Record<string, unknown>> }));
 
 vi.mock('../supabaseClient', () => ({ supabase: { from: vi.fn() } }));
+// No coin flip is waiting on this device (an unreadable queue would hide the placements).
+vi.mock('@/services/replication/sharedMutationManager', () => ({
+  mutationManager: { getPendingMutationsForTable: vi.fn(async () => []) },
+}));
 vi.mock('@/services/replication/entriesShowSyncState', () => ({
   assertShowEntriesNotForeign: vi.fn(async () => undefined),
 }));

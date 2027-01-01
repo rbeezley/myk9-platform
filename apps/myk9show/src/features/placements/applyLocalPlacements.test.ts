@@ -202,4 +202,11 @@ describe('applyLocalPlacements with a coin flip waiting to be sent (MYK9-3163)',
     });
     expect(later.snapshots).toEqual({});
   });
+
+  it('shows no placements and records nothing while the flip queue cannot be read', () => {
+    const result = applyLocalPlacements(tied, { ...offline(['a']), queuedFlips: null });
+    expect(placed(result, 'a')).toEqual([null, null]);
+    expect(placed(result, 'b')).toEqual([null, null]);
+    expect(result.snapshots).toEqual({});
+  });
 });

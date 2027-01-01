@@ -51,6 +51,15 @@ describe('classMaxTimeData', () => {
 });
 
 describe('classDetailsData', () => {
+  // MYK9-3796: the card can read Completed ahead of the stored row.
+  it('drops the stored phase label when the card reads Completed', () => {
+    const inBreak = { ...live, classStatus: 'in_progress', ringPhase: 'break' } as ReplicatedClass;
+    const done = { ...entry, class_status: 'completed' } as ClassEntry;
+    expect(classDetailsData(done, inBreak, 'America/New_York', true)).not.toHaveProperty(
+      'statusLabel'
+    );
+  });
+
   it('shows the entry counts when the card trusts them', () => {
     expect(classDetailsData(entry, live, 'America/New_York', true)).toMatchObject({
       totalEntries: 8,

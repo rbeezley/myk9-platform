@@ -38,6 +38,7 @@ import {
 import { buildShowArmbandMaps, resolveEntryArmband } from '@/features/_shared/entryArmband';
 import type { ShowChangeSignal } from '@/features/show-live-sync/showChangeSignal';
 import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
+import { subscribeDeviceFinish, withDeviceFinish } from './deviceFinishedClass';
 import { buildRingsideStatusInfo, withCombinedStatusLabel } from './ringsideStatusInfo';
 import { scoresheetKeyForClass } from '@/pages/scoring/types';
 import { settleRingRestores } from '@/utils/checkInTransitions';
@@ -439,7 +440,9 @@ async function fetchClassData(
 }> {
   // MYK9-1779: a list mounted by leaving a scoresheet reads after the dog is put back.
   await settleRingRestores();
-  const cls = await replicatedClassesTable.getClassById(classId);
+  const stored = await replicatedClassesTable.getClassById(classId);
+  // MYK9-3796: a class finished here with scores still to send reads Completed.
+  const cls = stored && (await withDeviceFinish(stored));
   // MYK9-2477: a soft-deleted row (an undone move) is not a dog at the ring; it is never listed.
   // MYK9-3733: an unpaid offer or wait-listed entry is not a dog of the class yet (MYK9-3748).
   const rawEntries = (await replicatedEntriesTable.getEntriesByClass(classId)).filter(
@@ -560,11 +563,13 @@ export function createAtShowDataDependencies(): Pick<
       const unsubscribeEntries = replicatedEntriesTable.subscribe(() => callback());
       const unsubscribeClasses = replicatedClassesTable.subscribe(() => callback());
       const unsubscribeArmbands = replicatedArmbandsTable.subscribe(() => callback());
+      const unsubscribeDeviceFinish = subscribeDeviceFinish(() => callback());
 
       return () => {
         unsubscribeEntries();
         unsubscribeClasses();
         unsubscribeArmbands();
+        unsubscribeDeviceFinish();
       };
     },
   };

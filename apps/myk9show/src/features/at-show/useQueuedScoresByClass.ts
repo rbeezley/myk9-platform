@@ -48,15 +48,13 @@ export interface ClassScoreQueue {
 
 const EMPTY_QUEUE: ClassScoreQueue = { queued: EMPTY, refused: EMPTY };
 
-async function readClassScoreQueue(showId: string): Promise<ClassScoreQueue> {
-  const { scores } = await readDeviceUnsentWork();
+/** The one count of unsent scores, for the card list and for a single class alike. */
+export function classScoreQueueFrom(
+  scores: Awaited<ReturnType<typeof readDeviceUnsentWork>>['scores'],
+  classIdByEntryId: ReadonlyMap<string, string>
+): ClassScoreQueue {
   // A refused version a newer score replaced is listed, not counted: nothing is left to send.
   const unsent = scores.filter(s => s.state !== 'superseded');
-  if (unsent.length === 0) return EMPTY_QUEUE;
-  const entries = await replicatedEntriesTable.getEntriesByShow(showId);
-  const classIdByEntryId = new Map(
-    entries.flatMap(e => (e.classId ? [[e.id, e.classId] as const] : []))
-  );
   return {
     queued: countQueuedScoresByClass(new Set(unsent.map(s => s.entryId)), classIdByEntryId),
     refused: countQueuedScoresByClass(
@@ -64,6 +62,16 @@ async function readClassScoreQueue(showId: string): Promise<ClassScoreQueue> {
       classIdByEntryId
     ),
   };
+}
+
+async function readClassScoreQueue(showId: string): Promise<ClassScoreQueue> {
+  const { scores } = await readDeviceUnsentWork();
+  if (scores.length === 0) return EMPTY_QUEUE;
+  const entries = await replicatedEntriesTable.getEntriesByShow(showId);
+  const classIdByEntryId = new Map(
+    entries.flatMap(e => (e.classId ? [[e.id, e.classId] as const] : []))
+  );
+  return classScoreQueueFrom(scores, classIdByEntryId);
 }
 
 /** Per-class queued and refused score counts; empty when everything is uploaded. */

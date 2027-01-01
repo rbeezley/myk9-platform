@@ -1,6 +1,7 @@
 /**
  * "Every dog has a result. Mark class complete" in the entry list's sticky header (MYK9-2013).
  * Logic in `markClassComplete.ts`; the write is the Status dialog's own (`updateClassStatus`).
+ * With the last scores still unsent it shows "Class completed" instead (MYK9-3796).
  */
 import { useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
@@ -13,6 +14,7 @@ import {
   shouldOfferMarkComplete,
   type ClassCompletionFields,
 } from './markClassComplete';
+import { subscribeDeviceFinish, withDeviceFinish } from './deviceFinishedClass';
 
 export interface MarkClassCompleteOfferProps {
   classIds: readonly (string | undefined)[];
@@ -24,17 +26,25 @@ export interface MarkClassCompleteOfferProps {
   version: unknown;
 }
 
+type ClassRow = ClassCompletionFields & { finishedOnDevice?: true };
+
 function useClassRows(classIds: readonly string[], version: unknown) {
   const key = classIds.join(',');
-  const [rows, setRows] = useState<{ key: string; classes: (ClassCompletionFields | null)[] }>({
+  const [rows, setRows] = useState<{ key: string; classes: (ClassRow | null)[] }>({
     key: '',
     classes: [],
   });
   const [reads, setReads] = useState(0);
+  useEffect(() => subscribeDeviceFinish(() => setReads(n => n + 1)), []);
   useEffect(() => {
     let cancelled = false;
     void Promise.all(
-      key.split(',').map(id => replicatedClassesTable.getClassById(id).catch(() => null))
+      key.split(',').map(id =>
+        replicatedClassesTable
+          .getClassById(id)
+          .then(cls => cls && withDeviceFinish(cls))
+          .catch(() => null)
+      )
     ).then(classes => {
       if (!cancelled) setRows({ key, classes });
     });
@@ -61,7 +71,26 @@ export function MarkClassCompleteOffer({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  if (!shouldOfferMarkComplete({ canManage, statusCounts, classes })) return null;
+  if (!shouldOfferMarkComplete({ canManage, statusCounts, classes })) {
+    // MYK9-3796: finished here, so there is nothing to tap; say why the class reads done.
+    const finishedHere =
+      canManage &&
+      // The list's own count too, so the line never sits above a dog it still shows as pending.
+      statusCounts?.pending === 0 &&
+      classes.every(cls => cls && isClassCompleted(cls)) &&
+      classes.some(cls => cls?.finishedOnDevice);
+    if (!finishedHere) return null;
+    return (
+      <div
+        data-testid="class-completed-on-device"
+        role="status"
+        className="flex items-center gap-3 border-t border-border px-3 py-2 text-sm"
+      >
+        <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+        Class completed. Scores still to send.
+      </div>
+    );
+  }
 
   const markComplete = async () => {
     setBusy(true);

@@ -217,7 +217,8 @@ export function AtShowClassRow({
                   status="cancelled"
                   className="px-2 py-0.5 text-xs font-medium"
                 />
-              ) : status === 'offline-scoring' || queuedScoreCount > 0 ? (
+              ) : status === 'offline-scoring' ||
+                (queuedScoreCount > 0 && status !== 'completed') ? (
                 <OfflineScoringBadge />
               ) : (
                 <StatusBadge

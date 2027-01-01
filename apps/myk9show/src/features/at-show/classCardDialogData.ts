@@ -30,13 +30,19 @@ export function classDetailsData(
   // A combined A/B card shows the merged pair's status (the same merge the card uses),
   // never one section's own label, which would hide the other section's phase.
   const combined = isCombinedEntry(entry);
-  const statusLabel = combined
-    ? live && pairedLive
-      ? (buildCombinedStatusLabel(live, pairedLive, timeZone) ?? undefined)
-      : undefined
-    : live
-      ? buildRingsideStatusInfo(live, timeZone).statusLabel
-      : undefined;
+  // A card that reads Completed ahead of the stored row (MYK9-3796) shows no stored phase.
+  const storedPhaseIsPast =
+    entry.class_status === 'completed' &&
+    [live, combined ? pairedLive : null].some(row => row && row.classStatus !== 'completed');
+  const statusLabel = storedPhaseIsPast
+    ? undefined
+    : combined
+      ? live && pairedLive
+        ? (buildCombinedStatusLabel(live, pairedLive, timeZone) ?? undefined)
+        : undefined
+      : live
+        ? buildRingsideStatusInfo(live, timeZone).statusLabel
+        : undefined;
   const limit = (card: number | undefined, stored: number | null | undefined) =>
     card ?? stored ?? undefined;
   const visibility = (live?.visibilityPreset ?? entry.visibility_preset) as

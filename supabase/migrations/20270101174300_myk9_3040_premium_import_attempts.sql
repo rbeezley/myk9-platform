@@ -10,6 +10,8 @@
 --   DROP FUNCTION public.prune_premium_import_attempts();
 --   DROP FUNCTION public.reserve_premium_import(uuid, uuid);
 --   DROP TABLE public.premium_import_attempts;
+--   DELETE FROM private.person_merge_column_map WHERE table_name = 'premium_import_attempts';
+--   Then restore private.person_merge_report_skips() as 20261208231900 created it.
 
 BEGIN;
 

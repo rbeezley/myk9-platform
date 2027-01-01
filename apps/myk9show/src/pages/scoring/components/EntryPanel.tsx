@@ -136,11 +136,12 @@ export function EntryPanel({
   };
 
   // A landed write drops the draft, unless something was entered while it was on its way.
+  // Resolves true when it did.
   const settle = async (write: () => void | Promise<boolean>) => {
     const sent = drafts?.get(entry.entryId);
-    if ((await write()) !== false && drafts?.get(entry.entryId) === sent) {
-      drafts?.discard(entry.entryId);
-    }
+    if ((await write()) === false || drafts?.get(entry.entryId) !== sent) return false;
+    drafts?.discard(entry.entryId);
+    return true;
   };
 
   const handleResultClick = (result: PaperResult) => {
@@ -175,8 +176,7 @@ export function EntryPanel({
 
   const handleClearResult = async () => {
     setIsClearConfirmOpen(false);
-    if ((await onClearResult?.()) === false) return;
-    drafts?.discard(entry.entryId);
+    if (!(await settle(() => onClearResult?.()))) return;
     setValues({
       result: settings.preFill === 'none' ? null : settings.preFill,
       timeDigits: '',

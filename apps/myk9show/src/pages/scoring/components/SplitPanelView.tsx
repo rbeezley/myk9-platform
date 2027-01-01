@@ -83,7 +83,7 @@ export function SplitPanelView({
             onFormClose={onFormClose}
             drafts={drafts}
             onClose={() => onSelectEntry(null)}
-            hasNext={nextUnscoredAfter(entries, selectedEntry.entryId) !== null}
+            hasNext={nextUnscoredAfter(inClass, selectedEntry.entryId) !== null}
             isSaving={isSaving}
             timeRule={timeRule}
             sportType={sportType}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
+import { act, fireEvent, render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { DEFAULT_SESSION_SETTINGS } from '../paper-scoring-types';
 import type { ScoringEntry } from '../types';
 import { EntryPanel } from './EntryPanel';
@@ -43,6 +43,32 @@ function renderPanel(drafts: PaperDraftStore) {
 
 /** MYK9-3833: only something typed is a draft. */
 describe('EntryPanel — unsaved input', () => {
+  it('keeps what is entered while a Clear is still on its way', async () => {
+    const drafts = fakeStore();
+    let finish: (cleared: boolean) => void = () => undefined;
+    render(
+      <EntryPanel
+        entry={scored}
+        settings={DEFAULT_SESSION_SETTINGS}
+        onSave={vi.fn()}
+        onSaveAndNext={vi.fn()}
+        onClearResult={() => new Promise<boolean>(resolve => (finish = resolve))}
+        onClose={vi.fn()}
+        drafts={drafts}
+        isSaving={false}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear result' }));
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Clear result' }));
+    fireEvent.change(screen.getByLabelText(/search time/i), { target: { value: '5000' } });
+
+    await act(async () => finish(true));
+
+    expect(drafts.get('e1')).toMatchObject({ timeDigits: '0:50.00' });
+    expect(screen.getByLabelText(/search time/i)).not.toHaveValue('');
+  });
+
   it('keeps nothing for a saved score that was only looked at', () => {
     const drafts = fakeStore();
     renderPanel(drafts);

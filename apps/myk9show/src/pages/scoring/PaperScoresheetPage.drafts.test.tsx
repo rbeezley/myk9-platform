@@ -222,4 +222,20 @@ describe('PaperScoresheetPage unsaved scores (MYK9-3901)', () => {
     fireEvent.click(row('Willow'));
     expect(shownTime()).toHaveValue('0:42.50');
   });
+
+  it.each(['split', 'sequential'] as const)(
+    'offers no Save & Next when the only other dog left the class (%s)',
+    async mode => {
+      await renderWithDraft(mode);
+      rows.list = [dog('e2', 'Cooper', 2)];
+      rows.changed.forEach(listener => listener());
+      await waitFor(() => expect(screen.getAllByText('0 of 1 scored')).not.toHaveLength(0));
+      if (mode === 'split') fireEvent.click(row('Cooper'));
+      else fireEvent.click(screen.getByRole('button', { name: 'next' }));
+      // The Save buttons show once a result is chosen.
+      pick('Q');
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Save & Next' })).not.toBeInTheDocument();
+    }
+  );
 });

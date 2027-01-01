@@ -106,7 +106,7 @@ export function SequentialView({
           onFormClose={onFormClose}
           drafts={drafts}
           onClose={() => setDiscardCount(count => count + 1)}
-          hasNext={nextUnscoredAfter(entries, currentEntry.entryId) !== null}
+          hasNext={nextUnscoredAfter(inClass, currentEntry.entryId) !== null}
           isSaving={isSaving}
           timeRule={timeRule}
           sportType={sportType}

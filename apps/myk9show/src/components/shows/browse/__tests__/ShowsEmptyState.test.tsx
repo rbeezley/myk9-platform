@@ -12,10 +12,15 @@ describe('ShowsEmptyState (MYK9-1152)', () => {
     auth.user = null;
   });
 
-  it('gives a signed-out visitor the homepage next steps, with the homepage labels', () => {
+  it('speaks to an exhibitor first: account and sign-in, with the club link below', () => {
     render(<ShowsEmptyState filtered={false} onShowAll={vi.fn()} />);
     expect(screen.getByText('No shows yet')).toBeInTheDocument();
-    expect(screen.getByText('Shows appear here as clubs publish them.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Clubs post upcoming shows here. Sign in or create a free account to get ready to enter.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
     expect(screen.getByRole('link', { name: CREATE_ACCOUNT.label })).toHaveAttribute(
       'href',
       '/sign-up'
@@ -24,6 +29,7 @@ describe('ShowsEmptyState (MYK9-1152)', () => {
       'href',
       '/#get-started'
     );
+    expect(screen.getByText(/Run a club\?/)).toBeInTheDocument();
   });
 
   it('keeps the signed-in empty state as it was, with no sign-up offer', () => {

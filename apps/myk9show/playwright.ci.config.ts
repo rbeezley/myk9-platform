@@ -97,6 +97,8 @@ const REGRESSION_SPECS = [
   '**/registration/copyClassesAcrossTrials.spec.ts',
   // MYK9-3171: the same two shortcuts on four trials that share classes (disposable fixture classes).
   '**/registration/copyAcrossFourTrials.spec.ts',
+  // MYK9-3867: the class step refuses UKC's forbidden pairs, exhibitor and secretary.
+  '**/registration/ukcClassMix.spec.ts',
   '**/show/channelFlapCadence.spec.ts',
   // Offline cold boot (MYK9-200 AC 1 / MYK9-203 AC 2). Secretary-authed, so it
   // is credential-eligible for PR smoke, but it depends on the Heartland seed

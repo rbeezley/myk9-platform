@@ -2,12 +2,12 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { fetchFormDueCents, payAtShowText } from '@/features/registration/payAtShow';
+import { fetchEntryFormDueCents, payAtShowText } from '@/features/registration/payAtShow';
 import { PaymentStatus, type PaymentMethod } from '@/types/show-registration-types';
 
 interface PayAtShowNoticeProps {
-  /** The entry form the entry was filed on. */
-  enrollmentId: string | undefined;
+  /** One entry just saved; its form is the one that owes. */
+  entryId: string | undefined;
   paymentMethod: PaymentMethod | '' | undefined;
   paymentStatus: PaymentStatus;
   /** What this entry's created classes cost, in dollars. */
@@ -20,7 +20,7 @@ interface PayAtShowNoticeProps {
  * The amount is what the form still owes: a form already holding money asks for less, or nothing.
  */
 export const PayAtShowNotice: React.FC<PayAtShowNoticeProps> = ({
-  enrollmentId,
+  entryId,
   paymentMethod,
   paymentStatus,
   totalFees,
@@ -33,17 +33,17 @@ export const PayAtShowNotice: React.FC<PayAtShowNoticeProps> = ({
     isError,
     fetchStatus,
   } = useQuery({
-    queryKey: ['entry-form-due-cents', enrollmentId],
-    queryFn: () => fetchFormDueCents(enrollmentId!),
-    enabled: owesAtShow && !!enrollmentId,
+    queryKey: ['entry-form-due-cents', entryId],
+    queryFn: () => fetchEntryFormDueCents(entryId!),
+    enabled: owesAtShow && !!entryId,
     staleTime: 0,
     refetchOnMount: 'always',
     retry: false,
   });
 
   if (!owesAtShow) return null;
-  // No answer is coming: no form id, a failed read, or an offline device.
-  const unreadable = !enrollmentId || isError || fetchStatus === 'paused';
+  // No answer is coming: no saved entry, a failed read, or an offline device.
+  const unreadable = !entryId || isError || fetchStatus === 'paused';
   if (dueCents === undefined && !unreadable) return null;
   if (dueCents !== undefined && dueCents <= 0) return null;
 

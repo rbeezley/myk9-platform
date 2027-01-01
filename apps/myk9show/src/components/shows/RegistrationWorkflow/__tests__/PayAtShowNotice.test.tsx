@@ -11,10 +11,12 @@ const eq = vi.fn(() => ({ maybeSingle }));
 function form(totalCents: number, paid = 0, refunded = 0, cardCents = 0) {
   maybeSingle.mockResolvedValue({
     data: {
-      total_amount: totalCents,
-      paid_amount: paid,
-      refund_amount: refunded,
-      card_covered_cents: cardCents,
+      registration: {
+        total_amount: totalCents,
+        paid_amount: paid,
+        refund_amount: refunded,
+        card_covered_cents: cardCents,
+      },
     },
     error: null,
   });
@@ -26,7 +28,7 @@ function renderNotice(
 ) {
   return render(
     <PayAtShowNotice
-      enrollmentId="form-1"
+      entryId="entry-1"
       paymentMethod={paymentMethod}
       paymentStatus={paymentStatus}
       totalFees={totalFees}
@@ -51,7 +53,8 @@ describe('PayAtShowNotice', () => {
     expect(
       await screen.findByText('Pay at the show: $60.00 by check, payable to Prairie Dog Club.')
     ).toBeInTheDocument();
-    expect(eq).toHaveBeenCalledWith('id', 'form-1');
+    expect(supabase.from).toHaveBeenCalledWith('entries');
+    expect(eq).toHaveBeenCalledWith('id', 'entry-1');
   });
 
   it('says to bring cash in the exact amount', async () => {

@@ -442,7 +442,7 @@ export function WorkflowStepContent({
       {/* MYK9-3893: the desk's own balance notice above already covers a form holding money. */}
       {currentStepId === 'confirmation' && hasCreatedCapacityOutcome && !desk?.outcome && (
         <PayAtShowNotice
-          enrollmentId={registrationId}
+          entryId={committedOutcomes?.find(o => o.outcome === 'created')?.entryId ?? undefined}
           paymentMethod={optimisticState.formData.paymentMethod}
           paymentStatus={optimisticState.paymentStatus}
           totalFees={receiptTotalFees}

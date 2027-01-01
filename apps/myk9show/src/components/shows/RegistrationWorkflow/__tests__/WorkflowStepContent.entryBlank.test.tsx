@@ -2,6 +2,7 @@ import { makePaymentResolution } from '@/test/utils/paymentResolution';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { supabase } from '@/lib/supabase';
 import type { WorkflowConfig } from '../RegistrationWorkflow.types';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import type { PaymentMethod } from '@/types/show-registration-types';
@@ -499,6 +500,21 @@ describe('WorkflowStepContent receipt payment label', () => {
 // MYK9-3893: every receipt style shares the one notice above it.
 describe('WorkflowStepContent pay at the show', () => {
   it.each(['heritage', 'poster'])('is on the %s receipt screen', async style => {
+    const eq = vi.fn(() => ({
+      maybeSingle: () =>
+        Promise.resolve({
+          data: {
+            registration: {
+              total_amount: 2_500,
+              paid_amount: 0,
+              refund_amount: 0,
+              card_covered_cents: 0,
+            },
+          },
+          error: null,
+        }),
+    }));
+    const from = vi.spyOn(supabase, 'from').mockReturnValue({ select: () => ({ eq }) } as never);
     mockUseShowStore.mockImplementation(
       (selector: (state: { shows: Array<typeof show> }) => unknown) =>
         selector({ shows: [{ ...show, style }] })
@@ -509,8 +525,12 @@ describe('WorkflowStepContent pay at the show', () => {
     });
 
     expect(
-      await screen.findByText(/^Pay at the show: .*check.*Prairie Dog Club\.$/)
+      await screen.findByText('Pay at the show: $25.00 by check, payable to Prairie Dog Club.')
     ).toBeInTheDocument();
+    // The saved entry, never the wizard's temporary `reg-…` id.
+    expect(from).toHaveBeenCalledWith('entries');
+    expect(eq).toHaveBeenCalledWith('id', 'entry-1');
+    from.mockRestore();
   });
 
   it('is left off a waitlist-only entry', () => {

@@ -123,3 +123,22 @@ SELECT cron.schedule(
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;
+
+-- A person merge moves these with the sign-in, so the per-user limit follows the kept one
+-- (as premium_generation_attempts does), and the undo report leaves quota counters out.
+INSERT INTO private.person_merge_column_map (table_name, column_name, refers_to, rule, note) VALUES
+  ('premium_import_attempts', 'auth_user_id', 'sign_in', 'moves', 'so quota counts follow the kept sign-in')
+ON CONFLICT (table_name, column_name) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION private.person_merge_report_skips()
+RETURNS text[]
+LANGUAGE sql
+IMMUTABLE
+SET search_path TO ''
+AS $$
+  SELECT ARRAY['notifications', 'notification_queue', 'show_lifecycle_email_jobs',
+               'premium_generation_attempts', 'announcement_reads', 'show_announcement_reads',
+               'premium_import_attempts']
+$$;
+
+REVOKE ALL ON FUNCTION private.person_merge_report_skips() FROM PUBLIC, anon, authenticated;

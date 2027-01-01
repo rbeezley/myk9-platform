@@ -825,58 +825,32 @@ describe('ReportsPage', () => {
     }
   });
 
-  it('offers ASCA packet PDFs only for ASCA trials', async () => {
-    const ascaReports = [
-      {
-        label: /Download ASCA Entry Form PDF/i,
-        reportId: 'asca-scent-detection-entry-form',
-      },
-      {
-        label: /Download ASCA Trial Report PDF/i,
-        reportId: 'asca-scent-detection-trial-report',
-      },
-      {
-        label: /Download ASCA Trial Roster PDF/i,
-        reportId: 'asca-scent-detection-trial-roster',
-      },
-      {
-        label: /Download ASCA Score Sheet PDF/i,
-        reportId: 'asca-scent-detection-score-sheet',
-      },
-      {
-        label: /Download ASCA Gross Receipts PDF/i,
-        reportId: 'asca-scent-detection-gross-receipts',
-      },
-      {
-        label: /Download ASCA Post-Event Evaluation PDF/i,
-        reportId: 'asca-scent-detection-post-event-evaluation',
-      },
-    ] as const;
+  // One render per case: looping them all in one test timed out on CI (MYK9-3854).
+  describe.each([
+    ['asca-scent-detection-entry-form', /Download ASCA Entry Form PDF/i],
+    ['asca-scent-detection-trial-report', /Download ASCA Trial Report PDF/i],
+    ['asca-scent-detection-trial-roster', /Download ASCA Trial Roster PDF/i],
+    ['asca-scent-detection-score-sheet', /Download ASCA Score Sheet PDF/i],
+    ['asca-scent-detection-gross-receipts', /Download ASCA Gross Receipts PDF/i],
+    ['asca-scent-detection-post-event-evaluation', /Download ASCA Post-Event Evaluation PDF/i],
+  ])('ASCA packet PDF %s', (reportId, label) => {
+    const initialRoute = `/shows/show-1/reports?report=${reportId}&trialId=trial-1`;
 
-    mockReportState.trialOneRegistryId = 'ASCA';
+    it('is offered for an ASCA trial', async () => {
+      mockReportState.trialOneRegistryId = 'ASCA';
+      render(<ReportsPage />, { initialRoute });
 
-    for (const ascaReport of ascaReports) {
-      const { unmount } = render(<ReportsPage />, {
-        initialRoute: `/shows/show-1/reports?report=${ascaReport.reportId}&trialId=trial-1`,
-      });
+      expect(await reportControls().findByRole('button', { name: label })).toBeEnabled();
+    });
 
-      expect(await reportControls().findByRole('button', { name: ascaReport.label })).toBeEnabled();
-      unmount();
-    }
-
-    mockReportState.trialOneRegistryId = 'AKC';
-
-    for (const ascaReport of ascaReports) {
-      const { unmount } = render(<ReportsPage />, {
-        initialRoute: `/shows/show-1/reports?report=${ascaReport.reportId}&trialId=trial-1`,
-      });
+    it('is not offered for an AKC trial', async () => {
+      render(<ReportsPage />, { initialRoute });
 
       // Print is hidden for download-only registry forms, so it cannot be
       // the settle point here. The preview always mounts.
       await screen.findByTestId('report-preview');
-      expect(reportControls().queryByRole('button', { name: ascaReport.label })).toBeNull();
-      unmount();
-    }
+      expect(reportControls().queryByRole('button', { name: label })).toBeNull();
+    });
   });
 
   it('offers the official AKC certification page PDF when a trial is selected', async () => {

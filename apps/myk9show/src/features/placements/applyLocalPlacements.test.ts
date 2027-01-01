@@ -220,7 +220,10 @@ describe('applyLocalPlacements with a coin flip waiting to be sent (MYK9-3163)',
       ],
       { ...offline([], EMPTY_STATE, false), queuedFlips: null }
     );
-    expect(placed(result, 'a')).toEqual([null, null]);
+    // Explicit blank records: an absent one would leave the old winner on screen.
+    const hidden = { placement: null, tie: null, tiebreak: null };
+    expect(result.placements.get('a')).toEqual(hidden);
+    expect(result.placements.get('b')).toEqual(hidden);
     expect(result.placements.has('c')).toBe(false);
     expect(result.snapshots).toEqual({});
   });

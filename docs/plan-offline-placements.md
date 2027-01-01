@@ -26,6 +26,8 @@ Built on the upload queue instead of the queue this plan cut, which answers the 
 - **Durable, per account, survives a closed tab:** a flip is an ordinary queued write (`features/placements/queuedCoinFlips.ts`), owned and kept like a score. It is sent after the class's unsent scores and after any earlier flip of the class.
 - **Correcting a recorded flip:** the correction is queued behind the first one. Nothing is removed or rewritten on the device.
 - **Replay and stale flips:** `set_class_tie_order` takes `p_expected_ids`, the recorded order the secretary saw, and checks it under the class lock. Already recorded: no-op. Recorded differently: refused (MK021). Dogs no longer tied: refused (MK016).
+- **Posted results:** a change to a recorded order of a posted class is refused (MK022), whoever posted it and whenever the flip was made.
+- **Dead uplink:** a first online save that never reaches the server is queued instead of failing.
 - **A refused flip** shows the failed-write notice, and the reconnect comparison names the dogs whose places differ.
 
 While a flip waits, the overlay places the class with it and Post waits for the comparison. Deploy order: migration `20270101053700`, then the front end.

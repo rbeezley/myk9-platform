@@ -45,20 +45,9 @@ export function CoinFlipPanel({
       groupsState={rankingKeyState}
       onRetry={onRetry}
       saving={coinFlip.isPending}
-      onSave={orders =>
+      onSave={flips =>
         coinFlip
-          .save({
-            classId: row.id,
-            trialId: row.trialId,
-            // The order on screen is what the secretary saw: the server checks it (MYK9-3163).
-            flips: orders.map((order, index) => {
-              const group = groups[index];
-              return {
-                order,
-                expected: group?.recorded ? group.entries.map(entry => entry.entryId) : [],
-              };
-            }),
-          })
+          .save({ classId: row.id, trialId: row.trialId, flips })
           .then(() => onOpenChange(false))
           .catch(() => undefined)
       }

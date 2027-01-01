@@ -24,10 +24,17 @@ export async function saveCoinFlips(input: {
   const offline =
     (typeof navigator !== 'undefined' && navigator.onLine === false) || !isServerReachableNow();
   const dependsOn = await readUnsentWritesBeforeFlip(input.classId);
+  let waiting = flips;
   if (!offline && dependsOn.length === 0) {
-    await recordCoinFlips({ classId: input.classId, flips });
-    return 'saved';
+    // A dead uplink looks connected until the first request fails: what did not arrive is queued.
+    waiting = await recordCoinFlips({ classId: input.classId, flips });
+    if (waiting.length === 0) return 'saved';
   }
-  await queueCoinFlips({ showId: input.showId, classId: input.classId, flips, dependsOn });
+  await queueCoinFlips({
+    showId: input.showId,
+    classId: input.classId,
+    flips: waiting,
+    dependsOn,
+  });
   return 'queued';
 }

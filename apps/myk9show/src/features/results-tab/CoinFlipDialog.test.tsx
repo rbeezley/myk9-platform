@@ -69,7 +69,7 @@ describe('CoinFlipDialog', () => {
     expect(save).toBeEnabled();
     await user.click(save);
 
-    expect(onSave).toHaveBeenCalledWith([['bella', 'rex']]);
+    expect(onSave).toHaveBeenCalledWith([{ order: ['bella', 'rex'], expected: [] }]);
   });
 
   it('three dogs are tapped in finishing order, and the last one follows on its own', async () => {
@@ -82,7 +82,7 @@ describe('CoinFlipDialog', () => {
     expect(save).toBeEnabled();
     await user.click(save);
 
-    expect(onSave).toHaveBeenCalledWith([['c', 'a', 'b']]);
+    expect(onSave).toHaveBeenCalledWith([{ order: ['c', 'a', 'b'], expected: [] }]);
   });
 
   it('waits for every tie before it can be saved', async () => {
@@ -111,7 +111,7 @@ describe('CoinFlipDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: /Armband ?12 ?Rex/ }));
     await user.click(save);
 
-    expect(onSave).toHaveBeenCalledWith([['rex', 'bella']]);
+    expect(onSave).toHaveBeenCalledWith([{ order: ['rex', 'bella'], expected: ['bella', 'rex'] }]);
   });
 
   it('shows loading, not an empty dialog, while the show details are unread', async () => {

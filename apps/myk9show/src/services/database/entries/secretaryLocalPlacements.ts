@@ -30,6 +30,25 @@ function warnPlacementsNotKept(): void {
   });
 }
 
+let warnedFlipsUnread = false;
+/**
+ * This show's unsent coin flips. A queue that cannot be read must not take the roster down with
+ * it (an offline laptop lives on this read), but the secretary is told, once.
+ */
+async function queuedFlipsFor(classIds: ReadonlySet<string | null | undefined>) {
+  try {
+    return (await readQueuedCoinFlips()).filter(flip => classIds.has(flip.classId));
+  } catch {
+    if (!warnedFlipsUnread) {
+      warnedFlipsUnread = true;
+      toast.error('Saved coin flips could not be read', {
+        description: 'Check the placements of tied dogs before you print or post them.',
+      });
+    }
+    return [];
+  }
+}
+
 /** No browser link, or a link whose uplink is dead: a failed score upload marked the server unreachable. */
 function isOffline(): boolean {
   return (
@@ -80,7 +99,8 @@ export async function computeLocalPlacements(
   const hasState = Object.keys(state.snapshots).length > 0;
   // The queue holds every show's flips; only this show's classes are of interest here.
   const classIds = new Set(replicated.map(entry => entry.classId));
-  const queuedFlips = (await readQueuedCoinFlips()).filter(flip => classIds.has(flip.classId));
+  // No account, no queue of its own.
+  const queuedFlips = userId === null ? [] : await queuedFlipsFor(classIds);
   if (!hasState && queuedFlips.length === 0 && !(offline && unsyncedIds.size > 0)) return null;
 
   const [show, classes, trials, dogs] = await Promise.all([

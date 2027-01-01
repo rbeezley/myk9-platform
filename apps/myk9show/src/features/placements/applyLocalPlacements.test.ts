@@ -191,4 +191,15 @@ describe('applyLocalPlacements with a coin flip waiting to be sent (MYK9-3163)',
     });
     expect(placed(result, 'b')).toEqual([1, null]);
   });
+
+  // Codex on PR 6309: the download after reconnecting must not become what the laptop "showed".
+  it('keeps the offline snapshot once connected, whatever has downloaded since', () => {
+    const queuedFlips: QueuedCoinFlip[] = [{ classId: 'class-1', order: ['b', 'a'] }];
+    const first = applyLocalPlacements(tied, { ...offline([]), queuedFlips });
+    const later = applyLocalPlacements([entry('a', { faults: 0 }), entry('b', { faults: 3 })], {
+      ...offline([], { ...EMPTY_STATE, snapshots: first.snapshots }, false),
+      queuedFlips,
+    });
+    expect(later.snapshots).toEqual({});
+  });
 });

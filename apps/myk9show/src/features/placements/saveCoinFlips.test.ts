@@ -28,7 +28,7 @@ const save = (which = flips) =>
   saveCoinFlips({ showId: 'show-1', classId: 'class-1', flips: which });
 
 beforeEach(() => {
-  recordCoinFlips.mockReset();
+  recordCoinFlips.mockReset().mockResolvedValue([]);
   queueMutation.mockReset().mockResolvedValueOnce('flip-1').mockResolvedValueOnce('flip-2');
   getPendingMutationsForTable.mockReset().mockResolvedValue([]);
   getEntriesByClass.mockReset().mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
@@ -81,6 +81,19 @@ describe('saveCoinFlips', () => {
     expect(wanted({ tableName: 'class_tie_orders', data: { p_class_id: 'class-2' } })).toBe(false);
   });
 
+  // A dead uplink looks connected until the first request fails (Codex on PR 6309).
+  it('queues what did not reach the server', async () => {
+    const second: CoinFlip = { order: ['d', 'c'], expected: ['c', 'd'] };
+    recordCoinFlips.mockResolvedValue([second]);
+    await expect(save([...flips, second])).resolves.toBe('queued');
+    expect(queueMutation).toHaveBeenCalledTimes(1);
+    expect(queueMutation.mock.calls[0]?.[3]).toEqual({
+      p_class_id: 'class-1',
+      p_entry_ids: ['d', 'c'],
+      p_expected_ids: ['c', 'd'],
+    });
+  });
+
   it('sends nothing for a group left as recorded', async () => {
     await expect(save([{ order: ['a', 'b'], expected: ['a', 'b'] }])).resolves.toBe('saved');
     expect(recordCoinFlips).not.toHaveBeenCalled();
@@ -97,5 +110,10 @@ describe('readQueuedCoinFlips', () => {
       { classId: 'class-1', order: ['b', 'a'] },
     ]);
     expect(getPendingMutationsForTable).toHaveBeenCalledWith('class_tie_orders');
+  });
+
+  it('fails rather than reading an unreadable queue as empty', async () => {
+    getPendingMutationsForTable.mockRejectedValue(new Error('no database'));
+    await expect(readQueuedCoinFlips()).rejects.toThrow('no database');
   });
 });

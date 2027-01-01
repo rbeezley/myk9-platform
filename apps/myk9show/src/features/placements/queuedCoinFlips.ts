@@ -36,17 +36,16 @@ export function coinFlipRpcArgs(classId: string, flip: CoinFlip) {
   };
 }
 
-/** This account's unsent flips, oldest first. Empty when the queue cannot be read. */
+/**
+ * This account's unsent flips, oldest first. Throws when the queue cannot be read: an unknown
+ * queue is not an empty one.
+ */
 export async function readQueuedCoinFlips(): Promise<QueuedCoinFlip[]> {
-  try {
-    const pending = await mutationManager.getPendingMutationsForTable(QUEUE_TABLE);
-    return pending.map(mutation => ({
-      classId: String(mutation.data.p_class_id),
-      order: (mutation.data.p_entry_ids as string[] | undefined) ?? [],
-    }));
-  } catch {
-    return [];
-  }
+  const pending = await mutationManager.getPendingMutationsForTable(QUEUE_TABLE);
+  return pending.map(mutation => ({
+    classId: String(mutation.data.p_class_id),
+    order: (mutation.data.p_entry_ids as string[] | undefined) ?? [],
+  }));
 }
 
 /** Every write of the class's entries, and every flip of the class, still on this device. */

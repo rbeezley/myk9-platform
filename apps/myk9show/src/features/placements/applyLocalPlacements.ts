@@ -156,10 +156,12 @@ export function applyLocalPlacements(
       };
     }
     // What the laptop showed while it was offline. Once connected the snapshot is frozen: a later
-    // pass must compare against what may already be printed, not against a newer answer.
+    // pass must compare against what may already be printed, not against a newer answer. A class
+    // holding an unsent flip gets one if it has none, so posting waits for the flip.
     // Only placements the laptop actually produced can have been shown or printed; a class still
     // incomplete has nothing to compare, and an earlier snapshot is left as it is.
-    if (((context.offline && holdsUnsent) || holdsFlip) && ranked) snapshots[classId] = snapshot;
+    const shown = context.offline ? holdsUnsent || holdsFlip : holdsFlip && !waiting;
+    if (shown && ranked) snapshots[classId] = snapshot;
   }
   return { placements, snapshots };
 }

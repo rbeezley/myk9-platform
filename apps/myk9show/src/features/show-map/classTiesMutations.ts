@@ -7,6 +7,7 @@
  *
  * No React here, so the Results tab and its tests share it.
  */
+import { isTransportFailure, markServerUnreachable } from '@/lib/serverReachability';
 import { supabase } from '@/services/database/supabaseClient';
 import { CLASS_TIE_RPC } from '@/services/replication/classTieRpc';
 import { coinFlipRpcArgs, type CoinFlip } from '@/features/placements/queuedCoinFlips';
@@ -14,14 +15,19 @@ import { coinFlipRpcArgs, type CoinFlip } from '@/features/placements/queuedCoin
 /**
  * Records the flip for each group, one `set_class_tie_order` call per group, in the order given.
  * The server re-ranks the class after every call, and a group it refuses (MK016) stops the rest:
- * the caller re-reads the ties afterwards either way.
+ * the caller re-reads the ties afterwards either way. Returns the flips that never reached the
+ * server (the connection failed), for the caller to queue; sending one twice is harmless.
  */
 export async function recordCoinFlips(input: {
   classId: string;
   flips: readonly CoinFlip[];
-}): Promise<void> {
-  for (const flip of input.flips) {
-    const { error } = await supabase.rpc(CLASS_TIE_RPC, coinFlipRpcArgs(input.classId, flip));
-    if (error) throw error;
+}): Promise<CoinFlip[]> {
+  for (const [index, flip] of input.flips.entries()) {
+    const result = await supabase.rpc(CLASS_TIE_RPC, coinFlipRpcArgs(input.classId, flip));
+    if (!result.error) continue;
+    if (!isTransportFailure(result)) throw result.error;
+    markServerUnreachable({ recoverWithoutListeners: true });
+    return input.flips.slice(index);
   }
+  return [];
 }

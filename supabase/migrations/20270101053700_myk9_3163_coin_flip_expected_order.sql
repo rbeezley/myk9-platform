@@ -7,10 +7,12 @@
 --   an array        the caller saw this recorded order and is correcting it.
 -- A call whose p_entry_ids is already the recorded order does nothing and
 -- succeeds. Otherwise a recorded order that differs from p_expected_ids is
--- refused with MK021 and nothing is written.
+-- refused with MK021, and a change to a recorded order of a class whose results
+-- are posted is refused with MK022. Nothing is written.
 --
--- The function body is the 20261029043900 one plus that check. The two-argument
--- signature is dropped so a call with two named arguments still resolves to one
+-- The function body is the 20261029043900 one plus those checks, and ranks a
+-- timed class as recalculate_class_placements does (no time, no rank). The
+-- two-argument signature is dropped so a call with two named arguments still resolves to one
 -- function.
 --
 -- Deploy: this migration BEFORE the front end that sends p_expected_ids.
@@ -33,6 +35,8 @@ DECLARE
   v_uid uuid := auth.uid();
   v_trial_id uuid;
   v_is_nationals boolean;
+  v_timed boolean;
+  v_released boolean;
   v_given integer;
   v_keys integer;
   v_group integer;
@@ -50,7 +54,7 @@ BEGIN
     RAISE EXCEPTION 'Give each tied entry once, at least two of them.' USING ERRCODE = '22023';
   END IF;
 
-  SELECT c.trial_id INTO v_trial_id
+  SELECT c.trial_id, c.results_released_at IS NOT NULL INTO v_trial_id, v_released
   FROM public.classes c
   WHERE c.id = p_class_id AND c.deleted_at IS NULL
   FOR UPDATE;
@@ -61,7 +65,8 @@ BEGIN
     RAISE EXCEPTION 'You do not manage the show this class belongs to.' USING ERRCODE = '42501';
   END IF;
 
-  SELECT coalesce(s.is_nationals, false) INTO v_is_nationals
+  SELECT coalesce(s.is_nationals, false), coalesce(private.trial_type_is_timed(t.trial_type), false)
+    INTO v_is_nationals, v_timed
   FROM public.trials t JOIN public.shows s ON s.id = t.show_id
   WHERE t.id = v_trial_id;
 
@@ -93,6 +98,7 @@ BEGIN
     AND e.deleted_at IS NULL
     AND e.is_scored = true
     AND e.result_status = 'qualified'
+    AND (NOT v_timed OR e.search_time_seconds > 0)
   HAVING count(*) = v_given;
 
   -- ...and no other placed-eligible entry of the class shares them.
@@ -104,6 +110,7 @@ BEGIN
       AND e.deleted_at IS NULL
       AND e.is_scored = true
       AND e.result_status = 'qualified'
+      AND (NOT v_timed OR e.search_time_seconds > 0)
       AND (CASE WHEN v_is_nationals THEN e.points_earned END)
             IS NOT DISTINCT FROM (CASE WHEN v_is_nationals THEN g.points_earned END)
       AND (CASE WHEN NOT v_is_nationals THEN e.total_faults END)
@@ -133,6 +140,7 @@ BEGIN
       AND e.deleted_at IS NULL
       AND e.is_scored = true
       AND e.result_status = 'qualified'
+      AND (NOT v_timed OR e.search_time_seconds > 0)
   ) r
   WHERE r.id = p_entry_ids[1];
   IF v_rank > 4 THEN
@@ -165,6 +173,13 @@ BEGIN
         USING ERRCODE = 'MK021',
               HINT = 'Open the class, look at the recorded order, and change it there if it is wrong.';
     END IF;
+
+    -- Posted results are not reordered. Release of the class takes the class
+    -- row, so the flag read under the lock above is current.
+    IF v_released AND v_current <> '{}'::uuid[] THEN
+      RAISE EXCEPTION 'The results of this class are posted, so the coin flip cannot be changed.'
+        USING ERRCODE = 'MK022';
+    END IF;
   END IF;
 
   UPDATE public.entries e
@@ -181,7 +196,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.set_class_tie_order(uuid, uuid[], uuid[]) IS
-  'MYK9-1473: record the coin flip that decides an exact tie. p_entry_ids must be the whole tie group (every placed-eligible entry of the class with the same ranking keys), in finishing order; refused with MK016 otherwise, and with MK017 for a tie below 4th (no flip needed). MYK9-3163: when p_expected_ids is given it is the recorded order the caller saw (''{}'' for none); a different recorded order is refused with MK021, and an order already recorded is a no-op. Show managers only (can_manage_trial). Re-derives the class. Returns the class version.';
+  'MYK9-1473: record the coin flip that decides an exact tie. p_entry_ids must be the whole tie group (every placed-eligible entry of the class with the same ranking keys), in finishing order; refused with MK016 otherwise, and with MK017 for a tie below 4th (no flip needed). MYK9-3163: when p_expected_ids is given it is the recorded order the caller saw (''{}'' for none); a different recorded order is refused with MK021, an order already recorded is a no-op, and changing a recorded order of a posted class is refused with MK022. Show managers only (can_manage_trial). Re-derives the class. Returns the class version.';
 
 REVOKE ALL ON FUNCTION public.set_class_tie_order(uuid, uuid[], uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_class_tie_order(uuid, uuid[], uuid[]) TO authenticated;

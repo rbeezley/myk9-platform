@@ -209,6 +209,7 @@ function renderConfirmation(
     lastEditedFirstDog?: boolean;
     mode?: 'secretary_new' | 'exhibitor';
     liveTotalFees?: number;
+    paymentStatus?: string;
   } = {}
 ) {
   const pickOrder = [
@@ -245,7 +246,7 @@ function renderConfirmation(
             isOwner: false,
           },
         },
-        paymentStatus: 'paid_online' as never,
+        paymentStatus: (options.paymentStatus ?? 'paid_online') as never,
         entryStatus: 'pending' as never,
       }}
       showId="show-1"
@@ -492,5 +493,43 @@ describe('WorkflowStepContent receipt payment label', () => {
 
     expect(screen.getByText('Total')).toBeInTheDocument();
     expect(screen.queryByText(/fees due|paid/i)).not.toBeInTheDocument();
+  });
+});
+
+// MYK9-3893: every receipt style shares the one notice above it.
+describe('WorkflowStepContent pay at the show', () => {
+  it.each(['heritage', 'poster'])('is on the %s receipt screen', async style => {
+    mockUseShowStore.mockImplementation(
+      (selector: (state: { shows: Array<typeof show> }) => unknown) =>
+        selector({ shows: [{ ...show, style }] })
+    );
+    renderConfirmation(undefined, [createdOutcome('dog-1', 'class-1', 'entry-1')], 'check', {
+      mode: 'exhibitor',
+      paymentStatus: 'pending',
+    });
+
+    expect(
+      await screen.findByText(/^Pay at the show: .*check.*Prairie Dog Club\.$/)
+    ).toBeInTheDocument();
+  });
+
+  it('is left off a waitlist-only entry', () => {
+    // The plain receipt reads this store whole.
+    mockUseShowStore.mockImplementation(
+      (selector?: (state: { shows: Array<typeof show> }) => unknown) =>
+        selector ? selector({ shows: [show] }) : { shows: [show] }
+    );
+    mockUseTrialStore.mockImplementation(
+      (selector?: (state: { trials: typeof trials }) => unknown) =>
+        selector ? selector({ trials }) : { trials }
+    );
+    renderConfirmation(
+      [{ ...createdOutcome('dog-1', 'class-1', 'entry-1'), outcome: 'waitlisted' }],
+      undefined,
+      'check',
+      { mode: 'exhibitor', paymentStatus: 'pending' }
+    );
+
+    expect(screen.queryByText(/pay at the show/i)).not.toBeInTheDocument();
   });
 });

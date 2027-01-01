@@ -1,5 +1,6 @@
 import type { PaymentMethodResolution } from './PaymentStep/usePaymentMethodResolution';
 import { DeskFormOutcomeNotice } from './DeskFormOutcomeNotice';
+import { PayAtShowNotice } from './PayAtShowNotice';
 import { StaffCardPaymentPanel } from './StaffCardPaymentPanel';
 import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import type { StaffCardRequest } from '@/pages/RegistrationWizardPage/staffCardHandoff';
@@ -437,6 +438,16 @@ export function WorkflowStepContent({
 
       {currentStepId === 'confirmation' && desk?.outcome && (
         <DeskFormOutcomeNotice showId={showId} outcome={desk.outcome} />
+      )}
+      {/* MYK9-3893: the desk's own balance notice above already covers a form holding money. */}
+      {currentStepId === 'confirmation' && hasCreatedCapacityOutcome && !desk?.outcome && (
+        <PayAtShowNotice
+          enrollmentId={registrationId}
+          paymentMethod={optimisticState.formData.paymentMethod}
+          paymentStatus={optimisticState.paymentStatus}
+          totalFees={receiptTotalFees}
+          clubName={currentShow?.clubName}
+        />
       )}
       {currentStepId === 'confirmation' && staffCardRequest && (
         <StaffCardPaymentPanel showId={showId} request={staffCardRequest} />

@@ -24,6 +24,7 @@ on:
       - 'apps/myk9show/playwright.ci.config.ts'
       - 'scripts/qa/isolated-e2e-lifecycle.ts'
       - 'supabase/seed-demo.sql'
+      - 'scripts/ci/close-outbound-network.sh'
 
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -118,21 +119,15 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
 
       # Everything the capture runs is started in the group `landing-capture`, and a process
-      # in that group may open connections to this machine only (names are still looked up
-      # by the system resolver, and the stack's containers are outside the rule, as in every
-      # isolated job). The rule is by group, not for the whole runner, because the runner
-      # itself must keep reporting to GitHub. The control comes
-      # first: the same probe must connect before it is confined, or a refusal would prove
+      # in that group may reach this job's stack and preview server and nothing else
+      # (scripts/ci/close-outbound-network.sh; names are still looked up by the system resolver,
+      # and the stack's containers are outside the rule, as in every isolated job). The control
+      # comes first: the same probe must connect before it is confined, or a refusal would prove
       # nothing.
       - name: Close the capture's outbound network
         working-directory: apps/myk9show
         run: |
-          sudo groupadd --force landing-capture
-          sudo usermod -aG landing-capture "$(id -un)"
-          for firewall in iptables ip6tables; do
-            sudo "$firewall" -A OUTPUT -m owner --gid-owner landing-capture -o lo -j ACCEPT
-            sudo "$firewall" -A OUTPUT -m owner --gid-owner landing-capture -j REJECT
-          done
+          bash ../../scripts/ci/close-outbound-network.sh landing-capture
           pnpm exec tsx src/test/e2e/capture/egressProbe.ts open
           sg landing-capture -c 'pnpm exec tsx src/test/e2e/capture/egressProbe.ts closed'
 

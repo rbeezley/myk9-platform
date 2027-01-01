@@ -18,6 +18,8 @@ on:
       - 'apps/myk9show/playwright.people-directory.config.ts'
       - 'apps/myk9show/tsconfig.people-directory.json'
       - 'apps/myk9show/src/test/e2e/isolated/**'
+      - 'scripts/ci/close-outbound-network.sh'
+      - 'apps/myk9show/src/test/e2e/capture/egressProbe.ts'
 
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -110,20 +112,15 @@ jobs:
         run: pnpm exec tsc --noEmit -p tsconfig.people-directory.json
 
       # Everything the proof runs is started in the group `people-directory-offline`, and a
-      # process in that group may open connections to this machine only (the stack's
-      # containers are outside the rule). The rule is by group, not for the whole runner,
-      # because the runner itself must keep reporting to GitHub. The control comes first:
+      # process in that group may reach this job's stack and preview server and nothing
+      # else (scripts/ci/close-outbound-network.sh; the stack's containers are outside the
+      # rule). The control comes first:
       # the same probe must connect before it is confined, or a refusal would prove nothing.
       # The spec proves the closed network again before it seeds anything.
       - name: Close the proof's outbound network
         working-directory: apps/myk9show
         run: |
-          sudo groupadd --force people-directory-offline
-          sudo usermod -aG people-directory-offline "$(id -un)"
-          for firewall in iptables ip6tables; do
-            sudo "$firewall" -A OUTPUT -m owner --gid-owner people-directory-offline -o lo -j ACCEPT
-            sudo "$firewall" -A OUTPUT -m owner --gid-owner people-directory-offline -j REJECT
-          done
+          bash ../../scripts/ci/close-outbound-network.sh people-directory-offline
           pnpm exec tsx src/test/e2e/capture/egressProbe.ts open
           sg people-directory-offline -c 'pnpm exec tsx src/test/e2e/capture/egressProbe.ts closed'
 

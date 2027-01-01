@@ -202,3 +202,55 @@ export function ensureCartOnce(
 export function resetEnsureCartInFlight(): void {
   ensureCartInFlight.clear();
 }
+
+/**
+ * How long the open cart's hold must still run for Pay to reuse it without
+ * the full opener. Pay fills the cart and opens Stripe within seconds; a hold
+ * closer to its end than this goes through `ensureCartOnce`, which extends it.
+ */
+export const PAY_REUSE_MIN_HOLD_MS = 5 * 60_000;
+
+export interface ReuseOpenCartDeps {
+  /** The cart the store holds now (the class step opened it). */
+  currentCart: () => CartWithDetails | null;
+  /** One read of that cart's row, so the check is the server's, not the snapshot's. */
+  readCartHold: (
+    cartId: string
+  ) => PromiseLike<{ data: { status: string; expires_at: string } | null; error: unknown }>;
+  ensureCart: (showId: string, exhibitorId: string) => Promise<EnsureCartResult>;
+  now?: () => number;
+}
+
+/**
+ * Pay's opener (MYK9-3892). The class step already opened this exhibitor's cart
+ * for the show, and Pay empties and refills its lines anyway, so when one read
+ * shows that cart is still active with time left on its hold, it is used as it
+ * is. Recovery, a lapsed hold, another show or exhibitor, a read that fails, or
+ * an opener already running all take the full `ensureCartOnce` path as before.
+ * stripe-checkout still re-checks the cart's expiry and every class.
+ */
+export async function reuseOpenCartOrEnsure(
+  showId: string,
+  exhibitorId: string,
+  deps: ReuseOpenCartDeps
+): Promise<EnsureCartResult> {
+  const cart = deps.currentCart();
+  const opening = ensureCartInFlight.has(`${showId}:${exhibitorId}`);
+  if (cart && !opening && cart.show_id === showId && cart.exhibitor_id === exhibitorId) {
+    try {
+      const { data, error } = await deps.readCartHold(cart.id);
+      const now = (deps.now ?? Date.now)();
+      if (
+        !error &&
+        data?.status === 'active' &&
+        new Date(data.expires_at).getTime() - now > PAY_REUSE_MIN_HOLD_MS &&
+        deps.currentCart()?.id === cart.id
+      ) {
+        return { kind: 'ready', cart };
+      }
+    } catch {
+      // A failed read proves nothing either way; the full opener decides.
+    }
+  }
+  return deps.ensureCart(showId, exhibitorId);
+}

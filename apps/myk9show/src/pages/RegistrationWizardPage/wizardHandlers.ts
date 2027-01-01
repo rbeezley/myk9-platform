@@ -14,6 +14,7 @@ import { notifications } from '@/lib/notifications';
 import { logger } from '@/services/LoggingService';
 import { ensureError } from '@myk9/core';
 import { useCartStore } from '@/store/cartStore';
+import { openCartForPay } from '@/store/cartStore.payOpener';
 import {
   PaymentStatus,
   EntryStatus,
@@ -241,7 +242,8 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           currentStep,
           cart: {
             clearCart,
-            ensureCart,
+            // MYK9-3892: reuses the cart the class step opened when it is still held.
+            ensureCart: openCartForPay,
             addItem,
             addItems: items => useCartStore.getState().addItems(items),
             abandonCart,

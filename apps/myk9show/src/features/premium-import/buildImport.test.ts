@@ -76,7 +76,9 @@ const context = (): BuildImportContext => ({
 });
 
 describe('premium import', () => {
-  beforeEach(() => useWizardStore.getState().resetWizard());
+  beforeEach(() => {
+    useWizardStore.getState().resetWizard();
+  });
 
   it('fills plain fees and future dates, and leaves past dates blank', () => {
     const { show, trials } = buildImport(reading(), context());

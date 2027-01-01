@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 interface Call {
   table: string;
   insertPayload?: unknown;
+  insertOptions?: unknown;
 }
 
 const calls = vi.hoisted(() => [] as Call[]);
@@ -32,8 +33,9 @@ class MockBuilder {
   eq() {
     return this;
   }
-  insert(payload: unknown) {
+  insert(payload: unknown, options?: unknown) {
     this.call.insertPayload = payload;
+    if (options !== undefined) this.call.insertOptions = options;
     return this;
   }
   private result() {
@@ -123,11 +125,26 @@ describe('cartStore.addItems (MYK9-3892)', () => {
         jump_height: null,
         special_requests: null,
       })),
+      insertOptions: { defaultToNull: false },
     });
     expect(reads()).toHaveLength(1);
     const cart = useCartStore.getState().cart;
     expect(cart?.items.map(item => item.class_id)).toEqual(['class-a', 'class-b', 'class-c']);
     expect(cart?.stripe_checkout_session_id).toBeNull();
+  });
+
+  it('lets a line without a junior declaration take the column default (Codex P1)', async () => {
+    // A bulk insert sends the union of the rows' columns; without defaultToNull: false a row
+    // that leaves junior_fee_declared out would send NULL into a NOT NULL column.
+    const adult = { dogId: 'dog-2', classId: 'class-b', entryFeeCents: 3000 };
+
+    const added = await useCartStore.getState().addItems([line('class-a'), adult]);
+
+    expect(added).toBe(2);
+    expect(inserts()[0]?.insertOptions).toEqual({ defaultToNull: false });
+    const rows = inserts()[0]?.insertPayload as Array<Record<string, unknown>>;
+    expect(rows[0]).toHaveProperty('junior_fee_declared', true);
+    expect(rows[1]).not.toHaveProperty('junior_fee_declared');
   });
 
   it('adds one line at a time when a line is already in the cart', async () => {

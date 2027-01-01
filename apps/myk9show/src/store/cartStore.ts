@@ -644,7 +644,12 @@ export const useCartStore = create<CartState>()(
           try {
             const { data, error } = await supabase
               .from('entry_cart_items')
-              .insert(items.map(item => toCartItemInsert(cartId, item)))
+              // A bulk insert sends every row's columns; a column a row leaves out (an
+              // undeclared junior fee) takes its default, as in addItem, not NULL.
+              .insert(
+                items.map(item => toCartItemInsert(cartId, item)),
+                { defaultToNull: false }
+              )
               .select(CART_ITEM_SELECT);
             if (error && error.code !== '23505') throw error;
             if (!error) {

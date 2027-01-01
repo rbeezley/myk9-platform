@@ -34,9 +34,17 @@ export interface PremiumImport {
   filled: PremiumFilled[];
   previousOrganization: string;
   feeNotes: PremiumNote[];
-  judges: Array<{ name: string; page: number; judgeId?: string | undefined }>;
+  /** `added` marks a judge the import put on the show, so Remove takes only those. */
+  judges: Array<{
+    name: string;
+    page: number;
+    judgeId?: string | undefined;
+    added?: boolean | undefined;
+  }>;
   officials: Array<{ name: string; role: string; page: number }>;
-  addedClassCount: number;
+  /** Where each added class was read, keyed by the wizard's class identity. */
+  classEvidence: Record<string, { text: string; page: number }>;
+  repeatedClasses: PremiumNote[];
   unmatchedClasses: PremiumNote[];
   /** The trials added, as added: one she has touched since is hers and Remove keeps it. */
   trialSnapshots: Record<string, string>;

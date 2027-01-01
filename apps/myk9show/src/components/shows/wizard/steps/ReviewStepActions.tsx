@@ -38,7 +38,7 @@ export function ReviewStepActions({
       <div className="space-y-2">
         <PremiumReviewPending pending={premiumPending} />
 
-        {errorCount === 0 && (
+        {errorCount === 0 && premiumPending.length === 0 && (
           <div className="bg-success/10 border border-success/30 rounded-lg p-3">
             <div className="flex items-start gap-2">
               <CheckCircle className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />

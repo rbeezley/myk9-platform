@@ -14,7 +14,7 @@ function deps(overrides: Partial<ReadPremiumDeps> = {}): ReadPremiumDeps {
     countPages: vi.fn(async () => 8),
     reserve: vi.fn(async () => ({ attemptId: 'attempt-1' })),
     readWithModel: vi.fn(async () => reading),
-    markSucceeded: vi.fn(async () => {}),
+    markFinished: vi.fn(async () => {}),
     ...overrides,
   };
 }
@@ -26,7 +26,7 @@ describe('runReadPremium', () => {
   it('reads, then counts the success', async () => {
     const d = deps();
     await expect(run(d)).resolves.toBe(reading);
-    expect(d.markSucceeded).toHaveBeenCalledWith('attempt-1');
+    expect(d.markFinished).toHaveBeenCalledWith('attempt-1', true);
   });
 
   it.each<[string, Partial<ReadPremiumDeps>, unknown, string]>([
@@ -68,7 +68,7 @@ describe('runReadPremium', () => {
   ])('does not count %s toward the club total', async (_name, overrides, code) => {
     const d = deps(overrides);
     await expect(run(d)).rejects.toMatchObject({ code });
-    expect(d.markSucceeded).not.toHaveBeenCalled();
+    expect(d.markFinished).toHaveBeenCalledWith('attempt-1', false);
   });
 });
 

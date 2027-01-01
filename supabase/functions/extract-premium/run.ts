@@ -35,8 +35,8 @@ export interface ReadPremiumDeps {
   countPages(bytes: Uint8Array): Promise<number>;
   reserve(clubId: string): Promise<{ attemptId: string } | { refused: RefusalCode }>;
   readWithModel(pdfBase64: string): Promise<PremiumExtraction>;
-  /** Only a successful reading counts toward the club's total. */
-  markSucceeded(attemptId: string): Promise<void>;
+  /** Only a successful reading counts toward the club's total; a failed one frees its place. */
+  markFinished(attemptId: string, succeeded: boolean): Promise<void>;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,10 +87,10 @@ export async function runReadPremium(
     extraction = await deps.readWithModel(pdfBase64 as string);
   } catch (error) {
     console.error('extract-premium: model read failed', String(error));
+    await deps.markFinished(reservation.attemptId, false);
     throw new PremiumRefusal(502, 'read_failed');
   }
+  await deps.markFinished(reservation.attemptId, extraction.is_premium);
   if (!extraction.is_premium) throw new PremiumRefusal(422, 'not_a_premium');
-
-  await deps.markSucceeded(reservation.attemptId);
   return extraction;
 }

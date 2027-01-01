@@ -1,7 +1,9 @@
 /** MYK9-3040: "is this right for this year?" on the step that holds what the premium filled. */
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { useWizardStore } from '@/store/wizardStore';
+import { getWizardClassIdentityKey } from '@/components/shows/wizard/steps/ClassSelectionStep.helpers';
+import { useWizardStore, type WizardState } from '@/store/wizardStore';
+import { formatCurrency } from '@/utils/format';
 import { confirmPremiumStep } from './draft';
 import type { PremiumImport, PremiumStep } from './types';
 
@@ -11,8 +13,8 @@ const COPY: Record<PremiumStep, { question: string; confirm: string }> = {
     confirm: 'Yes, these fees are right',
   },
   judges: {
-    question: 'Are these judges judging this year?',
-    confirm: 'Yes, these judges are right',
+    question: 'Are these the judges and officials for this year?',
+    confirm: 'Yes, these are right',
   },
   classes: {
     question: 'Are these the classes you are offering this year?',
@@ -22,31 +24,46 @@ const COPY: Record<PremiumStep, { question: string; confirm: string }> = {
 
 const where = (page: number) => (page > 0 ? ` Check page ${page} of your PDF.` : '');
 
-function lines(record: PremiumImport, step: PremiumStep): string[] {
+type Draft = Pick<WizardState, 'show' | 'trials' | 'judgeDetails'>;
+
+/** What will be saved, from the draft as it is now, beside what the premium said. */
+function lines(record: PremiumImport, step: PremiumStep, draft: Draft): string[] {
+  const { show, trials, judgeDetails } = draft;
   if (step === 'fees') {
     const fees = record.filled.filter(filled => filled.key.endsWith('Fee'));
-    const preEntryOnly =
-      fees.some(f => f.key === 'preEntryFee') && !fees.some(f => f.key === 'dayOfShowFee');
     return [
-      ...fees.map(f => `${f.label} ${f.shown}. Read as "${f.quote}".${where(f.page)}`),
-      ...(preEntryOnly ? ['No day-of-show fee was read, so it follows the pre-entry fee.'] : []),
+      ...fees.map(
+        f =>
+          `${f.label} is now ${formatCurrency(Number(show[f.key] ?? 0))}. The premium read "${f.quote}".${where(f.page)}`
+      ),
+      ...(show.preEntryFee > 0 && !show.dayOfShowFee
+        ? ['There is no day-of-show fee, so it follows the pre-entry fee.']
+        : []),
       ...record.feeNotes.map(note => `The premium also says "${note.text}".${where(note.page)}`),
     ];
   }
   if (step === 'judges') {
     return [
-      ...record.judges.map(judge =>
-        judge.judgeId
-          ? `${judge.name} is selected.${where(judge.page)}`
-          : `${judge.name} was not selected: no single judge on file with that name. Add them below, or ask your secretary.${where(judge.page)}`
-      ),
+      ...show.judgeIds.map(id => `${judgeDetails[id]?.name ?? 'A judge'} is selected.`),
+      ...record.judges
+        .filter(judge => !judge.judgeId || !show.judgeIds.includes(judge.judgeId))
+        .map(judge => `The premium names ${judge.name}, who is not selected.${where(judge.page)}`),
       ...record.officials.map(
         person => `The premium lists ${person.name} as ${person.role}.${where(person.page)}`
       ),
     ];
   }
   return [
-    `${record.addedClassCount} classes were filled in.`,
+    ...trials.flatMap((trial, index) =>
+      trial.classes.map(item => {
+        const read = record.classEvidence[getWizardClassIdentityKey(item)];
+        const source = read ? ` Read as "${read.text}".${where(read.page)}` : '';
+        return `Trial ${index + 1}: ${String(item.customizations.className)}.${source}`;
+      })
+    ),
+    ...record.repeatedClasses.map(
+      cls => `Printed more than once, added once: "${cls.text}".${where(cls.page)}`
+    ),
     ...record.unmatchedClasses.map(
       cls => `Not matched, so not added: "${cls.text}".${where(cls.page)}`
     ),
@@ -55,6 +72,9 @@ function lines(record: PremiumImport, step: PremiumStep): string[] {
 
 export const PremiumStepCheck: React.FC<{ step: PremiumStep }> = ({ step }) => {
   const record = useWizardStore(state => state.premiumImport);
+  const show = useWizardStore(state => state.show);
+  const trials = useWizardStore(state => state.trials);
+  const judgeDetails = useWizardStore(state => state.judgeDetails);
   if (!record?.needs.includes(step)) return null;
   const confirmed = record.confirmed.includes(step);
 
@@ -67,7 +87,7 @@ export const PremiumStepCheck: React.FC<{ step: PremiumStep }> = ({ step }) => {
         <>
           <p className="text-sm text-muted-foreground">They come from last year&apos;s premium.</p>
           <ul className="space-y-1 text-sm text-foreground">
-            {lines(record, step).map((line, index) => (
+            {lines(record, step, { show, trials, judgeDetails }).map((line, index) => (
               <li key={index}>{line}</li>
             ))}
           </ul>

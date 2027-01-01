@@ -15,10 +15,11 @@ BEGIN;
 
 CREATE TABLE public.premium_import_attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  auth_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  -- Kept when the account is deleted: the row is still a reading the club and platform paid for.
+  auth_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE CASCADE,
   attempted_at timestamptz NOT NULL DEFAULT now(),
-  succeeded boolean NOT NULL DEFAULT false
+  outcome text NOT NULL DEFAULT 'pending' CHECK (outcome IN ('pending', 'succeeded', 'failed'))
 );
 
 CREATE INDEX premium_import_attempts_user_idx
@@ -74,7 +75,11 @@ BEGIN
     RETURN;
   END IF;
   IF (SELECT count(*) FROM public.premium_import_attempts a
-      WHERE a.club_id = p_club_id AND a.succeeded) >= 10 THEN
+      WHERE a.club_id = p_club_id
+        AND (a.outcome = 'succeeded'
+             -- A reading still running holds its place, or two at once would both fit.
+             OR (a.outcome = 'pending'
+                 AND a.attempted_at >= clock_timestamp() - interval '10 minutes'))) >= 10 THEN
     RETURN QUERY SELECT NULL::uuid, 'club_total'::text;
     RETURN;
   END IF;
@@ -89,7 +94,7 @@ $$;
 REVOKE ALL ON FUNCTION public.reserve_premium_import(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_premium_import(uuid, uuid) TO service_role;
 
--- Successful rows are the club's total, so only failed ones age out.
+-- Successful rows are the club's total, so only the others age out.
 CREATE FUNCTION public.prune_premium_import_attempts()
 RETURNS integer
 LANGUAGE plpgsql
@@ -100,7 +105,7 @@ DECLARE
   v_deleted integer;
 BEGIN
   DELETE FROM public.premium_import_attempts
-  WHERE NOT succeeded AND attempted_at < now() - interval '48 hours';
+  WHERE outcome <> 'succeeded' AND attempted_at < now() - interval '48 hours';
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
   RETURN v_deleted;
 END;

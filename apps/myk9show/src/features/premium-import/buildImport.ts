@@ -3,9 +3,11 @@
  * while it is still ahead, and anything uncertain is left blank and reported.
  */
 import { formatCurrency } from '@/utils/format';
+import { getWizardClassIdentityKey } from '@/components/shows/wizard/steps/ClassSelectionStep.helpers';
 import { newWizardTrialId } from '@/store/wizardStore.seedTrials';
 import { defaultTrialType } from '@/store/wizardStore.trialType';
 import type { ShowDraft, WizardState } from '@/store/wizardStore';
+import { WIZARD_STEP } from '@/store/wizardSteps';
 import type { ClassTemplate } from '@/types/template.types';
 import type { User } from '@/types/user-types';
 import type {
@@ -17,7 +19,10 @@ import type { PremiumFilled, PremiumImport, PremiumShowKey, PremiumStep } from '
 
 export interface BuildImportContext {
   fileName: string;
-  draft: Pick<WizardState, 'show' | 'trials' | 'suggestedShowName' | 'judgeDetails'>;
+  draft: Pick<
+    WizardState,
+    'show' | 'trials' | 'suggestedShowName' | 'judgeDetails' | 'completedSteps'
+  >;
   clubName: string;
   people: readonly User[];
   templates: ClassTemplate[];
@@ -49,6 +54,7 @@ const ahead = (date: string, today: string) => date !== '' && date > today;
 function fillFeesAndDates(
   reading: PremiumExtraction,
   current: ShowDraft,
+  feesUntouched: boolean,
   today: string,
   fill: Fill
 ): void {
@@ -57,10 +63,16 @@ function fillFeesAndDates(
   for (const [key, source, label, uncertain] of [
     ['preEntryFee', 'pre_entry_fee', 'Pre-entry fee', priceVaries],
     ['dayOfShowFee', 'day_of_show_fee', 'Day-of-show fee', priceVaries],
-    ['juniorHandlerFee', 'junior_handler_fee', 'Junior handler fee', juniorVaries],
+    // ASCA cannot derive junior status: the wizard hides the field and never saves it.
+    [
+      'juniorHandlerFee',
+      'junior_handler_fee',
+      'Junior handler fee',
+      juniorVaries || current.organization === 'ASCA',
+    ],
   ] as const) {
     const amount = Number(reading[source].value);
-    if (!uncertain && amount > 0 && !current[key]) {
+    if (feesUntouched && !uncertain && amount > 0 && !current[key]) {
       fill(key, source, label, amount, formatCurrency(amount));
     }
   }
@@ -90,21 +102,37 @@ function buildTrials(
   today: string
 ) {
   const unmatchedClasses: PremiumImport['unmatchedClasses'] = [];
+  const repeatedClasses: PremiumImport['repeatedClasses'] = [];
+  const classEvidence: PremiumImport['classEvidence'] = {};
   const trialSnapshots: Record<string, string> = {};
-  let addedClassCount = 0;
   if (!readTrials.some(trial => trial.classes.length > 0)) {
-    return { trials: undefined, unmatchedClasses, trialSnapshots, addedClassCount };
+    return {
+      trials: undefined,
+      unmatchedClasses,
+      repeatedClasses,
+      classEvidence,
+      trialSnapshots,
+    };
   }
   const templates = sportTemplates(allTemplates, organization);
   const trials: WizardState['trials'] = readTrials.map(trial => {
+    const seen = new Set<string>();
     const classes = trial.classes.flatMap(cls => {
-      const item = matchClass(templates, cls);
-      if (item) return [item];
       const text = cls.written || [cls.element, cls.level, cls.section].join(' ').trim();
-      unmatchedClasses.push({ text, page: cls.page });
-      return [];
+      const item = matchClass(templates, cls);
+      if (!item) {
+        unmatchedClasses.push({ text, page: cls.page });
+        return [];
+      }
+      const key = getWizardClassIdentityKey(item);
+      if (seen.has(key)) {
+        repeatedClasses.push({ text, page: cls.page });
+        return [];
+      }
+      seen.add(key);
+      classEvidence[key] = { text, page: cls.page };
+      return [item];
     });
-    addedClassCount += classes.length;
     const built = {
       id: newWizardTrialId(),
       ...(trial.name ? { nameOverride: trial.name } : {}),
@@ -116,7 +144,7 @@ function buildTrials(
     trialSnapshots[built.id] = JSON.stringify(built);
     return built;
   });
-  return { trials, unmatchedClasses, trialSnapshots, addedClassCount };
+  return { trials, unmatchedClasses, repeatedClasses, classEvidence, trialSnapshots };
 }
 
 export function buildImport(reading: PremiumExtraction, context: BuildImportContext): BuiltImport {
@@ -156,7 +184,9 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
     );
   }
 
-  fillFeesAndDates(reading, draft.show, today, fill);
+  // Once she has been through Entries, a $0 there is her answer, not a blank.
+  const feesUntouched = !draft.completedSteps.includes(WIZARD_STEP.ENTRIES);
+  fillFeesAndDates(reading, { ...draft.show, organization }, feesUntouched, today, fill);
 
   if (reading.club_name) {
     const read = plain(reading.club_name);
@@ -168,8 +198,18 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
     }
   }
 
-  const { trials, unmatchedClasses, trialSnapshots, addedClassCount } = buildTrials(
-    known && !hasClasses ? reading.trials : [],
+  // Only the wizard's own untouched day trials may be replaced; a date or number she typed stays.
+  const hasHerTrials = hasClasses || draft.trials.some(trial => !trial.autoAdded);
+  if (known && hasHerTrials && reading.trials.some(trial => trial.classes.length > 0)) {
+    notes.push('Your trials were kept, so classes from the premium were not added.');
+  }
+  if (organization !== draft.show.organization) {
+    notes.push(
+      `Organization set to ${organization}: this reads as an ${organization} scent work premium.`
+    );
+  }
+  const { trials, unmatchedClasses, repeatedClasses, classEvidence, trialSnapshots } = buildTrials(
+    known && !hasHerTrials ? reading.trials : [],
     context.templates,
     organization,
     today
@@ -180,21 +220,24 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
   const judgeDetails: WizardState['judgeDetails'] = {};
   const judges = (known ? reading.judges : []).map(({ name: judgeName, page }) => {
     const person = matchJudge(context.people, judgeName, organization);
-    if (!person || draft.show.judgeIds.includes(person.id)) return { name: judgeName, page };
+    if (!person) return { name: judgeName, page };
+    if (draft.show.judgeIds.includes(person.id)) {
+      return { name: judgeName, page, judgeId: person.id };
+    }
     judgeDetails[person.id] = {
       name: `${person.firstName} ${person.lastName}`,
       email: person.email ?? '',
       phone: '',
     };
-    return { name: judgeName, page, judgeId: person.id };
+    return { name: judgeName, page, judgeId: person.id, added: true };
   });
   const added = Object.keys(judgeDetails);
   if (added.length > 0) show.judgeIds = [...draft.show.judgeIds, ...added];
 
   const needs: PremiumStep[] = [];
   if (feeNotes.length > 0 || filled.some(f => f.key.endsWith('Fee'))) needs.push('fees');
-  if (judges.length > 0) needs.push('judges');
-  if (addedClassCount > 0 || unmatchedClasses.length > 0) needs.push('classes');
+  if (judges.length > 0 || reading.officials.length > 0) needs.push('judges');
+  if (Object.keys(classEvidence).length > 0 || unmatchedClasses.length > 0) needs.push('classes');
 
   return {
     show,
@@ -207,7 +250,8 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
       feeNotes,
       judges,
       officials: reading.officials,
-      addedClassCount,
+      classEvidence,
+      repeatedClasses,
       unmatchedClasses,
       trialSnapshots,
       notes,

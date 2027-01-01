@@ -1,7 +1,9 @@
 /** MYK9-3040: put a built import into the wizard draft, and take it out again. */
-import { useWizardStore } from '@/store/wizardStore';
+import { useWizardStore, type WizardState } from '@/store/wizardStore';
 import type { BuiltImport } from './buildImport';
 import type { PremiumStep } from './types';
+
+type Trial = WizardState['trials'][number];
 
 export function applyImport(built: BuiltImport): void {
   const { organization, ...show } = built.show;
@@ -31,15 +33,31 @@ export function confirmPremiumStep(step: PremiumStep): void {
   );
 }
 
+/** What she can change on purpose. Judges and dates also move on their own (one-judge fill, realignment). */
+const deliberate = ({ classes, trialDate: _date, judgePicks: _picks, ...trial }: Trial) =>
+  JSON.stringify({ ...trial, classes: classes.map(({ judgeId: _judge, ...cls }) => cls) });
+
+function isAsImported(trial: Trial, snapshot: string | undefined, showHasDates: boolean): boolean {
+  if (!snapshot) return false;
+  const imported = JSON.parse(snapshot) as Trial;
+  // With no show dates nothing realigns, so a different trial date is one she typed.
+  if (!showHasDates && trial.trialDate !== imported.trialDate) return false;
+  return deliberate(trial) === deliberate(imported);
+}
+
 /** Clears what came from the PDF and keeps what she typed or changed. */
 export function removeImport(): void {
   const { premiumImport: record, show, trials, removeJudgeFromShow } = useWizardStore.getState();
   if (!record) return;
 
   // Before the judges go: removing one rewrites the trials it is compared against.
-  const kept = trials.filter(trial => record.trialSnapshots[trial.id] !== JSON.stringify(trial));
+  const kept = trials.filter(
+    trial => !isAsImported(trial, record.trialSnapshots[trial.id], show.startDate !== '')
+  );
   useWizardStore.setState({ trials: kept });
-  for (const { judgeId } of record.judges) if (judgeId) removeJudgeFromShow(judgeId);
+  for (const { judgeId, added } of record.judges) {
+    if (judgeId && added) removeJudgeFromShow(judgeId);
+  }
 
   const blank = {
     name: '',

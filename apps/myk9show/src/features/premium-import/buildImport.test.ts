@@ -154,6 +154,63 @@ describe('premium import', () => {
     expect(state.premiumImport).toBeNull();
   });
 
+  it('keeps trials she dated or numbered herself', () => {
+    useWizardStore.setState({
+      trials: [{ id: 't', trialDate: '2027-05-01', eventNumber: '123', classes: [] }],
+    });
+    const built = buildImport(reading(), context());
+    expect(built.trials).toBeUndefined();
+    expect(built.record.notes.join(' ')).toMatch(/trials were kept/);
+  });
+
+  it('adds a class printed twice only once', () => {
+    const twice = [cls('Buried', 'Master'), cls('Buried', 'Master')];
+    const built = buildImport(
+      reading({ trials: [{ name: '', date: '', classes: twice }] }),
+      context()
+    );
+    expect(built.trials?.[0].classes).toHaveLength(1);
+    expect(built.record.repeatedClasses).toHaveLength(1);
+  });
+
+  it('removes a trial whose judge was filled in automatically', () => {
+    applyImport(buildImport(reading(), context()));
+    useWizardStore.setState(state => ({
+      trials: state.trials.map(trial => ({
+        ...trial,
+        classes: trial.classes.map(item => ({ ...item, judgeId: 'j1' })),
+      })),
+    }));
+    removeImport();
+    expect(useWizardStore.getState().trials).toEqual([]);
+  });
+
+  it('leaves a judge she had already picked, on apply and on remove', () => {
+    useWizardStore.getState().addJudgeToShow('j1', { name: 'Pat Judge', email: '', phone: '' });
+    const built = buildImport(reading(), context());
+    expect(built.record.judges[0]).toMatchObject({ judgeId: 'j1' });
+    applyImport(built);
+    removeImport();
+    expect(useWizardStore.getState().show.judgeIds).toEqual(['j1']);
+  });
+
+  it('asks about officials even when no judge was read', () => {
+    const built = buildImport(
+      reading({ judges: [], officials: [{ name: 'Lee Chair', role: 'Chairman', page: 2 }] }),
+      context()
+    );
+    expect(built.record.needs).toContain('judges');
+  });
+
+  it('does not fill fees she has already been past, or a junior fee for ASCA', () => {
+    useWizardStore.setState({ completedSteps: [0, 1] });
+    expect(buildImport(reading(), context()).show.preEntryFee).toBeUndefined();
+    useWizardStore.setState({ completedSteps: [] });
+    expect(
+      buildImport(reading({ registry: 'ASCA' }), context()).show.juniorHandlerFee
+    ).toBeUndefined();
+  });
+
   it('does not survive a reset', () => {
     applyImport(buildImport(reading(), context()));
     useWizardStore.getState().resetWizard();

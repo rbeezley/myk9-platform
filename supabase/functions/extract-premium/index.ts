@@ -52,13 +52,14 @@ handle<ReadPremiumPayload>(
               : { refused: row.refusal as RefusalCode };
           },
           readWithModel: pdfBase64 => readPremiumWithModel(pdfBase64, apiKey),
-          async markSucceeded(attemptId) {
+          async markFinished(attemptId, succeeded) {
             const { error } = await supabase
               .from('premium_import_attempts')
-              .update({ succeeded: true })
+              .update({ outcome: succeeded ? 'succeeded' : 'failed' })
               .eq('id', attemptId);
             // She has her reading either way; the club total just misses one.
-            if (error) console.error('extract-premium: could not mark success', error.message);
+            if (error)
+              console.error('extract-premium: could not record the outcome', error.message);
           },
         }
       );

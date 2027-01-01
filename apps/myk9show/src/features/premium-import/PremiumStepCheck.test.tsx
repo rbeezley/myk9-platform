@@ -22,7 +22,8 @@ const record: PremiumImport = {
   feeNotes: [],
   judges: [],
   officials: [],
-  addedClassCount: 0,
+  classEvidence: {},
+  repeatedClasses: [],
   unmatchedClasses: [],
   trialSnapshots: {},
   notes: [],
@@ -33,6 +34,7 @@ const record: PremiumImport = {
 describe('premium review', () => {
   beforeEach(() => {
     useWizardStore.getState().resetWizard();
+    useWizardStore.getState().updateShowData({ preEntryFee: 30 });
     useWizardStore.setState({ premiumImport: record });
   });
 
@@ -54,7 +56,11 @@ describe('premium review', () => {
         />
       </>
     );
-    expect(screen.getByText(/Read as "Entry fee \$28"/)).toBeInTheDocument();
+    // The value she corrected, not the one first read.
+    expect(
+      screen.getByText(/now \$30\.00\. The premium read "Entry fee \$28"/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Show Configuration Complete')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create show' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Yes, these fees are right' }));

@@ -30,6 +30,8 @@ export const PremiumImportCard: React.FC = () => {
   const clubId = useWizardStore(state => state.show.clubId);
   const record = useWizardStore(state => state.premiumImport);
   const cloneIdle = useWizardStore(state => state.cloneHydration.status === 'idle');
+  // A cloned draft still copies its source's settings on save, so it takes no premium.
+  const cloned = useWizardStore(state => Boolean(state.cloneSourceShowId));
   const club = useClubStore(state => state.clubs.find(c => c.id === clubId));
   const { status, fileName, code } = usePremiumUpload();
   const { data: shows, isLoading, isError } = useShowsQuery();
@@ -40,7 +42,8 @@ export const PremiumImportCard: React.FC = () => {
 
   // Only a first show: a club with one has Clone, which is the same job from better data.
   const firstShow = !isLoading && !isError && !shows?.some(show => show.clubId === clubId);
-  if (status !== 'reading' && (!club?.authorizedAt || !firstShow || !cloneIdle)) return null;
+  if (status !== 'reading' && (!club?.authorizedAt || !firstShow || !cloneIdle || cloned))
+    return null;
 
   if (status === 'reading') {
     return (

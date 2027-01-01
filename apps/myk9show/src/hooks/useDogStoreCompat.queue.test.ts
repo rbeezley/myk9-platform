@@ -42,7 +42,6 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
   // The legacy direct-write path: if the hook still reaches for it, this records it.
   useUpdateDogMutation: () => ({ mutateAsync: mockDirectUpdate, isPending: false, error: null }),
   useDeleteDogMutation: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
-  useDogStatisticsQuery: () => ({ data: null, isLoading: false }),
 }));
 
 vi.mock('@/hooks/dogStoreCompatHelpers', () => ({

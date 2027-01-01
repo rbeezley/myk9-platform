@@ -2,12 +2,12 @@
  * MYK9-3224: which scheduling class a Supabase request belongs to (docs/plan-request-scheduler.md).
  *
  * `critical` and `other` are never queued: every write, every non-read RPC, auth, storage and
- * edge-function call. The four read classes are ranked, screen first. A write can never be
+ * edge-function call. The five read classes are ranked: `first` (see `asLeadRead`), then screen. A write can never be
  * downgraded by a tag: the method and path decide whether a request is a read at all.
  */
 import { isDeadlinedRead } from '../readDeadlineFetch';
 
-export const READ_CLASSES = ['screen', 'live', 'background', 'telemetry'] as const;
+export const READ_CLASSES = ['first', 'screen', 'live', 'background', 'telemetry'] as const;
 export type ReadClass = (typeof READ_CLASSES)[number];
 export type RequestClass = ReadClass | 'critical' | 'other';
 export const REQUEST_CLASSES: readonly RequestClass[] = [...READ_CLASSES, 'critical', 'other'];
@@ -17,7 +17,7 @@ export const PRIORITY_HEADER = 'x-myk9-priority';
 
 export type Lane = 'screen' | 'background';
 export const laneOf = (cls: ReadClass): Lane =>
-  cls === 'screen' || cls === 'live' ? 'screen' : 'background';
+  cls === 'first' || cls === 'screen' || cls === 'live' ? 'screen' : 'background';
 
 const isReadClass = (value: string | null): value is ReadClass =>
   READ_CLASSES.includes(value as ReadClass);

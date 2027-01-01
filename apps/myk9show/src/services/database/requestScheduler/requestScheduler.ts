@@ -67,7 +67,7 @@ export function createRequestScheduler(options: {
   let seq = 0;
 
   const rank = (cls: ReadClass) => READ_CLASSES.indexOf(cls);
-  const laneTop = (lane: Lane) => (lane === 'screen' ? 0 : 2);
+  const laneTop = (lane: Lane) => rank(lane === 'screen' ? 'first' : 'background');
   const effectiveRank = (w: Waiter, at: number) =>
     Math.max(
       laneTop(laneOf(w.cls)),

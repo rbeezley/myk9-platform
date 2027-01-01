@@ -17,6 +17,13 @@ export function tagRead<Q>(query: Q, cls: ReadClass): Q {
   return builder.setHeader(PRIORITY_HEADER, cls) as Q;
 }
 
+/**
+ * MYK9-3883: the reads that stand between the person and the thing they asked to see (the dogs on
+ * the entry form). They start before every other queued screen read. `lead` false leaves the query
+ * untouched, for a read that only sometimes is one.
+ */
+export const asLeadRead = <Q>(query: Q, lead = true): Q => (lead ? tagRead(query, 'first') : query);
+
 /** A replication, message or prefetch read: waits behind anything the open screen needs. */
 export const asBackgroundRead = <Q>(query: Q): Q => tagRead(query, 'background');
 

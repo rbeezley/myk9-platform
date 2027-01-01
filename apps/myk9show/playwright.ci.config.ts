@@ -172,6 +172,7 @@ const REGRESSION_SPECS = [
   '**/registrationWizardStickyChrome.spec.ts',
   // Exhibitor-authed, read-only: the dog step shows a whole dog above the fixed summary bar at
   // 375x812, 768x850 and 1366x850, with one compact stepper (MYK9-2990). jsdom cannot measure.
+  '**/registrationClassStepPhone.spec.ts',
   '**/registrationDogStepPhone.spec.ts',
   // Secretary-authed, writes nothing (every write is blocked or answered locally): Quick Create's
   // "Use This Person", the Dogs Added row's Remove and the step footer stay inside the slide-out at
@@ -287,6 +288,7 @@ const REGRESSION_SPECS = [
   // Stateful and local-only: skips unless MYK9_PLAYWRIGHT_REGRESSION_ENABLED=true, service-role
   // setup refuses any non-local host, and its dogs and entries are removed in afterAll.
   '**/secretary/numberFirstAddDogJourney.spec.ts',
+  '**/secretary/enterOwnDogHandoff.spec.ts',
   // MYK9-1120: the only end-to-end proof of mail-in create (Add Person, Add Dog, Add New
   // Registration, Review, Complete in the one Quick Create slide-out). Every person, dog and
   // registration write is answered by the spec's own route mocks, so nothing persists and the

@@ -106,7 +106,7 @@ export function JuniorHandlerFields({
               placeholder={
                 writeOnly
                   ? "Leave blank to keep what's on file"
-                  : "Leave blank if they don't have one"
+                  : "Leave blank if you don't have one"
               }
               onChange={event => onJuniorHandlerNumberChange(registryId, event.target.value)}
             />

@@ -11,7 +11,6 @@ import {
   useDogQuery,
   useDogsByOwnerQuery,
   useCreateDogMutation,
-  useDogStatisticsQuery,
 } from '@/hooks/queries/useDogsDatabase';
 import {
   mapDogInputToInsert,
@@ -56,7 +55,6 @@ export const useDogStoreCompat = ({ enabled = true }: { enabled?: boolean } = {}
   // error is reported until it runs.
   const dogsQuery = useDogsQuery({ enabled });
   const createMutation = useCreateDogMutation();
-  const statisticsQuery = useDogStatisticsQuery();
 
   // Convert database results to Dog format for backward compatibility
   const dogs = useMemo(() => {
@@ -377,10 +375,6 @@ export const useDogStoreCompat = ({ enabled = true }: { enabled?: boolean } = {}
     refetch,
     isStale: dogsQuery.isStale,
     isFetching: dogsQuery.isFetching,
-
-    // Statistics
-    statistics: statisticsQuery.data,
-    isLoadingStatistics: statisticsQuery.isLoading,
 
     // Individual mutation states for fine-grained control
     isCreating: createMutation.isPending,

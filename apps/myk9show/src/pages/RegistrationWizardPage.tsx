@@ -237,7 +237,9 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
           ? { asideNavigation: wizardNavigation('mt-0 border-t-0 border-b pt-0 pb-4') }
           : {
               navigation: wizardNavigation(
-                'mt-0 gap-2 border-t-0 pt-0 [&_button]:px-3 max-[359px]:[&_svg]:hidden'
+                // MYK9-3885: at large text "Submit, bring check to show" wraps and the button
+                // grows, instead of running off the side of the phone.
+                'mt-0 gap-2 border-t-0 pt-0 [&>div]:min-w-0 [&>div]:max-w-full [&_button]:h-auto [&_button]:whitespace-normal [&_button]:px-3 max-[359px]:[&_svg]:hidden'
               ),
             })}
         capacityReady={capacityReady}

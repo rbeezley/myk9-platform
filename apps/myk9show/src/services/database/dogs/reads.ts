@@ -2,6 +2,7 @@
 // SELECT functions read from the replication store (IndexedDB) with PostgREST fallback.
 // Mutation functions (create, update, delete) remain on PostgREST.
 import { supabase, logQuery, createDatabaseError, type DatabaseError } from '../supabaseClient';
+import { asLeadRead } from '../requestScheduler/backgroundRead';
 import { compareStringAsc, sortedCopy } from '../_shared/read-shape';
 import { escapeLikeTerm, ilikeContains } from '@/utils/sanitizePostgRESTFilter';
 import { logger } from '@/services/LoggingService';
@@ -74,7 +75,8 @@ interface OwnerRow {
 // every people column list.
 async function loadOwnersMap(
   ownerIds: string[],
-  cacheKey = ownerNameCacheKey()
+  cacheKey = ownerNameCacheKey(),
+  lead = false
 ): Promise<{
   map: Map<string, OwnerRow>;
   recalled: Map<string, string>;
@@ -96,12 +98,15 @@ async function loadOwnersMap(
     const results = await Promise.all(
       chunk(uniqueIds, ID_CHUNK_SIZE).map(async batch => {
         try {
-          const result = await supabase
-            .from('people')
-            .select(
-              'id, first_name, last_name, email, phone, street_address, city, state, zip_code'
-            )
-            .in('id', batch);
+          const result = await asLeadRead(
+            supabase
+              .from('people')
+              .select(
+                'id, first_name, last_name, email, phone, street_address, city, state, zip_code'
+              )
+              .in('id', batch),
+            lead
+          );
           return { rows: (result.data ?? []) as OwnerRow[], error: result.error, thrown: false };
         } catch (error) {
           return { rows: [] as OwnerRow[], error, thrown: true };
@@ -228,7 +233,10 @@ export interface DogRegistrationsResult {
   source: 'server' | 'device';
 }
 
-async function readServerRegistrations(dogIds: string[]): Promise<{
+async function readServerRegistrations(
+  dogIds: string[],
+  lead = false
+): Promise<{
   data: Record<string, unknown>[] | null;
   error: unknown;
   answered: number;
@@ -261,14 +269,17 @@ async function readServerRegistrations(dogIds: string[]): Promise<{
     const batches = chunk(dogIds, ID_CHUNK_SIZE);
     const results = await Promise.all(
       batches.map(batch =>
-        supabase
-          .from('dog_registrations')
-          // Keep this list narrow: this read hydrates the dog roster and only
-          // needs identity/order fields plus the display metadata.
-          .select(
-            'dog_id, id, created_at, is_primary, registered_name, registration_number, registration_date, organization, variety, breed, status'
-          )
-          .in('dog_id', batch)
+        asLeadRead(
+          supabase
+            .from('dog_registrations')
+            // Keep this list narrow: this read hydrates the dog roster and only
+            // needs identity/order fields plus the display metadata.
+            .select(
+              'dog_id, id, created_at, is_primary, registered_name, registration_number, registration_date, organization, variety, breed, status'
+            )
+            .in('dog_id', batch),
+          lead
+        )
       )
     );
     results.forEach((result, index) => {
@@ -388,7 +399,7 @@ async function postgrestGetAllDogs(personId: string, showAll = false) {
       .select('*')
       .is('deleted_at', null)
       .order(showAll ? 'id' : 'name', { ascending: true });
-    return showAll ? query : query.or(ownedByPerson(personId));
+    return showAll ? query : asLeadRead(query.or(ownedByPerson(personId)));
   };
 
   if (showAll) {
@@ -491,14 +502,20 @@ async function postgrestGetDogStatistics(personId: string) {
 async function withServerRelations(
   dogs: Record<string, unknown>[],
   operation: string,
-  owners?: { cacheKey: ReturnType<typeof ownerNameCacheKey> }
+  owners?: { cacheKey: ReturnType<typeof ownerNameCacheKey> },
+  lead = false
 ): Promise<Record<string, unknown>[]> {
   const ownerIds = owners
     ? dogs.map(d => d.owner_id).filter((id): id is string => typeof id === 'string')
     : [];
   const [ownerMaps, registrations] = await Promise.all([
-    owners ? loadOwnersMap(ownerIds, owners.cacheKey) : undefined,
-    dogs.length > 0 ? readServerRegistrations(dogs.map(d => String(d.id))) : undefined,
+    owners ? loadOwnersMap(ownerIds, owners.cacheKey, lead) : undefined,
+    dogs.length > 0
+      ? readServerRegistrations(
+          dogs.map(d => String(d.id)),
+          lead
+        )
+      : undefined,
   ]);
   if (ownerMaps?.answeredError)
     throw createDatabaseError(ownerMaps.answeredError, 'dog', operation);
@@ -552,7 +569,9 @@ export const getAllDogs = async (personId: string, showAll = false) => {
       const result = await postgrestGetAllDogs(personId, showAll);
       // MYK9-1189: `loadOwnersMap` keeps the owner names this list shows, for the offline read,
       // under the key taken BEFORE the dogs read, so an account switch mid-read cannot re-file them.
-      return { data: await withServerRelations(result.data, 'select_all', { cacheKey }) };
+      return {
+        data: await withServerRelations(result.data, 'select_all', { cacheKey }, !showAll),
+      };
     },
     device: async () => {
       // A cold or unreadable local store returns zero rows with no error, which

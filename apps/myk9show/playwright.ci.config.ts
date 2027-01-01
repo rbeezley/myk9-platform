@@ -172,6 +172,7 @@ const REGRESSION_SPECS = [
   '**/registrationWizardStickyChrome.spec.ts',
   // Exhibitor-authed, read-only: the dog step shows a whole dog above the fixed summary bar at
   // 375x812, 768x850 and 1366x850, with one compact stepper (MYK9-2990). jsdom cannot measure.
+  '**/registrationClassStepPhone.spec.ts',
   '**/registrationDogStepPhone.spec.ts',
   // Secretary-authed, writes nothing (every write is blocked or answered locally): Quick Create's
   // "Use This Person", the Dogs Added row's Remove and the step footer stay inside the slide-out at

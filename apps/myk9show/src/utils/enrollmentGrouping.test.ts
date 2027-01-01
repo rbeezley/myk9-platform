@@ -401,3 +401,38 @@ describe('partial single-entry refunds', () => {
     expect(groups[0].paymentStatus).toBe(PaymentStatus.REFUNDED);
   });
 });
+
+describe('groupEntriesByEnrollment: a wait-list offer that ran out (MYK9-3905)', () => {
+  const expiredOffer: EntryManagementEntry = {
+    ...base,
+    id: 'expired-offer',
+    registrationId: '',
+    totalFee: 30,
+    paidAmount: 0,
+    entryStatus: EntryStatus.PENDING,
+    rawEntryStatus: 'promotion-expired',
+    paymentStatus: PaymentStatus.PENDING,
+  };
+
+  it('owes nothing on an expired offer with no entry form', () => {
+    const [group] = groupEntriesByEnrollment([expiredOffer]);
+    expect(group?.totalAmountUnit).toBe('dollars');
+    expect(group?.totalAmount).toBe(0);
+    expect(group?.paidAmount).toBe(0);
+  });
+
+  it('still counts money paid late on an expired offer as received', () => {
+    const [group] = groupEntriesByEnrollment([
+      { ...expiredOffer, paidAmount: 30, paymentStatus: PaymentStatus.PAID_ONLINE },
+    ]);
+    expect(group?.totalAmount).toBe(0);
+    expect(group?.paidAmount).toBe(30);
+  });
+
+  it('counts the fee once the secretary has accepted the offer', () => {
+    const [group] = groupEntriesByEnrollment([
+      { ...expiredOffer, entryStatus: EntryStatus.ACCEPTED, rawEntryStatus: 'confirmed' },
+    ]);
+    expect(group?.totalAmount).toBe(30);
+  });
+});

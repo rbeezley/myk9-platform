@@ -6,7 +6,7 @@ import type { ClassTemplate } from '@/types/template.types';
 import type { User } from '@/types/user-types';
 import { parsePremiumExtraction } from '../../../../../supabase/functions/_shared/premiumImport.ts';
 import { buildImport, type BuildImportContext } from './buildImport';
-import { applyImport, removeImport } from './draft';
+import { applyImport, undoImport } from './draft';
 
 const template = {
   id: 'akc-scent',
@@ -141,28 +141,22 @@ describe('premium import', () => {
     expect(built.trials).toBeUndefined();
   });
 
-  it('remove clears what came from the PDF and keeps what she changed', () => {
+  it('undo puts the draft back as it was, keeping a judge she had picked', () => {
+    useWizardStore.getState().updateShowData({ preEntryFee: 30 });
+    useWizardStore.getState().addJudgeToShow('j9', { name: 'Kim Own', email: '', phone: '' });
+    const before = useWizardStore.getState().show;
     applyImport(buildImport(reading(), context()));
     expect(pickPersistedDraft(useWizardStore.getState()).premiumImport?.fileName).toBe(
       'premium.pdf'
     );
-    useWizardStore.getState().updateShowData({ preEntryFee: 32 });
 
-    removeImport();
+    undoImport();
 
     const state = useWizardStore.getState();
-    expect(state.show).toMatchObject({ name: '', preEntryFee: 32, judgeIds: [] });
+    expect(state.show).toEqual(before);
     expect(state.trials).toEqual([]);
+    expect(Object.keys(state.judgeDetails)).toEqual(['j9']);
     expect(state.premiumImport).toBeNull();
-  });
-
-  it('keeps trials she dated or numbered herself', () => {
-    useWizardStore.setState({
-      trials: [{ id: 't', trialDate: '2027-05-01', eventNumber: '123', classes: [] }],
-    });
-    const built = buildImport(reading(), context());
-    expect(built.trials).toBeUndefined();
-    expect(built.record.notes.join(' ')).toMatch(/trials were kept/);
   });
 
   it('adds a class printed twice only once', () => {
@@ -175,27 +169,6 @@ describe('premium import', () => {
     expect(built.record.repeatedClasses).toHaveLength(1);
   });
 
-  it('removes a trial whose judge was filled in automatically', () => {
-    applyImport(buildImport(reading(), context()));
-    useWizardStore.setState(state => ({
-      trials: state.trials.map(trial => ({
-        ...trial,
-        classes: trial.classes.map(item => ({ ...item, judgeId: 'j1' })),
-      })),
-    }));
-    removeImport();
-    expect(useWizardStore.getState().trials).toEqual([]);
-  });
-
-  it('leaves a judge she had already picked, on apply and on remove', () => {
-    useWizardStore.getState().addJudgeToShow('j1', { name: 'Pat Judge', email: '', phone: '' });
-    const built = buildImport(reading(), context());
-    expect(built.record.judges[0]).toMatchObject({ judgeId: 'j1' });
-    applyImport(built);
-    removeImport();
-    expect(useWizardStore.getState().show.judgeIds).toEqual(['j1']);
-  });
-
   it('asks about officials even when no judge was read', () => {
     const built = buildImport(
       reading({ judges: [], officials: [{ name: 'Lee Chair', role: 'Chairman', page: 2 }] }),
@@ -204,10 +177,17 @@ describe('premium import', () => {
     expect(built.record.needs).toContain('judges');
   });
 
-  it('does not fill fees she has already been past, or a junior fee for ASCA', () => {
-    useWizardStore.setState({ completedSteps: [0, 1] });
-    expect(buildImport(reading(), context()).show.preEntryFee).toBeUndefined();
-    useWizardStore.setState({ completedSteps: [] });
+  it('keeps the source of a class offered in two trials', () => {
+    const trial = (page: number) => ({
+      name: '',
+      date: '',
+      classes: [{ ...cls('Buried', 'Master'), page }],
+    });
+    const { record } = buildImport(reading({ trials: [trial(2), trial(5)] }), context());
+    expect(Object.values(record.classEvidence).map(e => e.page)).toEqual([2, 5]);
+  });
+
+  it('proposes no junior fee for ASCA', () => {
     expect(
       buildImport(reading({ registry: 'ASCA' }), context()).show.juniorHandlerFee
     ).toBeUndefined();

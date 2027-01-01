@@ -7,7 +7,7 @@ import { useShowsQuery } from '@/hooks/queries/useShowsDatabase';
 import { useClubStore } from '@/store/clubStore';
 import { useWizardStore } from '@/store/wizardStore';
 import { countLabel } from '@/utils/pluralize';
-import { removeImport } from './draft';
+import { undoImport } from './draft';
 import type { PremiumImport } from './types';
 import { cancelPremiumUpload, uploadPremium, usePremiumUpload } from './upload';
 
@@ -29,6 +29,8 @@ const box = 'rounded-2xl border border-primary/20 bg-primary/5 p-5 space-y-3';
 export const PremiumImportCard: React.FC = () => {
   const clubId = useWizardStore(state => state.show.clubId);
   const record = useWizardStore(state => state.premiumImport);
+  // Upload and undo are for the very start: nothing past Basics has been touched yet.
+  const atStart = useWizardStore(state => state.completedSteps.length === 0);
   const cloneIdle = useWizardStore(state => state.cloneHydration.status === 'idle');
   // A cloned draft still copies its source's settings on save, so it takes no premium.
   const cloned = useWizardStore(state => Boolean(state.cloneSourceShowId));
@@ -38,11 +40,14 @@ export const PremiumImportCard: React.FC = () => {
   const input = useRef<HTMLInputElement>(null);
 
   if (!features.premiumImport) return null;
-  if (record) return <ImportSummary record={record} />;
+  if (record) return <ImportSummary record={record} canUndo={atStart} />;
 
   // Only a first show: a club with one has Clone, which is the same job from better data.
   const firstShow = !isLoading && !isError && !shows?.some(show => show.clubId === clubId);
-  if (status !== 'reading' && (!club?.authorizedAt || !firstShow || !cloneIdle || cloned))
+  if (
+    status !== 'reading' &&
+    (!club?.authorizedAt || !firstShow || !cloneIdle || cloned || !atStart)
+  )
     return null;
 
   if (status === 'reading') {
@@ -124,7 +129,10 @@ function headline(record: PremiumImport): string {
   return `${parts.join(' and ')} ${total === 1 ? 'needs' : 'need'} attention`;
 }
 
-const ImportSummary: React.FC<{ record: PremiumImport }> = ({ record }) => (
+const ImportSummary: React.FC<{ record: PremiumImport; canUndo: boolean }> = ({
+  record,
+  canUndo,
+}) => (
   <div className={box}>
     <h3 className="text-base font-semibold text-foreground">{headline(record)}</h3>
     {record.notes.map(note => (
@@ -153,8 +161,10 @@ const ImportSummary: React.FC<{ record: PremiumImport }> = ({ record }) => (
       Review before you create the show: fees (Entries step), judges (Officials step) and classes
       (Classes step). Enter this year&apos;s dates and event numbers.
     </p>
-    <Button type="button" variant="outline" size="touch" onClick={removeImport}>
-      Remove imported details
-    </Button>
+    {canUndo && (
+      <Button type="button" variant="outline" size="touch" onClick={undoImport}>
+        Undo upload
+      </Button>
+    )}
   </div>
 );

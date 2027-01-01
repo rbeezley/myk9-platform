@@ -73,6 +73,8 @@ export async function uploadPremium(file: File, clubId: string, clubName: string
     // Cancelled, reset or moved to another club while reading: the answer is for nobody.
     if (run !== latest || state.cloneGeneration !== generation || state.show.clubId !== clubId)
       return;
+    // She pressed on past Basics while it was reading: leave what she has.
+    if (state.completedSteps.length > 0) return;
 
     applyImport(
       buildImport(parsePremiumExtraction(data), {

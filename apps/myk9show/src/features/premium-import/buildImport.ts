@@ -7,7 +7,6 @@ import { getWizardClassIdentityKey } from '@/components/shows/wizard/steps/Class
 import { newWizardTrialId } from '@/store/wizardStore.seedTrials';
 import { defaultTrialType } from '@/store/wizardStore.trialType';
 import type { ShowDraft, WizardState } from '@/store/wizardStore';
-import { WIZARD_STEP } from '@/store/wizardSteps';
 import type { ClassTemplate } from '@/types/template.types';
 import type { User } from '@/types/user-types';
 import type {
@@ -21,7 +20,7 @@ export interface BuildImportContext {
   fileName: string;
   draft: Pick<
     WizardState,
-    'show' | 'trials' | 'suggestedShowName' | 'judgeDetails' | 'completedSteps'
+    'show' | 'trials' | 'suggestedShowName' | 'judgeDetails' | 'seededTrialIds'
   >;
   clubName: string;
   people: readonly User[];
@@ -54,7 +53,6 @@ const ahead = (date: string, today: string) => date !== '' && date > today;
 function fillFeesAndDates(
   reading: PremiumExtraction,
   current: ShowDraft,
-  feesUntouched: boolean,
   today: string,
   fill: Fill
 ): void {
@@ -72,7 +70,7 @@ function fillFeesAndDates(
     ],
   ] as const) {
     const amount = Number(reading[source].value);
-    if (feesUntouched && !uncertain && amount > 0 && !current[key]) {
+    if (!uncertain && amount > 0 && !current[key]) {
       fill(key, source, label, amount, formatCurrency(amount));
     }
   }
@@ -104,18 +102,17 @@ function buildTrials(
   const unmatchedClasses: PremiumImport['unmatchedClasses'] = [];
   const repeatedClasses: PremiumImport['repeatedClasses'] = [];
   const classEvidence: PremiumImport['classEvidence'] = {};
-  const trialSnapshots: Record<string, string> = {};
   if (!readTrials.some(trial => trial.classes.length > 0)) {
     return {
       trials: undefined,
       unmatchedClasses,
       repeatedClasses,
       classEvidence,
-      trialSnapshots,
     };
   }
   const templates = sportTemplates(allTemplates, organization);
   const trials: WizardState['trials'] = readTrials.map(trial => {
+    const id = newWizardTrialId();
     const seen = new Set<string>();
     const classes = trial.classes.flatMap(cls => {
       const text = cls.written || [cls.element, cls.level, cls.section].join(' ').trim();
@@ -130,21 +127,19 @@ function buildTrials(
         return [];
       }
       seen.add(key);
-      classEvidence[key] = { text, page: cls.page };
+      classEvidence[`${id}|${key}`] = { text, page: cls.page };
       return [item];
     });
-    const built = {
-      id: newWizardTrialId(),
+    return {
+      id,
       ...(trial.name ? { nameOverride: trial.name } : {}),
       trialDate: ahead(trial.date, today) ? trial.date : '',
       eventNumber: '',
       trialType: defaultTrialType(organization),
       classes,
     };
-    trialSnapshots[built.id] = JSON.stringify(built);
-    return built;
   });
-  return { trials, unmatchedClasses, repeatedClasses, classEvidence, trialSnapshots };
+  return { trials, unmatchedClasses, repeatedClasses, classEvidence };
 }
 
 export function buildImport(reading: PremiumExtraction, context: BuildImportContext): BuiltImport {
@@ -162,7 +157,7 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
   ) {
     show[key] = value;
     const { quote, page } = reading[source];
-    filled.push({ key, label, value, shown, quote, page });
+    filled.push({ key, label, shown, quote, page });
   }
 
   const name = reading.show_name.value;
@@ -184,9 +179,7 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
     );
   }
 
-  // Once she has been through Entries, a $0 there is her answer, not a blank.
-  const feesUntouched = !draft.completedSteps.includes(WIZARD_STEP.ENTRIES);
-  fillFeesAndDates(reading, { ...draft.show, organization }, feesUntouched, today, fill);
+  fillFeesAndDates(reading, { ...draft.show, organization }, today, fill);
 
   if (reading.club_name) {
     const read = plain(reading.club_name);
@@ -198,18 +191,13 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
     }
   }
 
-  // Only the wizard's own untouched day trials may be replaced; a date or number she typed stays.
-  const hasHerTrials = hasClasses || draft.trials.some(trial => !trial.autoAdded);
-  if (known && hasHerTrials && reading.trials.some(trial => trial.classes.length > 0)) {
-    notes.push('Your trials were kept, so classes from the premium were not added.');
-  }
   if (organization !== draft.show.organization) {
     notes.push(
       `Organization set to ${organization}: this reads as an ${organization} scent work premium.`
     );
   }
-  const { trials, unmatchedClasses, repeatedClasses, classEvidence, trialSnapshots } = buildTrials(
-    known && !hasHerTrials ? reading.trials : [],
+  const { trials, unmatchedClasses, repeatedClasses, classEvidence } = buildTrials(
+    known && !hasClasses ? reading.trials : [],
     context.templates,
     organization,
     today
@@ -229,7 +217,7 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
       email: person.email ?? '',
       phone: '',
     };
-    return { name: judgeName, page, judgeId: person.id, added: true };
+    return { name: judgeName, page, judgeId: person.id };
   });
   const added = Object.keys(judgeDetails);
   if (added.length > 0) show.judgeIds = [...draft.show.judgeIds, ...added];
@@ -246,14 +234,18 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
     record: {
       fileName: context.fileName,
       filled,
-      previousOrganization: draft.show.organization,
+      before: {
+        show: draft.show,
+        trials: draft.trials,
+        seededTrialIds: draft.seededTrialIds,
+        suggestedShowName: draft.suggestedShowName,
+      },
       feeNotes,
       judges,
       officials: reading.officials,
       classEvidence,
       repeatedClasses,
       unmatchedClasses,
-      trialSnapshots,
       notes,
       needs,
       confirmed: [],

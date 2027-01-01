@@ -5,6 +5,7 @@ import {
   isWizardRailClickable,
   getPreviousAllowedStep,
 } from './ShowCreationWizard/show-creation-wizard-types';
+import { usePremiumUpload } from '@/features/premium-import/upload';
 import { resolveFocusTrialId } from './ShowCreationWizard/editModeResolution';
 import { getEditModeReturnPath } from './ShowCreationWizard/showSaveCompletion';
 import { hasUnsavedEditWork } from './ShowCreationWizard/hasUnsavedEditWork';
@@ -348,8 +349,10 @@ const ShowCreationWizardPageContent: React.FC = () => {
   // The step's number among the steps this mode visits, matching the progress indicator.
   const stepPosition = wizardStepPosition(modeAllowedSteps, currentStep);
 
+  // A premium being read pauses the form, Next included (MYK9-3040).
+  const readingPremium = usePremiumUpload(state => state.status === 'reading');
   const handleNext = useCallback(async () => {
-    if (cloneHydration.status === 'hydrating') return;
+    if (cloneHydration.status === 'hydrating' || readingPremium) return;
     setHasAttemptedNext(true);
 
     // Check validation before allowing navigation
@@ -398,6 +401,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
   }, [
     currentStep,
     cloneHydration.status,
+    readingPremium,
     markStepCompleted,
     setCurrentStep,
     show,
@@ -437,7 +441,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
   // validation banner + inline "N items remaining" hint. Decoupled from
   // completedSteps to avoid auto-advance from markStepCompleted side effects
   // during re-renders.
-  const canGoNext = !isLoading && cloneHydration.status !== 'hydrating';
+  const canGoNext = !isLoading && !readingPremium && cloneHydration.status !== 'hydrating';
 
   // The top banner lists only what belongs to no single field; the rest sits under its field.
   const bannerMessages = bannerIssues(validationIssues, registeredFields).map(i => i.message);

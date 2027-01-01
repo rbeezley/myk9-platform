@@ -44,7 +44,10 @@ function lines(record: PremiumImport, step: PremiumStep, draft: Draft): string[]
   }
   if (step === 'judges') {
     return [
-      ...show.judgeIds.map(id => `${judgeDetails[id]?.name ?? 'A judge'} is selected.`),
+      ...show.judgeIds.map(id => {
+        const page = record.judges.find(judge => judge.judgeId === id)?.page ?? 0;
+        return `${judgeDetails[id]?.name ?? 'A judge'} is selected.${where(page)}`;
+      }),
       ...record.judges
         .filter(judge => !judge.judgeId || !show.judgeIds.includes(judge.judgeId))
         .map(judge => `The premium names ${judge.name}, who is not selected.${where(judge.page)}`),
@@ -56,7 +59,7 @@ function lines(record: PremiumImport, step: PremiumStep, draft: Draft): string[]
   return [
     ...trials.flatMap((trial, index) =>
       trial.classes.map(item => {
-        const read = record.classEvidence[getWizardClassIdentityKey(item)];
+        const read = record.classEvidence[`${trial.id}|${getWizardClassIdentityKey(item)}`];
         const source = read ? ` Read as "${read.text}".${where(read.page)}` : '';
         return `Trial ${index + 1}: ${String(item.customizations.className)}.${source}`;
       })

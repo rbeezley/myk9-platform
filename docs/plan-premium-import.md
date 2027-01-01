@@ -36,7 +36,7 @@ where the clone picker is hidden. One pre-fill and review surface, no new page.
   follows the pre-entry fee, so say so when none was found.
 - Judges keep the clone rule: confirm they are judging this year. Adding a missing judge depends on
   permission; when she cannot, say who can.
-- "Remove imported details" clears what came from the PDF and keeps what she typed or changed.
+- "Undo upload" puts the form back as it was before the upload. Upload and undo are offered only until the first Next on Basics.
 - A failed read changes nothing and offers another file or filling in by hand.
 
 ## Cost
@@ -81,7 +81,7 @@ Estimates, not measured. Start on Sonnet 5.6; move to Haiku only if it scores as
 ## Testing
 
 - Unit: fee rules, date rule, class mapping, judge matching, every limit and refusal.
-- Component: card shown and hidden, reading, failure, cancel, the summary, Create blocked until reviewed, remove imported details.
+- Component: card shown and hidden, reading, failure, cancel, the summary, Create blocked until reviewed, undo upload.
 - Test set of at least 10 real premiums with expected values, scored per field before release.
   A wrong fee or class filled without a flag blocks release.
 - Browser walk at computer and phone widths.

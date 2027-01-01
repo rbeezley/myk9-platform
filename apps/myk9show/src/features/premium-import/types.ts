@@ -1,5 +1,5 @@
 /** MYK9-3040: what the wizard remembers about a premium it filled itself from. */
-import type { ShowDraft } from '@/store/wizardStore';
+import type { ShowDraft, WizardState } from '@/store/wizardStore';
 
 export type PremiumStep = 'fees' | 'judges' | 'classes';
 
@@ -17,8 +17,6 @@ export type PremiumShowKey =
 export interface PremiumFilled {
   key: PremiumShowKey;
   label: string;
-  /** What was written into the form, so Remove can tell whether she has changed it since. */
-  value: ShowDraft[PremiumShowKey];
   shown: string;
   quote: string;
   page: number;
@@ -32,22 +30,20 @@ interface PremiumNote {
 export interface PremiumImport {
   fileName: string;
   filled: PremiumFilled[];
-  previousOrganization: string;
+  /** The draft as it was before the upload, for Undo (offered only while still on Basics). */
+  before: {
+    show: ShowDraft;
+    trials: WizardState['trials'];
+    seededTrialIds: string[] | null | undefined;
+    suggestedShowName: string | null;
+  };
   feeNotes: PremiumNote[];
-  /** `added` marks a judge the import put on the show, so Remove takes only those. */
-  judges: Array<{
-    name: string;
-    page: number;
-    judgeId?: string | undefined;
-    added?: boolean | undefined;
-  }>;
+  judges: Array<{ name: string; page: number; judgeId?: string | undefined }>;
   officials: Array<{ name: string; role: string; page: number }>;
-  /** Where each added class was read, keyed by the wizard's class identity. */
+  /** Where each added class was read, keyed by trial id and the wizard's class identity. */
   classEvidence: Record<string, { text: string; page: number }>;
   repeatedClasses: PremiumNote[];
   unmatchedClasses: PremiumNote[];
-  /** The trials added, as added: one she has touched since is hers and Remove keeps it. */
-  trialSnapshots: Record<string, string>;
   notes: string[];
   needs: PremiumStep[];
   confirmed: PremiumStep[];

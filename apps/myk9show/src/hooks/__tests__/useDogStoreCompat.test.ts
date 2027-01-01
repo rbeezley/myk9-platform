@@ -102,7 +102,6 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
     isPending: false,
     error: null,
   }),
-  useDogStatisticsQuery: () => ({ data: undefined, isLoading: false }),
   useDogQuery: () => ({ data: null, isLoading: false, error: null }),
   useDogsByOwnerQuery: () => ({ data: [], isLoading: false, error: null }),
 }));

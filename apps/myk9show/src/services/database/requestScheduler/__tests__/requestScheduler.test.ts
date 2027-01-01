@@ -139,6 +139,26 @@ describe('createRequestScheduler', () => {
   });
 });
 
+describe('lead reads (MYK9-3883)', () => {
+  it('start before screen reads that queued earlier, inside the screen lane', async () => {
+    const s = createRequestScheduler({
+      limits: { screen: 1, background: 1 },
+      stats: createRequestStats(),
+    });
+    const hold = deferred();
+    const order: string[] = [];
+    const running = s.run('screen', () => hold.promise);
+    const jobs = [
+      s.run('live', async () => order.push('live')),
+      s.run('screen', async () => order.push('screen')),
+      s.run('first', async () => order.push('first')),
+    ];
+    hold.resolve();
+    await Promise.all([running, ...jobs]);
+    expect(order).toEqual(['first', 'screen', 'live']);
+  });
+});
+
 describe('createScheduledFetch', () => {
   it('counts writes without queueing and strips the tag before the network', async () => {
     const stats = createRequestStats();

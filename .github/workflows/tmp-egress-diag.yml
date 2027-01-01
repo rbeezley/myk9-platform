@@ -36,3 +36,12 @@ jobs:
           for firewall in iptables ip6tables; do echo "== $firewall"; sudo "$firewall" -L OUTPUT -v -n -x --line-numbers; done
           echo "== nft"; sudo nft list ruleset | grep -n -B3 -A25 'chain OUTPUT' | head -150
           getent ahosts api.github.com
+          echo "== hosts"; cat /etc/hosts
+          echo "== listeners"; sudo ss -ltnup
+          echo "== resolv"; cat /etc/resolv.conf
+          if getent hosts api.github.com | grep -q '^127\.'; then
+            echo "== confined https"; sg landing-capture -c 'curl -sS -m 10 -o /dev/null -w "HTTP %{http_code} via %{remote_ip}\n" https://api.github.com/zen' || true
+            for h in github.com objects.githubusercontent.com registry.npmjs.org supabase.com; do echo "$h $(getent hosts $h)"; done
+            pid=$(sudo ss -ltnpH | grep '127.0.0.2' | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2)
+            if [ -n "$pid" ]; then ps -o pid,user,args -p "$pid"; fi
+          fi

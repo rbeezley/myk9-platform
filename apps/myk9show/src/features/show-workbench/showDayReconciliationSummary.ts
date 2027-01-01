@@ -1,3 +1,4 @@
+import { formatCurrency } from '@/lib/utils';
 import { currentCalendarDate, utcCalendarDate } from '@/features/_shared/isDayOfShowEntry';
 import {
   classifyEntryRemoval,
@@ -93,6 +94,12 @@ export interface ShowDayReconciliationSummary {
    * refund review figures are not the whole answer and must not be shown as fact.
    */
   refundDecisionUnknownCount: number;
+  /**
+   * MYK9-3898: of `refundedCount`, the ones with no recorded `refund_amount` (a desk refund
+   * marks every desk-paid entry on the form refunded with no amount). They add nothing to
+   * `refundedAmount`, because what this entry got back is not known.
+   */
+  refundedWithoutAmountCount: number;
   refundedCount: number;
   refundedAmount: number;
 }
@@ -100,6 +107,13 @@ export interface ShowDayReconciliationSummary {
 function amount(value: ShowDayReconciliationEntry['entry_fee']): number {
   const parsed = typeof value === 'string' ? Number(value) : value;
   return Number.isFinite(parsed) ? Number(parsed) : 0;
+}
+
+/** The recorded refund in dollars, or null when none was recorded. */
+function recordedRefund(value: ShowDayReconciliationEntry['refund_amount']): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
 }
 
 function isWaived(entry: ShowDayReconciliationEntry): boolean {
@@ -198,6 +212,7 @@ export function summarizeShowDayReconciliation(
     refundReviewAmount: 0,
     refundReviewRemovals: emptyEntryRemovalCounts(),
     refundDecisionUnknownCount: 0,
+    refundedWithoutAmountCount: 0,
     refundedCount: 0,
     refundedAmount: 0,
   };
@@ -223,7 +238,11 @@ export function summarizeShowDayReconciliation(
       if (paymentStatus === 'refunded') {
         summary.refundedRemovals[removal] += 1;
         summary.refundedCount += 1;
-        summary.refundedAmount += fee;
+        // MYK9-3898: what was refunded, not the fee. A partial card refund (a $15 refund of a
+        // $50 entry under the club's policy) still stamps the entry 'refunded'.
+        const refunded = recordedRefund(entry.refund_amount);
+        if (refunded === null) summary.refundedWithoutAmountCount += 1;
+        else summary.refundedAmount += refunded;
       } else if (refundToDecideRemoval(entry)) {
         summary.refundReviewRemovals[removal] += 1;
         summary.refundReviewCount += 1;
@@ -240,4 +259,21 @@ export function summarizeShowDayReconciliation(
   }
 
   return summary;
+}
+
+/**
+ * MYK9-3898: the close-out line after "N removed by …:". Dollars are only what was recorded
+ * as refunded; entries marked refunded with no amount are counted, never priced at their fee.
+ */
+export function refundedRemovalsText(
+  summary: Pick<
+    ShowDayReconciliationSummary,
+    'refundedCount' | 'refundedAmount' | 'refundedWithoutAmountCount'
+  >
+): string {
+  const unknown = summary.refundedWithoutAmountCount;
+  if (unknown >= summary.refundedCount) return 'marked refunded, no amount recorded.';
+  const recorded = `${formatCurrency(summary.refundedAmount)} marked refunded`;
+  if (unknown === 0) return `${recorded}.`;
+  return `${recorded}; ${unknown} with no amount recorded.`;
 }

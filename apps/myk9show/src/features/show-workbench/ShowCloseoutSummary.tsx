@@ -21,6 +21,7 @@ import {
 import { listShowPayments, showPaymentsQueryKey } from '@/services/database/show-payments';
 import {
   DESK_PAYMENT_METHODS,
+  refundedRemovalsText,
   summarizeShowDayReconciliation,
   type DeskCollectionWindow,
   type ShowDayReconciliationEntry,
@@ -254,8 +255,7 @@ export function ShowCloseoutSummary({
 
         {recon.refundedCount > 0 && (
           <p className="mt-3 text-sm text-muted-foreground">
-            {describeEntryRemovals(recon.refundedRemovals)}: {formatCurrency(recon.refundedAmount)}{' '}
-            marked refunded.
+            {describeEntryRemovals(recon.refundedRemovals)}: {refundedRemovalsText(recon)}
           </p>
         )}
       </div>

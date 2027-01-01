@@ -40,6 +40,7 @@ const DEMO_ENTRIES: ShowDayReconciliationEntry[] = [
     entry_status: 'withdrawn',
     withdrawal_reason_code: null,
     payment_status: 'refunded',
+    refund_amount: 30,
   },
   {
     id: 'b',
@@ -47,6 +48,7 @@ const DEMO_ENTRIES: ShowDayReconciliationEntry[] = [
     entry_status: 'withdrawn',
     withdrawal_reason_code: null,
     payment_status: 'refunded',
+    refund_amount: 30,
   },
   { id: 'c', entry_fee: 30, entry_status: 'confirmed', payment_status: 'paid' },
 ];

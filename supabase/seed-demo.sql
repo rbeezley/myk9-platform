@@ -190,7 +190,7 @@ END $$;
 --   trials dededede-0000-0000-0000-00000000002{1..4}  -- all AKC (MYK9-490)
 --   class  dec1a55e-0000-0000-0000-00000000003{1..9}, ...040, ...045 (MYK9-515 full class)
 --   MYK9-490 single-registry sibling shows, same club:
---   show   dededede-0000-0000-0000-000000000011 (UKC)  trial ...025  class dec1a55e-...04{1,2}
+--   show   dededede-0000-0000-0000-000000000011 (UKC)  trial ...025  class dec1a55e-...04{1,2,7,8,9}
 --   show   dededede-0000-0000-0000-000000000012 (ASCA) trial ...026  class dec1a55e-...04{3,4}
 --   show   dededede-0000-0000-0000-000000000013 (AKC, Prairie Trail, past) trial ...027  class ...046
 --          -- the cross-club class fixture (section 4c); upserted, never deleted
@@ -412,7 +412,10 @@ WHERE class_id IN (
         'dec1a55e-0000-0000-0000-000000000045',
         -- MYK9-490 sibling-show classes (UKC / ASCA)
         'dec1a55e-0000-0000-0000-000000000041','dec1a55e-0000-0000-0000-000000000042',
-        'dec1a55e-0000-0000-0000-000000000043','dec1a55e-0000-0000-0000-000000000044')
+        'dec1a55e-0000-0000-0000-000000000043','dec1a55e-0000-0000-0000-000000000044',
+        -- MYK9-3867: the rest of the UKC Container sections
+        'dec1a55e-0000-0000-0000-000000000047','dec1a55e-0000-0000-0000-000000000048',
+        'dec1a55e-0000-0000-0000-000000000049')
    -- MYK9-126: the demo dogs are reset in place, not deleted, so a cart a club's
    -- own show holds for one of them is not the seed's and stays. Only carts on
    -- the seed's shows (demo, siblings, show-day fixtures) are cleared.
@@ -867,7 +870,9 @@ DELETE FROM public.trials WHERE id IN (
 -- no entries, dogs, armbands or judge assignments, so nothing else can block them.
 DELETE FROM public.classes WHERE id IN (
   'dec1a55e-0000-0000-0000-000000000041','dec1a55e-0000-0000-0000-000000000042',
-  'dec1a55e-0000-0000-0000-000000000043','dec1a55e-0000-0000-0000-000000000044'
+  'dec1a55e-0000-0000-0000-000000000043','dec1a55e-0000-0000-0000-000000000044',
+  'dec1a55e-0000-0000-0000-000000000047','dec1a55e-0000-0000-0000-000000000048',
+  'dec1a55e-0000-0000-0000-000000000049'
 );
 DELETE FROM public.trials WHERE id IN (
   'dededede-0000-0000-0000-000000000025','dededede-0000-0000-0000-000000000026'
@@ -1468,6 +1473,8 @@ WHERE id = 'dec1a55e-0000-0000-0000-000000000045';
 --     These are the exact class shapes the UKC and ASCA trials carried inside the
 --     demo show before the split, so the registry-aware surfaces see the same
 --     inputs they saw before -- on legal shows.
+--     MYK9-3867: the UKC trial holds A and B of Container Novice and Container
+--     Advanced, so every pair UKC forbids in one trial (MYK9-3826) can be picked.
 -- ---------------------------------------------------------------------------
 INSERT INTO public.classes (
   id, trial_id, name, level, element, section,
@@ -1476,11 +1483,20 @@ INSERT INTO public.classes (
 )
 VALUES
   ('dec1a55e-0000-0000-0000-000000000041', 'dededede-0000-0000-0000-000000000025',
-   'Container Novice', 'Novice', 'Container', NULL,
+   'Container Novice A', 'Novice', 'Container', 'A',
    30.00, 'upcoming', 120, 1, 1, false, 'single', true, 1, 1),
+  ('dec1a55e-0000-0000-0000-000000000047', 'dededede-0000-0000-0000-000000000025',
+   'Container Novice B', 'Novice', 'Container', 'B',
+   30.00, 'upcoming', 120, 1, 1, false, 'single', true, 2, 1),
+  ('dec1a55e-0000-0000-0000-000000000048', 'dededede-0000-0000-0000-000000000025',
+   'Container Advanced A', 'Advanced', 'Container', 'A',
+   30.00, 'upcoming', 180, 1, 1, false, 'single', true, 3, 1),
+  ('dec1a55e-0000-0000-0000-000000000049', 'dededede-0000-0000-0000-000000000025',
+   'Container Advanced B', 'Advanced', 'Container', 'B',
+   30.00, 'upcoming', 180, 1, 1, false, 'single', true, 4, 1),
   ('dec1a55e-0000-0000-0000-000000000042', 'dededede-0000-0000-0000-000000000025',
    'Vehicle Advanced', 'Advanced', 'Vehicle', NULL,
-   30.00, 'upcoming', 180, 2, 1, false, 'single', true, 2, 1),
+   30.00, 'upcoming', 180, 2, 1, false, 'single', true, 5, 1),
   ('dec1a55e-0000-0000-0000-000000000043', 'dededede-0000-0000-0000-000000000026',
    'Container Novice', 'Novice', 'Container', NULL,
    30.00, 'upcoming', 120, 1, 1, false, 'single', true, 1, 1),

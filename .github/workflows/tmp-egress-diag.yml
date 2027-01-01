@@ -1,0 +1,36 @@
+name: tmp egress diagnostic (MYK9-3897, removed before PR)
+on:
+  push:
+    branches: [claude/project-thread-ag4xgh]
+permissions:
+  contents: read
+jobs:
+  diag:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prove the script
+        run: |
+          cat > /tmp/probe.js <<'JS'
+          const net = require('net');
+          const [label, host, port] = process.argv.slice(2);
+          const s = net.connect({ host, port: Number(port) });
+          const done = r => { console.log(`PROBE ${label} ${host}:${port} ${r}`); process.exit(0); };
+          s.setTimeout(8000, () => done('unknown'));
+          s.once('connect', () => done(`connected ${s.remoteAddress}`));
+          s.once('error', e => done(e.code));
+          JS
+          getent hosts api.github.com
+          python3 -I -m http.server 8111 --bind 127.0.0.1 >/dev/null 2>&1 &
+          python3 -I -m http.server 8112 --bind ::1 >/dev/null 2>&1 &
+          sleep 2
+          node /tmp/probe.js open api.github.com 443
+          bash scripts/ci/close-outbound-network.sh landing-capture
+          for target in "api.github.com 443" "github.com 443" "127.0.0.1 8111" "::1 8112" "localhost 8111"; do
+            sg landing-capture -c "node /tmp/probe.js closed $target"
+          done

@@ -1,8 +1,6 @@
 import { AlertTriangle, ArrowLeft, CheckCircle, FileText, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { countLabel } from '@/utils/pluralize';
-import { PremiumReviewPending } from '@/features/premium-import/PremiumReviewPending';
-import { usePremiumPending } from '@/features/premium-import/usePremiumPending';
 
 interface ReviewStepActionsProps {
   errorCount: number;
@@ -32,13 +30,10 @@ export function ReviewStepActions({
   backLabel = 'Back to Classes',
   onCreateShow,
 }: ReviewStepActionsProps) {
-  const premiumPending = usePremiumPending();
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <PremiumReviewPending pending={premiumPending} />
-
-        {errorCount === 0 && premiumPending.length === 0 && (
+        {errorCount === 0 && (
           <div className="bg-success/10 border border-success/30 rounded-lg p-3">
             <div className="flex items-start gap-2">
               <CheckCircle className="h-4 w-4 text-success mt-0.5 flex-shrink-0" />
@@ -79,11 +74,7 @@ export function ReviewStepActions({
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3">
-          <Button
-            onClick={onCreateShow}
-            disabled={isLoading || premiumPending.length > 0}
-            className="flex-1"
-          >
+          <Button onClick={onCreateShow} disabled={isLoading} className="flex-1">
             {isLoading ? (
               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
             ) : (

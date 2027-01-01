@@ -58,7 +58,6 @@ TEST_FILES=(
   "$TEST_DIR/admin_soft_deleted_show_visibility_test.sql"
   "$TEST_DIR/anonymous_session_read_scope_test.sql"
   "$TEST_DIR/askq_quota_reservation_test.sql"
-  "$TEST_DIR/myk9_3040_premium_import_limits_test.sql"
   "$TEST_DIR/registry_deadline_reminders_claim_test.sql"
   "$TEST_DIR/support_ticket_question_tag_guard_test.sql"
   "$TEST_DIR/class_hide_count_gating_test.sql"

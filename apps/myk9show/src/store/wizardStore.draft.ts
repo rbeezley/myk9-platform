@@ -17,7 +17,6 @@ export type PersistedWizardDraft = Pick<
   | 'editBaselineEntryWindow'
   | 'seededTrialIds'
   | 'cloneSourceShowId'
-  | 'premiumImport'
 >;
 
 /**
@@ -49,7 +48,6 @@ export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
     // Kept with the draft so a cloned draft resumed after a reload still copies its source's
     // club waivers (MYK9-3064).
     cloneSourceShowId: state.cloneSourceShowId ?? null,
-    premiumImport: state.premiumImport ?? null,
   };
 }
 

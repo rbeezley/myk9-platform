@@ -77,7 +77,7 @@ const TABLE_GRANT_DECISION_KEEP_LIST: Readonly<Record<string, string>> = {
   premium_generation_attempts:
     'RLS with no policies intentionally denies API roles; service paths use RPCs.',
   premium_import_attempts:
-    'RLS with no policies intentionally denies API roles; extract-premium limits go through reserve_premium_import (MYK9-3040).',
+    'RLS with no policies intentionally denies API roles; 20270101194500 drops the table again (MYK9-3040).',
   show_money_locks: 'RLS with no policies intentionally denies API roles; money RPCs own access.',
   show_passcodes: 'RLS with no policies intentionally denies API roles; passcode RPCs own access.',
   stripe_order_refunds:

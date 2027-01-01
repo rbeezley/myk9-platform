@@ -50,7 +50,6 @@ BEGIN
   ('public.clubs', 'public.club_registry_numbers', 'club_id', NULL),
   ('public.clubs', 'public.club_stripe_accounts', 'club_id', NULL),
   ('public.clubs', 'public.premium_generations', 'club_id', NULL),
-  ('public.clubs', 'public.premium_import_attempts', 'club_id', NULL),
   ('public.clubs', 'public.secretary_tasks', 'club_id', NULL),
   ('public.clubs', 'public.user_roles', 'club_id', NULL),
   ('public.dogs', 'public.achievements', 'dog_id', NULL),

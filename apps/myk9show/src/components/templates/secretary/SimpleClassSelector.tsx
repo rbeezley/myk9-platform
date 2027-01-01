@@ -25,6 +25,8 @@ interface SimpleClassSelectorProps {
   onSelectionChange: (classes: ClassDefinition[]) => void;
   existingClasses?: { className?: string; element: string; level: string; section: string }[]; // Classes already in trial to show as disabled
   availableJudges?: ShowJudgeAssignment[];
+  /** Names a class's judge who is not offered (MYK9-3904). */
+  judgeDetails?: Record<string, { name: string } | undefined>;
   /** Overrides the empty-judges notice: `hidden`, or a more specific `message`. */
   noJudgesNotice?: { hidden: boolean; message?: string | undefined } | undefined;
   judgeAssignments?: Record<string, string>; // classId -> judgeId
@@ -59,6 +61,7 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
   existingClasses = [],
   addJudge,
   availableJudges = [],
+  judgeDetails = {},
   noJudgesNotice,
   judgeAssignments = {},
   onJudgeAssignmentChange,
@@ -212,15 +215,10 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
     onJudgeAssignmentChange?.({ [classId]: chosenJudge(judgeId) });
   };
 
-  const getJudgeForClass = (classId: string) => {
-    const judgeId = judgeAssignments[classId];
-    return availableJudges.find(j => j.judgeId === judgeId);
-  };
-
   const getJudgeDisplayName = (judgeId: string | undefined) => {
     if (!judgeId || judgeId === 'no-judge') return 'No Judge';
-    const judge = availableJudges.find(j => j.judgeId === judgeId);
-    return formatJudgeName(judge?.judgeName);
+    const offered = availableJudges.find(j => j.judgeId === judgeId);
+    return formatJudgeName(offered?.judgeName ?? judgeDetails[judgeId]?.name);
   };
 
   return (
@@ -525,9 +523,7 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
                             <div className="mt-1 text-[9px] text-muted-foreground flex items-center gap-1">
                               <User className="h-2.5 w-2.5" />
                               <span className="truncate">
-                                {formatJudgeName(
-                                  getJudgeForClass(classDefinition.className)?.judgeName
-                                )}
+                                {getJudgeDisplayName(judgeAssignments[classDefinition.className])}
                               </span>
                             </div>
                           )}

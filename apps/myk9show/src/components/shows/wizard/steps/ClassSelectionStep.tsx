@@ -434,6 +434,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                           onSelectionChange={handleClassSelectionChange}
                           existingClasses={existingClassesForTrial}
                           availableJudges={availableJudges}
+                          judgeDetails={judgeDetails}
                           noJudgesNotice={judgesNotice}
                           // F4: the show does not exist yet, so there is nothing to
                           // link to -- send the secretary back to the step that owns

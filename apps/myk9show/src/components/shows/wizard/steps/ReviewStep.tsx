@@ -26,6 +26,7 @@ import { countLabel } from '@/utils/pluralize';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import { ReviewStepActions } from './ReviewStepActions';
 import { ReviewSetupCards } from './ReviewSetupCards';
+import { ReviewJudgeEligibilityNotice } from './ReviewJudgeEligibilityNotice';
 import { ReviewJuniorHandlerFee } from './ReviewJuniorHandlerFee';
 import { ReviewErrorCard, ReviewReadinessNotices } from './ReviewNoticeCards';
 import { entryPick, formatEntryPick } from '@/features/_shared/entryWindowPick';
@@ -53,7 +54,7 @@ interface ReviewStepProps {
   existingShowId?: string | undefined;
 }
 
-const { BASICS, TRIALS, CLASSES, REVIEW } = WIZARD_STEP;
+const { BASICS, OFFICIALS, TRIALS, CLASSES, REVIEW } = WIZARD_STEP;
 
 export const ReviewStep: React.FC<ReviewStepProps> = ({
   className,
@@ -184,6 +185,14 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             canEditDetails={canEditDetails}
             existingShowId={existingShowId}
             onGoToStep={setCurrentStep}
+          />
+
+          <ReviewJudgeEligibilityNotice
+            judgeIds={show.judgeIds}
+            trials={trials}
+            judgeDetails={judgeDetails}
+            organization={show.organization}
+            onReviewJudges={canEditDetails ? () => setCurrentStep(OFFICIALS) : undefined}
           />
 
           {/* Overview Stats: the shared StatCard, same as the other stat rows in the app. */}

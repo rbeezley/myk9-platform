@@ -1,6 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { AtShowClassGroup } from './atShowClassListAdapter';
-import { forgetDeviceFinishes } from './deviceFinishedClass';
 import { applyDeviceFinish } from './useDeviceFinishedGroups';
 
 const card = (id: string, completed = 2) => ({
@@ -23,8 +22,6 @@ const queue = (queued: [string, number][], refused: [string, number][] = []) => 
 const statuses = (groups: AtShowClassGroup[]) => groups[0]?.classes.map(c => c.class_status);
 
 describe('class cards for a class finished on this phone (MYK9-3796)', () => {
-  beforeEach(forgetDeviceFinishes);
-
   it('reads Completed only where every dog has a result and a score waits', () => {
     const result = applyDeviceFinish(
       [group()],
@@ -38,11 +35,6 @@ describe('class cards for a class finished on this phone (MYK9-3796)', () => {
 
   it('changes nothing with no score waiting', () => {
     expect(statuses(applyDeviceFinish([group()], queue([])))).toEqual(['no-status', 'no-status']);
-  });
-
-  it('stays Completed after the scores are sent, until the class row catches up', () => {
-    applyDeviceFinish([group()], queue([['c1', 1]]));
-    expect(statuses(applyDeviceFinish([group()], queue([])))).toEqual(['completed', 'no-status']);
   });
 
   it('leaves a class with a refused score, or a status set by hand', () => {

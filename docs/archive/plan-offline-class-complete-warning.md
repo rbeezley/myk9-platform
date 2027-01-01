@@ -110,4 +110,7 @@ same rules as today.
   pending-only version of `queuedWriteIdsForClass` was needed.
 - A class card that reads Completed with scores still unsent now shows **Completed** rather than
   **Offline Scoring**, with the "N scores not sent yet" line above it.
-- Step 4 needed no code: ringside score uploads already schedule a class download.
+- Step 4 was dropped (owner decision 2027-01-01). Holding Completed across the upload needed a
+  remembered state that drew two further findings, so nothing is remembered: after the scores
+  upload, the class may read In progress, and offer Mark class complete again, until the phone
+  downloads the class row. Ringside score uploads already schedule that download.

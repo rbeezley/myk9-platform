@@ -186,10 +186,13 @@ describe('PaperScoresheetPage — other devices (MYK9-3833)', () => {
     expect((await screen.findAllByText('0 of 2 scored'))[0]).toBeInTheDocument();
 
     expect(live.show).toHaveBeenLastCalledWith('show-1');
-    const asked = dispatch.mock.calls
-      .map(([event]) => event as CustomEvent)
-      .find(event => event.type === 'replication:sync-requested');
-    expect(asked?.detail).toEqual({ targets: [{ name: 'entries', scopeId: 'show-1' }] });
+    // The list can be on screen before the page's effect has asked, so wait for the request.
+    await waitFor(() => {
+      const asked = dispatch.mock.calls
+        .map(([event]) => event as CustomEvent)
+        .find(event => event.type === 'replication:sync-requested');
+      expect(asked?.detail).toEqual({ targets: [{ name: 'entries', scopeId: 'show-1' }] });
+    });
   });
 
   it.each([

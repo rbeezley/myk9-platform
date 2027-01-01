@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Card } from '@/components/ui/card';
 import { ClassEntryRow } from './ClassEntryRow';
 import { EntryPanel, type SaveHandler } from './EntryPanel';
@@ -55,9 +55,26 @@ export function SplitPanelView({
   const inClass = sorted.filter(entry => !heldIds?.has(entry.entryId));
   const allEntriesScored = inClass.length > 0 && inClass.every(entry => entry.isScored);
 
+  // On a phone the run list is a short box above the panel (MYK9-3902), so the dog being
+  // scored is kept inside it. Only the list scrolls, never the page.
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const row = list?.querySelector('[data-active="true"]');
+    if (!list || !row) return;
+    const box = list.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < box.top) list.scrollTop -= box.top - top;
+    else if (bottom > box.bottom) list.scrollTop += bottom - box.bottom;
+  }, [selectedEntryId]);
+
   return (
-    <div className="flex gap-4 h-full">
-      <Card className="flex-1 overflow-y-auto p-2 space-y-1">
+    <div className="flex flex-col gap-4 md:h-full md:flex-row">
+      <Card
+        ref={listRef}
+        data-testid="paper-run-list"
+        className="max-h-56 shrink-0 overflow-y-auto p-2 space-y-1 md:max-h-none md:flex-1 md:shrink"
+      >
         {sorted.map(entry => (
           <ClassEntryRow
             key={entry.entryId}
@@ -72,7 +89,7 @@ export function SplitPanelView({
       </Card>
 
       {selectedEntry && (
-        <Card className="w-80 shrink-0 overflow-y-auto" key={selectedEntry.entryId}>
+        <Card className="w-full shrink-0 overflow-y-auto md:w-80" key={selectedEntry.entryId}>
           <EntryPanel
             entry={selectedEntry}
             settings={settings}

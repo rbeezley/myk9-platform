@@ -108,6 +108,8 @@ const REGRESSION_SPECS = [
   // MYK9-3172: Armband Labels report loads from the device copy on a cold offline load.
   '**/offline-armband-labels.spec.ts',
   '**/myEntriesArmbandSync.spec.ts',
+  // MYK9-3902: paper scoring fits 375, 390, 768 and 1280px in both views. Read-only; seeded target.
+  '**/scoring/paperScoringPhone.spec.ts',
   // scoring/scoringWorkflow and show/showManagement are obsolete candidate
   // suites; current coverage lives in focused scoring and management specs
   // tracked in docs/qa/e2e-suite-map.md.

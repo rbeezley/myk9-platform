@@ -167,4 +167,28 @@ describe('SplitPanelView', () => {
     await userEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
     expect(onSelectEntry).toHaveBeenCalledWith(null);
   });
+
+  // MYK9-3902: on a phone the list is a short box, and Save & Next moves the selection.
+  it('scrolls the list, not the page, to the dog being scored', () => {
+    const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+    const spy = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.dataset.testid === 'paper-run-list') return rect(100, 300);
+        return this.dataset.active === 'true' ? rect(340, 420) : rect(0, 0);
+      });
+    render(
+      <SplitPanelView
+        entries={entries}
+        settings={DEFAULT_SESSION_SETTINGS}
+        selectedEntryId="e2"
+        onSelectEntry={vi.fn()}
+        onSave={vi.fn()}
+        onSaveAndNext={vi.fn()}
+        isSaving={false}
+      />
+    );
+    expect(screen.getByTestId('paper-run-list').scrollTop).toBe(120);
+    spy.mockRestore();
+  });
 });

@@ -16,6 +16,8 @@ interface UploadState {
   status: 'idle' | 'reading' | 'failed';
   fileName: string;
   code: string;
+  /** The draft (`cloneGeneration`) the upload was started from. */
+  generation: number;
 }
 
 /** Outside the draft and outside the card, so leaving the step does not drop a reading. */
@@ -23,7 +25,16 @@ export const usePremiumUpload = create<UploadState>(() => ({
   status: 'idle',
   fileName: '',
   code: '',
+  generation: 0,
 }));
+
+/** The upload as the open draft sees it: one started for a replaced draft reads as idle. */
+export function usePremiumStatus(): UploadState {
+  const upload = usePremiumUpload();
+  const generation = useWizardStore(state => state.cloneGeneration);
+  if (upload.status === 'idle' || upload.generation === generation) return upload;
+  return { ...upload, status: 'idle', code: '' };
+}
 
 let latest = 0;
 
@@ -55,10 +66,10 @@ export async function uploadPremium(file: File, clubId: string, clubName: string
   const run = ++latest;
   const generation = useWizardStore.getState().cloneGeneration;
   const fail = (code: string) =>
-    usePremiumUpload.setState({ status: 'failed', fileName: file.name, code });
+    usePremiumUpload.setState({ status: 'failed', fileName: file.name, code, generation });
 
   if (file.size > MAX_PREMIUM_BYTES) return fail('file_too_large');
-  usePremiumUpload.setState({ status: 'reading', fileName: file.name, code: '' });
+  usePremiumUpload.setState({ status: 'reading', fileName: file.name, code: '', generation });
 
   try {
     const { data, error } = await supabase.functions.invoke('extract-premium', {

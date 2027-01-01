@@ -4,7 +4,7 @@ import { logger } from '@/services/LoggingService';
 import { CloneFromShowCombobox } from './CloneFromShowCombobox';
 import { CloneStatusBanner } from './CloneStatusBanner';
 import { PremiumImportCard } from '@/features/premium-import/PremiumImportCard';
-import { usePremiumUpload } from '@/features/premium-import/upload';
+import { usePremiumStatus } from '@/features/premium-import/upload';
 import { useWizardStore } from '@/store/wizardStore';
 import { WizardStyleRow } from '@/features/premium/stylePicker/WizardStyleRow';
 import { useClubStore } from '@/store/clubStore';
@@ -77,7 +77,7 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
   );
   const { userWithRoles } = useAuthContext();
   const cloneHydrating = cloneHydration.status === 'hydrating';
-  const readingPremium = usePremiumUpload(state => state.status === 'reading');
+  const readingPremium = usePremiumStatus().status === 'reading';
   const formPaused = cloneHydrating || readingPremium;
 
   const organizationEditable = canChangeShowOrganization({

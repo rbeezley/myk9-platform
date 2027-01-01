@@ -9,7 +9,7 @@ import { useWizardStore } from '@/store/wizardStore';
 import { countLabel } from '@/utils/pluralize';
 import { undoImport } from './draft';
 import type { PremiumImport } from './types';
-import { cancelPremiumUpload, uploadPremium, usePremiumUpload } from './upload';
+import { cancelPremiumUpload, uploadPremium, usePremiumStatus } from './upload';
 
 const FAILURES: Record<string, string> = {
   file_too_large: 'That file is over 10 MB.',
@@ -35,7 +35,7 @@ export const PremiumImportCard: React.FC = () => {
   // A cloned draft still copies its source's settings on save, so it takes no premium.
   const cloned = useWizardStore(state => Boolean(state.cloneSourceShowId));
   const club = useClubStore(state => state.clubs.find(c => c.id === clubId));
-  const { status, fileName, code } = usePremiumUpload();
+  const { status, fileName, code } = usePremiumStatus();
   const { data: shows, isLoading, isError } = useShowsQuery();
   const input = useRef<HTMLInputElement>(null);
 

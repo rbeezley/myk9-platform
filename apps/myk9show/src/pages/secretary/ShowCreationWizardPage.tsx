@@ -5,7 +5,7 @@ import {
   isWizardRailClickable,
   getPreviousAllowedStep,
 } from './ShowCreationWizard/show-creation-wizard-types';
-import { usePremiumUpload } from '@/features/premium-import/upload';
+import { usePremiumStatus } from '@/features/premium-import/upload';
 import { resolveFocusTrialId } from './ShowCreationWizard/editModeResolution';
 import { getEditModeReturnPath } from './ShowCreationWizard/showSaveCompletion';
 import { hasUnsavedEditWork } from './ShowCreationWizard/hasUnsavedEditWork';
@@ -350,7 +350,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
   const stepPosition = wizardStepPosition(modeAllowedSteps, currentStep);
 
   // A premium being read pauses the form, Next included (MYK9-3040).
-  const readingPremium = usePremiumUpload(state => state.status === 'reading');
+  const readingPremium = usePremiumStatus().status === 'reading';
   const handleNext = useCallback(async () => {
     if (cloneHydration.status === 'hydrating' || readingPremium) return;
     setHasAttemptedNext(true);

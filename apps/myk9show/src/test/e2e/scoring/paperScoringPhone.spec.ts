@@ -67,10 +67,15 @@ for (const size of SIZES) {
         const row = (await other.boundingBox())!;
         // Wide enough to read the armband, call name and breed.
         expect(row.width).toBeGreaterThanOrEqual(240);
+        await expect(other).toHaveAttribute('data-active', 'false');
         await other.click();
         await expect(other).toHaveAttribute('data-active', 'true');
+        await expect(runRows(page).nth(0)).toHaveAttribute('data-active', 'false');
       } else {
+        const position = page.getByText(/^\d+ \/ \d+$/);
+        await expect(position).toHaveText(/^1 \//);
         await page.getByRole('button', { name: 'next' }).click();
+        await expect(position).toHaveText(/^2 \//);
       }
 
       await page.locator('button[aria-label="Q"]').click();
@@ -79,6 +84,8 @@ for (const size of SIZES) {
       await saveAndNext.scrollIntoViewIfNeeded();
       await expect(saveAndNext).toBeInViewport({ ratio: 1 });
       await expectWithinWidth(page, saveAndNext);
+      // Enabled and not covered, without pressing it: this spec never saves.
+      await saveAndNext.click({ trial: true });
       await page.screenshot({ path: testInfo.outputPath(`${size.width}-${mode}-scored.png`) });
     });
   }

@@ -13,6 +13,8 @@ export interface PaymentStepCartDeps {
   clearCart: () => Promise<boolean>;
   ensureCart: (showId: string, exhibitorId: string) => Promise<EnsureCartResult>;
   addItem: (item: NewCartItem) => Promise<boolean>;
+  /** MYK9-3892: the Pay fill as one insert; optional so older fakes still type-check. */
+  addItems?: (items: NewCartItem[]) => Promise<number>;
   abandonCart: () => Promise<boolean>;
   /** MYK9-1964: what card checkout reads and runs once the cart is filled. */
   getCart: () => CartWithDetails | null;

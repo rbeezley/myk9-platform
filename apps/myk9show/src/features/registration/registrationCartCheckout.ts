@@ -31,6 +31,11 @@ interface RegistrationCartCheckoutDeps {
   ensureCart: (showId: string, exhibitorId: string) => Promise<EnsureCartResult>;
   clearCart: () => Promise<boolean>;
   addItem: (item: NewCartItem) => Promise<boolean>;
+  /**
+   * MYK9-3892: every line in one insert and one re-read, instead of two requests per line.
+   * Resolves how many lines are now in the cart. Falls back to `addItem` when absent.
+   */
+  addItems?: ((items: NewCartItem[]) => Promise<number>) | undefined;
   abandonCart: () => Promise<boolean>;
   /**
    * MYK9-1964: opens Stripe for the cart just filled, through the same
@@ -118,12 +123,17 @@ export async function submitRegistrationCartCheckout({
 
   let addedCount = 0;
   try {
-    for (const item of items) {
-      const added = await deps.addItem(item);
-      if (!added) {
-        throw new Error('Failed to add entry');
+    if (deps.addItems) {
+      addedCount = await deps.addItems(items);
+      if (addedCount !== items.length) throw new Error('Failed to add entry');
+    } else {
+      for (const item of items) {
+        const added = await deps.addItem(item);
+        if (!added) {
+          throw new Error('Failed to add entry');
+        }
+        addedCount++;
       }
-      addedCount++;
     }
   } catch (error) {
     if (addedCount > 0) {

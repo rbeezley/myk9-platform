@@ -22,7 +22,6 @@ import type {
   CartItemWithDetails,
   NewCartItem,
   EntryCartInsert,
-  EntryCartItemInsert,
   WaitlistEntryResult,
   CheckoutResult,
 } from './cartStore.types';
@@ -37,6 +36,7 @@ import {
   EXPIRATION_WARNING_MINUTES,
   CART_ITEM_SELECT,
   CART_SHOW_SELECT,
+  toCartItemInsert,
 } from './cartStore.helpers';
 import { findRecoverableEntries, loadCartItemsByCartId } from './cartStore.recovery';
 import type { RecoverableEntryRow, RecoveryOutcome } from './cartStore.recovery';
@@ -571,21 +571,9 @@ export const useCartStore = create<CartState>()(
           const cartId = cart.id;
           const writeId = beginLineWrite(cartId);
           try {
-            const itemInsert: EntryCartItemInsert = {
-              cart_id: cartId,
-              dog_id: item.dogId,
-              class_id: item.classId,
-              handler_id: item.handlerId || null,
-              handler_name: item.handlerName?.trim() || null,
-              entry_fee_cents: item.entryFeeCents,
-              ...(item.juniorFeeDeclared ? { junior_fee_declared: true } : {}),
-              jump_height: item.jumpHeight || null,
-              special_requests: item.specialRequests || null,
-            };
-
             const { data: newItem, error: insertError } = await supabase
               .from('entry_cart_items')
-              .insert(itemInsert)
+              .insert(toCartItemInsert(cartId, item))
               .select(CART_ITEM_SELECT)
               .single();
 
@@ -635,6 +623,61 @@ export const useCartStore = create<CartState>()(
           } finally {
             await endLineWrite(cartId, writeId, guard);
           }
+        },
+
+        // MYK9-3892: the wizard's Pay fills the cart with ONE insert and ONE settle re-read,
+        // not an insert and a re-read per line. The insert is one statement, so it adds all
+        // lines or none; a line already there (another tab) fails it, and each line then goes
+        // through `addItem`, which tolerates that. Resolves how many lines are now in.
+        addItems: async (items: NewCartItem[]) => {
+          if (items.length < 2) {
+            return items.length === 1 && (await get().addItem(items[0] as NewCartItem)) ? 1 : 0;
+          }
+          const guard = captureCartWriteGuard();
+          const { cart } = get();
+          if (!cart) {
+            guardedSet<CartState>(set, guard)({ error: 'No active entry' });
+            return 0;
+          }
+          const cartId = cart.id;
+          const writeId = beginLineWrite(cartId);
+          try {
+            const { data, error } = await supabase
+              .from('entry_cart_items')
+              .insert(items.map(item => toCartItemInsert(cartId, item)))
+              .select(CART_ITEM_SELECT);
+            if (error && error.code !== '23505') throw error;
+            if (!error) {
+              const added = (data ?? []) as CartItemWithDetails[];
+              updateCurrentCart(cartId, guard, current => ({
+                ...current,
+                items: [...current.items.filter(i => !added.some(a => a.id === i.id)), ...added],
+                // The database severed any open Stripe page with this insert.
+                stripe_checkout_session_id: null,
+              }));
+              return items.length;
+            }
+            logger.warn('A line was already in the cart; adding one at a time', 'cartStore', {
+              cartId,
+            });
+          } catch (error) {
+            guardedSet<CartState>(
+              set,
+              guard
+            )({
+              error: error instanceof Error ? error.message : 'Failed to add item',
+            });
+            logger.error('Failed to add cart items', 'cartStore', { cartId }, ensureError(error));
+            return 0;
+          } finally {
+            await endLineWrite(cartId, writeId, guard);
+          }
+          let count = 0;
+          for (const item of items) {
+            if (!(await get().addItem(item))) break;
+            count++;
+          }
+          return count;
         },
 
         // Every line of these dogs, as ONE write (MYK9-2862): checkout stays blocked

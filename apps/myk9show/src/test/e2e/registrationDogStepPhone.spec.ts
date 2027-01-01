@@ -5,7 +5,12 @@ import { LIVE_REGISTRATION_SHOW_ID } from './uat/shared/seededShows';
 /**
  * MYK9-2990: the exhibitor's dog step shows a complete dog above the fixed summary bar on a phone.
  * Read-only (selects nothing, saves nothing). jsdom cannot measure layout.
+ *
+ * MYK9-3900: the seeded show belongs to a practice club, so a "Practice show" note sits above the
+ * step and arrives with the show's download. The clearance promise is for a real club's show, which
+ * has no note, so the note is taken out of layout here, whenever it arrives.
  */
+const PRACTICE_NOTE = '[role="note"][aria-label="Practice show"]';
 const VIEWPORTS = [
   { id: 'phone-375x812', width: 375, height: 812 },
   { id: 'tablet-768x850', width: 768, height: 850 },
@@ -21,6 +26,7 @@ test.describe('registration dog step shows the first dog above the footer', () =
       const registrationPath = `/shows/${LIVE_REGISTRATION_SHOW_ID}/register`;
       await signInAsExhibitor(page, registrationPath);
       await page.goto(registrationPath, { waitUntil: 'domcontentloaded' });
+      await page.addStyleTag({ content: `${PRACTICE_NOTE} { display: none !important; }` });
 
       await expect(page.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
         timeout: 30_000,

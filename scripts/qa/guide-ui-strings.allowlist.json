@@ -360,6 +360,10 @@
       {
         "text": "Open venue details",
         "why": "not-yet-walked"
+      },
+      {
+        "text": "Refunded by the club",
+        "why": "unreachable: needs a card-paid entry on a show whose payout was sent"
       }
     ],
     "docs/user-guides/exhibitor-guide.md": [
@@ -1254,6 +1258,26 @@
       {
         "text": "Limits (optional",
         "why": "not-yet-walked"
+      },
+      {
+        "text": "Refunded by the club",
+        "why": "unreachable: needs a card-paid entry on a show whose payout was sent"
+      },
+      {
+        "text": "Club refund records",
+        "why": "unreachable: needs a card-paid entry on a show whose payout was sent"
+      },
+      {
+        "text": "Refund payment…",
+        "why": "unreachable: needs a card-paid entry on a show whose payout was sent"
+      },
+      {
+        "text": "Save record",
+        "why": "unreachable: needs a card-paid entry on a show whose payout was sent"
+      },
+      {
+        "text": "This was a mistake…",
+        "why": "unreachable: needs a card-paid entry on a show whose payout was sent"
       }
     ],
     "docs/user-guides/no-internet-guide.md": [

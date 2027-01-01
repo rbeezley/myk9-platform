@@ -71,6 +71,7 @@ export function groupEntriesByShow(
 export interface PersonMoneySummary {
   forms: number;
   collected: number;
+  /** Every refund, whoever paid it: by card, at the desk, or by the club after its payout. */
   refunded: number;
   net: number;
   outstanding: number;
@@ -89,7 +90,7 @@ export function summarizePersonMoney(
     const summary = buildFormMoneySummary(rows.filter(row => row.payerId === personId));
     total.forms += summary.forms;
     total.collectedCents += Math.round(summary.collected * 100);
-    total.refundedCents += Math.round(summary.refunded * 100);
+    total.refundedCents += Math.round((summary.refunded + summary.clubRefunded) * 100);
     total.outstandingCents += Math.round(summary.outstanding * 100);
   }
   return {

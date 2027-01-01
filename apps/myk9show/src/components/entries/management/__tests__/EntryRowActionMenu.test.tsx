@@ -135,12 +135,13 @@ describe('EntryRowActionMenu', () => {
     expect(onOpenRefund).toHaveBeenCalledWith(refundable);
   });
 
-  it('hides the Refund action when the entry is not stripe-refundable', async () => {
+  it('hides the Refund action when the entry was refunded in full', async () => {
     const { user } = render(
       <EntryRowActionMenu
         entry={makeEntry({
           paymentMethod: 'online',
           refundedAt: new Date('2026-02-01').toISOString(),
+          refundAmount: 25,
         })}
         onStatusChange={vi.fn()}
         onOpenRefund={vi.fn()}

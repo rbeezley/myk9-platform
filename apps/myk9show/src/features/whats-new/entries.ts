@@ -24,6 +24,14 @@ const OPEN_MY_SHOWS = { label: 'Open My Shows', to: '/exhibitor/entries' };
 
 export const WHATS_NEW_ENTRIES: readonly WhatsNewEntry[] = [
   {
+    id: 'club-settled-refunds',
+    date: '2027-01-01',
+    audience: 'secretary',
+    title: 'Record a refund your club paid itself',
+    body: 'After a show is paid out, Refund payment records what the club paid an exhibitor back directly. It shows as Refunded by the club on the entry and the Financial Report.',
+    link: OPEN_SHOWS,
+  },
+  {
     id: 'secretary-code-sheet',
     date: '2026-12-27',
     audience: 'secretary',

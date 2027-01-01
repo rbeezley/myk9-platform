@@ -30,6 +30,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CLUB_REFUND_LABEL } from '../formMoney';
 import { useClubFinancialReconciliation } from '../useClubFinancialReconciliation';
 import type { ClubShowPayoutFigures } from '@/features/payments/clubShowPayoutFigures';
 import type { ClubShowReconciliationRow } from '../clubShowReconciliation';
@@ -97,6 +98,13 @@ function PayoutFiguresLine({ figures }: { figures: ClubShowPayoutFigures }) {
         <>
           {' · '}
           {third.label} <Amount cents={third.cents} unsent={third.unsent} />
+        </>
+      )}
+      {/* MYK9-2303: after Paid, because the club paid it from that money. Paid never moves. */}
+      {figures.clubRefundedCents > 0 && (
+        <>
+          {' · '}
+          {CLUB_REFUND_LABEL} <Amount cents={figures.clubRefundedCents} />
         </>
       )}
     </p>

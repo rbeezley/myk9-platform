@@ -2,6 +2,7 @@ import { formatFee } from '@/utils/format';
 import type { DeskPaymentTally } from '@/features/payments/deskPayments/deskPaymentTally';
 import { NO_ENTRY_FORM } from './financialReportForms';
 import {
+  CLUB_REFUND_LABEL,
   formMethodDetail,
   type FormMoneyFooter,
   type FormMoneyMethodBucket,
@@ -123,6 +124,7 @@ export function FormFooter({
   return (
     <div className="catalog-exhibitor-subtotal">
       {payer}: Collected {formatFee(footer.collected)} · Refunded {formatFee(footer.refunded)} ·
+      {footer.clubRefunded > 0 && ` ${CLUB_REFUND_LABEL} ${formatFee(footer.clubRefunded)} ·`}{' '}
       Outstanding {formatFee(footer.outstanding)} · Net {formatFee(footer.net)}
       {methods.length > 0 && <div>{methods.join(' · ')}</div>}
       {classRefunds.map((label, index) => (

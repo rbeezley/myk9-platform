@@ -1,9 +1,10 @@
 import { withdrawalReasonLabel } from '@/features/registries/withdrawalPolicy';
 import type { RefundsWaiting } from '@/features/waiting-for-you/refundsToDecide';
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
-import type { FormMoneyRow } from '@/features/financial/formMoney';
+import { CLUB_REFUND_LABEL, type FormMoneyRow } from '@/features/financial/formMoney';
 import type { ReportEntry } from '@/lib/reports/types';
 import { dispositionOf } from '@/utils/effectivePaymentStatus';
+import { formatFee } from '@/utils/format';
 import { mapPaymentStatus } from '@/utils/entryManagementUtils';
 import { isExpiredWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
 import { buildFinancialReportFormSections } from './financialReportForms';
@@ -118,6 +119,10 @@ export function formatLineStatus(
   if (line.paymentStatus && !line.statusUnknown) {
     const disposition = lineDisposition(line, row);
     payment = disposition === FORM_OWES_LABEL ? disposition : DISPOSITION_LABELS[disposition];
+  }
+  // MYK9-2303: the card payment stands, so the class still reads Paid beside what the club returned.
+  if (line.clubRefunded > 0) {
+    payment += ` · ${CLUB_REFUND_LABEL} ${formatFee(line.clubRefunded)}`;
   }
   if (line.countsAsEntry) return payment;
   const why = isExpiredWaitlistOfferEntry(line.entry.entryStatus)

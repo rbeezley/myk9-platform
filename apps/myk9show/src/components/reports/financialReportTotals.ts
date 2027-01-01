@@ -24,6 +24,8 @@ export interface FinancialReportLine {
   netFee: number;
   collected: number;
   refunded: number;
+  /** MYK9-2303: what the club paid back itself after its payout. In no other figure here. */
+  clubRefunded: number;
   outstanding: number;
   waived: number;
   netRetained: number;
@@ -278,6 +280,7 @@ export function buildFinancialReportLine(
     netFee,
     collected,
     refunded,
+    clubRefunded: readMoney(moneyRoot.clubRefundedAmount),
     outstanding,
     waived,
     netRetained,

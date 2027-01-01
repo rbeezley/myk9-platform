@@ -385,11 +385,24 @@ The list holds every pulled and withdrawn entry, plus entries paid online that w
 - **Deny refund** — records that you did not refund, per your published policy. No money moves. It asks why first; on a published show the owner and handler get an email with that reason. Until you record a decision, the darker button is only a suggestion.
 - **Refund issued** — a label, not a button: this entry has already been refunded.
 - **Refund denied** — a label: you recorded that this entry gets no refund.
+- **Refunded by the club** — a label with the amount: the club paid this exhibitor back itself after its payout. **Club refund records** opens the records.
 - **No online payment** — nothing to refund through Stripe. A class paid by cash or check offers Record refund and No refund instead: give the money back by hand, then record it.
 
 > Record a decision on every pulled entry as you go. Closeout counts pulls with no decision as a concern.
 
 > Refunds the system queues on its own (an overfilled cart, a payment link, an abandoned cart) are different: since October 2026 they wait for a site administrator to approve them. A secretary's **Issue refund** is not queued — it refunds immediately.
+
+### After the club has been paid
+
+Once the show's payout has gone to the club, myK9Show can no longer refund a card. The club pays the exhibitor back directly, and you record it so the books are right:
+
+1. Open the same refund choice as before: **Refund payment…** in the entry's status menu, or **Issue refund** on the Pulls list. The box is now headed **Refunded by the club**.
+2. Enter the amount, the date paid, how the club paid it (check, cash or other) and a check number or reference. You can record part of the fee, and more than one payment, up to what the exhibitor paid.
+3. Click **Save record**. No card refund is issued and no money moves: this only records what the club already paid.
+
+The entry then shows **Refunded by the club** with the amount, and so do the Financial Report and Close the show. To fix a mistake, open the box again and choose **This was a mistake…** beside the record. The record stays on the list, crossed out, and the amount can be recorded again.
+
+If any part of that checkout was refunded outside the app, directly in Stripe, the record is refused, because the app can't tell which entry that money was for.
 
 ## 9 · Email your exhibitors
 

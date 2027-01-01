@@ -36,6 +36,7 @@ export interface FinancialReportFormRowRaw {
   card_refunded_cents: number | string | null;
   card_order_refunded_cents: number | string | null;
   card_held_cents: number | string | null;
+  club_refunded_cents: number | string | null;
   marked_paid_online: boolean | null;
   outstanding_cents: number | string | null;
 }
@@ -63,6 +64,11 @@ export interface FormMoneyRow {
   cardRefundedCents: number;
   cardOrderRefundedCents: number;
   cardHeldCents: number;
+  /**
+   * MYK9-2303: what the club paid exhibitors back itself after the payout. In no other figure:
+   * Stripe never moved it, and it is not the form's desk money.
+   */
+  clubRefundedCents: number;
   markedPaidOnline: boolean;
   outstandingCents: number;
 }
@@ -103,6 +109,7 @@ export function toFormMoneyRow(raw: FinancialReportFormRowRaw): FormMoneyRow {
     cardRefundedCents: cents(raw.card_refunded_cents, 'card_refunded_cents'),
     cardOrderRefundedCents: cents(raw.card_order_refunded_cents, 'card_order_refunded_cents'),
     cardHeldCents: cents(raw.card_held_cents, 'card_held_cents'),
+    clubRefundedCents: cents(raw.club_refunded_cents, 'club_refunded_cents'),
     markedPaidOnline: raw.marked_paid_online === true,
     outstandingCents: cents(raw.outstanding_cents, 'outstanding_cents'),
   };
@@ -111,6 +118,8 @@ export function toFormMoneyRow(raw: FinancialReportFormRowRaw): FormMoneyRow {
 export interface FormMoneyFooter {
   collected: number;
   refunded: number;
+  /** MYK9-2303: paid back by the club itself. Apart from `refunded`, and taken out of `net`. */
+  clubRefunded: number;
   net: number;
   outstanding: number;
 }
@@ -126,7 +135,8 @@ function unmatchedStripeRefundCents(row: FormMoneyRow): number {
 /**
  * Collected is everything that came in (desk payments and card charges); Refunded is
  * everything that went back (desk refunds, Stripe refunds on entries, and Stripe refunds not
- * matched to an entry). Net is what the club keeps. A form whose desk money is negative on its
+ * matched to an entry). What the club paid back itself after its payout is its own figure. Net is
+ * what the club keeps, after both. A form whose desk money is negative on its
  * own (a refund recorded beyond the payments, which the server refuses) still nets correctly.
  */
 export function formMoneyFooter(row: FormMoneyRow): FormMoneyFooter {
@@ -136,13 +146,20 @@ export function formMoneyFooter(row: FormMoneyRow): FormMoneyFooter {
   return {
     collected: collectedCents / 100,
     refunded: refundedCents / 100,
-    net: (collectedCents - refundedCents) / 100,
+    clubRefunded: row.clubRefundedCents / 100,
+    net: (collectedCents - refundedCents - row.clubRefundedCents) / 100,
     outstanding: row.outstandingCents / 100,
   };
 }
 
 export type FormMoneyMethodKey =
-  'cash' | 'check' | 'online' | 'online_unmatched_refund' | 'no_method' | 'marked_paid_online';
+  | 'cash'
+  | 'check'
+  | 'online'
+  | 'online_unmatched_refund'
+  | 'club_refund'
+  | 'no_method'
+  | 'marked_paid_online';
 
 export interface FormMoneyMethodBucket {
   key: FormMoneyMethodKey;
@@ -153,11 +170,15 @@ export interface FormMoneyMethodBucket {
   forms: number;
 }
 
+/** MYK9-2303: the owner's words for money the club paid back itself after its payout. */
+export const CLUB_REFUND_LABEL = 'Refunded by the club';
+
 const METHOD_LABELS: Record<FormMoneyMethodKey, string> = {
   cash: 'Cash',
   check: 'Check',
   online: 'Online',
   online_unmatched_refund: 'Refunded in Stripe, not matched to an entry',
+  club_refund: CLUB_REFUND_LABEL,
   no_method: 'Not recorded by method',
   marked_paid_online: 'Marked paid online (amount not recorded)',
 };
@@ -167,6 +188,7 @@ const METHOD_ORDER: FormMoneyMethodKey[] = [
   'check',
   'online',
   'online_unmatched_refund',
+  'club_refund',
   'no_method',
   'marked_paid_online',
 ];
@@ -188,6 +210,7 @@ function methodCents(row: FormMoneyRow): Partial<Record<FormMoneyMethodKey, numb
   if (row.cardCollectedCents !== 0 || row.cardRefundedCents !== 0) out.online = card;
   const unmatched = unmatchedStripeRefundCents(row);
   if (unmatched > 0) out.online_unmatched_refund = -unmatched;
+  if (row.clubRefundedCents !== 0) out.club_refund = -row.clubRefundedCents;
   if (row.deskNoMethodCents !== 0) out.no_method = row.deskNoMethodCents;
   return out;
 }
@@ -251,17 +274,20 @@ export interface FormMoneySummary extends FormMoneyFooter {
 export function buildFormMoneySummary(rows: FormMoneyRow[]): FormMoneySummary {
   let collected = 0;
   let refunded = 0;
+  let clubRefunded = 0;
   let outstanding = 0;
   for (const row of rows) {
     collected += row.deskPaidCents + row.cardCollectedCents;
     refunded += row.deskRefundedCents + row.cardRefundedCents + unmatchedStripeRefundCents(row);
+    clubRefunded += row.clubRefundedCents;
     outstanding += Math.max(0, row.outstandingCents);
   }
   return {
     forms: rows.filter(isForm).length,
     collected: collected / 100,
     refunded: refunded / 100,
-    net: (collected - refunded) / 100,
+    clubRefunded: clubRefunded / 100,
+    net: (collected - refunded - clubRefunded) / 100,
     outstanding: outstanding / 100,
   };
 }

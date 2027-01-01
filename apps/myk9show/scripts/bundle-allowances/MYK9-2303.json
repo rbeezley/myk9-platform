@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-2303",
+  "kb": 10,
+  "reason": "The club-paid refund form, its refusal messages and its record list are new, and the entry, Financial Report, close-out and payout card each gain a figure. A lazy chunk would still be precached, so splitting it does not lower this total. 8.1 KB over when measured."
+}

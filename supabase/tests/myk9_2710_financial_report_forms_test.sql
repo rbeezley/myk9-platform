@@ -323,6 +323,19 @@ SELECT public.record_enrollment_payment('00000000-0000-0000-0000-0000027101af', 
 -- X: $10 of the group payment refunded with no method.
 SELECT public.record_enrollment_payment('00000000-0000-0000-0000-0000027101bb', 'refund', 10, NULL, NULL, NULL, 'other');
 -- Other show's form: paid, so it would show if the read leaked.
+-- MYK9-2303: on form G the club paid $7.50 back itself after the payout. It is its own figure:
+-- G's other figures below read exactly as they did without it.
+RESET ROLE;
+WITH g AS (
+  SELECT e.id, e.show_id FROM public.entries e
+   WHERE e.registration_id = '00000000-0000-0000-0000-0000027101a0' ORDER BY e.id LIMIT 1
+), paid AS (
+  INSERT INTO public.club_settled_refunds (show_id, entry_id, amount, paid_on, method)
+  SELECT g.show_id, g.id, 7.50, current_date, 'check' FROM g RETURNING entry_id
+)
+SELECT entry_id AS t2710_g_entry FROM paid \gset
+UPDATE public.entries SET club_refunded_amount = 7.50 WHERE id = :'t2710_g_entry';
+
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002710151', true);
@@ -340,7 +353,7 @@ SELECT r.*
          desk_cash_cents bigint, desk_check_cents bigint, desk_no_method_cents bigint,
          card_collected_cents bigint, card_refunded_cents bigint,
          card_order_refunded_cents bigint, card_held_cents bigint, marked_paid_online boolean,
-         outstanding_cents bigint);
+         outstanding_cents bigint, club_refunded_cents bigint);
 
 RESET ROLE;
 
@@ -391,6 +404,11 @@ INSERT INTO t2710_expect VALUES
    'owed=0 cash=0 check=0 nomethod=0 card=3000/1000/1000 held=2000 out=0 online=f payer=Payer ac'),
   ('T a form with no entries reads zero', pg_temp.f2710('ad'),
    'owed=0 cash=0 check=0 nomethod=0 card=0/0/0 held=0 out=0 online=f payer=Payer ad');
+
+INSERT INTO t2710_expect
+SELECT 'G the club refund is its own figure, and zero on every other form',
+       (SELECT string_agg(format('%s=%s', right(r.form_id::text, 2), r.club_refunded_cents), ',')
+          FROM t2710_rows r WHERE r.club_refunded_cents IS DISTINCT FROM 0), 'a0=750';
 
 INSERT INTO t2710_expect
 SELECT 'Q, U and W refunds no form owns are returned apart',

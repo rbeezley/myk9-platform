@@ -93,6 +93,7 @@ function unmatchedRefundRow(cents: number): FormMoneyRow {
     card_refunded_cents: 0,
     card_order_refunded_cents: cents,
     card_held_cents: -cents,
+    club_refunded_cents: 0,
     marked_paid_online: false,
     outstanding_cents: 0,
   });

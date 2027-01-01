@@ -8,6 +8,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { RefundEntryDialog } from '../RefundEntryDialog';
+import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { supabase } from '@/lib/supabase';
 import { supabase as sharedClient } from '@/services/database/supabaseClient';
@@ -58,6 +59,9 @@ const entry = {
   moneyRootEntryId: 'entry-1',
   dogName: 'Rex',
   totalFee: 50,
+  paymentMethod: 'online',
+  paymentStatus: PaymentStatus.PAID_ONLINE,
+  refundedAt: null,
 } as unknown as EntryManagementEntry;
 
 function holdSession(token: string) {

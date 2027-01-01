@@ -48,6 +48,7 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   club_premium_templates: 'SELECT,INSERT,UPDATE,DELETE',
   club_venue_profiles: 'SELECT,INSERT,UPDATE,DELETE',
   club_registry_numbers: 'SELECT,INSERT,UPDATE,DELETE',
+  club_settled_refunds: 'SELECT',
   club_stripe_accounts: 'SELECT',
   clubs: 'SELECT,INSERT,UPDATE,DELETE',
   dog_favorites: 'SELECT,INSERT,UPDATE,DELETE',
@@ -222,6 +223,13 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
 const HOSTED_SERVICE_ROLE_TABLE_GRANTS =
   'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN';
 
+/** Tables a migration REVOKEd service_role privileges on, with what is left. */
+const SERVICE_ROLE_REVOKES: Readonly<Record<string, string>> = {
+  // MYK9-2303: append-only ledger, written only through its two RPCs.
+  club_settled_refunds: 'SELECT,REFERENCES,TRIGGER,MAINTAIN',
+  entry_status_history: 'SELECT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN',
+};
+
 /**
  * MYK9-236 — the applied hosted-table contract for Supabase's trusted role.
  *
@@ -232,9 +240,7 @@ const HOSTED_SERVICE_ROLE_TABLE_GRANTS =
 export const SERVICE_ROLE_TABLE_GRANTS: Readonly<Record<string, string>> = Object.fromEntries(
   Object.keys(AUTHENTICATED_TABLE_GRANTS).map(name => [
     name,
-    name === 'entry_status_history'
-      ? 'SELECT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'
-      : HOSTED_SERVICE_ROLE_TABLE_GRANTS,
+    SERVICE_ROLE_REVOKES[name] ?? HOSTED_SERVICE_ROLE_TABLE_GRANTS,
   ])
 );
 

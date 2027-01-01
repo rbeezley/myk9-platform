@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -28,14 +29,17 @@ import type { WithdrawalPolicy } from '@/features/payments/withdrawalPolicy';
 import { formatCutoff } from '@/features/payments/formatWithdrawalPolicy';
 import { notesDescribeRefundTerms } from '@/features/payments/withdrawalPolicyTerms';
 import { WithdrawalPolicyDisclosure } from '@/features/payments/WithdrawalPolicyDisclosure';
-import type { EntryManagementEntry } from '@/types/entry-management-types';
+import {
+  getShowPayoutStatus,
+  showPayoutStatusQueryKey,
+} from '@/services/database/club-settled-refunds';
+import { ClubSettledRefundForm } from './ClubSettledRefundForm';
+import { isStripeRefundable, type RefundableEntry } from './refundEligibility';
 
 // Server validation is authoritative; these map its error codes to language a
 // secretary can act on.
 const ERROR_MESSAGES: Record<string, string> = {
   [STEP_UP_REQUIRED_CODE]: 'No refund was issued. Confirm your identity to continue.',
-  payout_already_sent:
-    'The club has already been paid for this show, so this refund can’t be issued here. The refund is the club’s to pay the exhibitor directly.',
   payout_in_progress: 'A payout to the club is in flight. Try again after it completes.',
   not_refundable: 'This entry has no refundable payment (it may already be refunded).',
   not_online_payment: 'This entry wasn’t paid online. Refund it the way it was paid.',
@@ -60,24 +64,6 @@ const ERROR_MESSAGES: Record<string, string> = {
 // for the entry instead of making a second one (findReusableRefund).
 const REFUND_UNCONFIRMED =
   'We could not confirm the refund. It may already have gone through. Try again: it will not refund the exhibitor twice.';
-
-/**
- * Minimal shape required by RefundEntryDialog — a subset of EntryManagementEntry.
- *
- * `moneyRootEntryId` is what the refund is ISSUED against (MYK9-639). On a
- * moved-up dog the run and the money are different rows: the destination is
- * created money-neutral and the Stripe intent stays on the source, so posting
- * `id` here would send `stripe-refund-entry` a row with no intent and earn a
- * 422 — while this dialog, reading the ROOTED figures off the same row, showed a
- * plausible full-refund amount. The mapper stamps it on every row; equal to
- * `id` for everything that was never moved.
- */
-export type RefundableEntry = Pick<
-  EntryManagementEntry,
-  'id' | 'totalFee' | 'dogName' | 'moneyRootEntryId'
-> &
-  // MYK9-1976: the show, so the dialog can print the club's policy text beside the amount.
-  Partial<Pick<EntryManagementEntry, 'showId'>>;
 
 function describeManualPolicy(policy: WithdrawalPolicy | null): string {
   if (!policy) return '';
@@ -156,6 +142,18 @@ export function RefundEntryDialog({
   const [confirmingIdentity, setConfirmingIdentity] = useState(false);
   const stepUpPromptPending = useStepUpPromptPending();
   const inFlightRef = useRef(false);
+  // MYK9-2303: a payout that completed while the dialog was open switches it to the club form.
+  const [payoutSentRefusal, setPayoutSentRefusal] = useState(false);
+
+  // After the payout the club settles the refund itself, so the dialog shows the club form.
+  const { data: payoutStatus, isPending: payoutStatusPending } = useQuery({
+    queryKey: showPayoutStatusQueryKey(entry?.showId ?? ''),
+    queryFn: () => getShowPayoutStatus(entry?.showId ?? ''),
+    enabled: open && Boolean(entry?.showId),
+    // Another official may have run the payout since the last open.
+    staleTime: 0,
+  });
+  const clubMode = payoutStatus === 'completed' || payoutSentRefusal;
 
   const fee = entry?.totalFee ?? 0;
   const feeCents = Math.round(fee * 100);
@@ -167,7 +165,7 @@ export function RefundEntryDialog({
   const { data: suggestion, isLoading: suggestionLoading } = useWithdrawalRefundSuggestion(
     entry?.moneyRootEntryId ?? entry?.id,
     feeCents,
-    open,
+    open && !clubMode && entry != null && isStripeRefundable(entry),
     entry?.id
   );
   const prefilledRef = useRef(false);
@@ -229,6 +227,7 @@ export function RefundEntryDialog({
       setPartialAmount('');
       setNotes('');
       setError(null);
+      setPayoutSentRefusal(false);
     }
     onOpenChange(nextOpen);
   };
@@ -312,6 +311,10 @@ export function RefundEntryDialog({
             // fall through to generic message
           }
         }
+        if (code === 'payout_already_sent') {
+          setPayoutSentRefusal(true);
+          return;
+        }
         const known = ERROR_MESSAGES[code ?? ''];
         if (!known) {
           logger.error('Entry refund failed', 'secretary', { code }, invokeError);
@@ -332,6 +335,46 @@ export function RefundEntryDialog({
       setSubmitting(false);
     }
   };
+
+  if (clubMode && entry) {
+    return (
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <ClubSettledRefundForm
+            entry={entry}
+            onClose={() => handleOpenChange(false)}
+            onChanged={onRefunded}
+          />
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  // MYK9-2303: a card refund already stamped this entry and the payout is not complete, so there
+  // is nothing to refund by card and nothing for the club to have paid back yet. While the payout
+  // read is in flight it says so, rather than flashing this note before the club form.
+  if (entry && !isStripeRefundable(entry)) {
+    const checkingPayout = payoutStatusPending && Boolean(entry.showId);
+    return (
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Refund entry payment</DialogTitle>
+            <DialogDescription>
+              {checkingPayout
+                ? 'Checking the show’s payout…'
+                : 'A card refund was already issued for this entry. Once the club has been paid for this show, you can record here what the club pays back directly.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handleOpenChange(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>

@@ -28,6 +28,7 @@ function raw(overrides: Partial<FinancialReportFormRowRaw> = {}): FinancialRepor
     card_refunded_cents: 0,
     card_order_refunded_cents: 0,
     card_held_cents: 0,
+    club_refunded_cents: 0,
     marked_paid_online: false,
     outstanding_cents: 0,
     ...overrides,
@@ -111,11 +112,36 @@ describe('toFormMoneyRow', () => {
   });
 });
 
+describe('money the club paid back itself after the payout (MYK9-2303)', () => {
+  const clubRefund = row({
+    card_collected_cents: 4000,
+    card_refunded_cents: 1500,
+    card_order_refunded_cents: 1500,
+    card_held_cents: 2500,
+    club_refunded_cents: 1000,
+  });
+
+  it('is its own figure: collected and refunded stand, and the net drops', () => {
+    const figures = { collected: 40, refunded: 15, clubRefunded: 10, net: 15, outstanding: 0 };
+    expect(formMoneyFooter(clubRefund)).toEqual(figures);
+    expect(buildFormMoneySummary([clubRefund])).toMatchObject(figures);
+  });
+
+  it('is its own bucket, so the breakdown still adds up to the net', () => {
+    const buckets = buildFormMoneyMethodBreakdown([clubRefund]);
+    expect(buckets.map(b => [b.label, b.net])).toEqual([
+      ['Online', 25],
+      ['Refunded by the club', -10],
+    ]);
+  });
+});
+
 describe('formMoneyFooter (owner decision 1)', () => {
   it('a part refund: $60 in, $30 back, $30 kept', () => {
     expect(formMoneyFooter(partRefund)).toEqual({
       collected: 60,
       refunded: 30,
+      clubRefunded: 0,
       net: 30,
       outstanding: 0,
     });

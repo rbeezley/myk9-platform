@@ -30,6 +30,7 @@ export function payoutFiguresRow(
     payout_completed_at: null,
     payout_created_at: null,
     paid_cents: 0,
+    club_refunded_cents: 0,
     ...overrides,
   };
 }

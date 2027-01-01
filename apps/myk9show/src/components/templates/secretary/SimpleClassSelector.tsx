@@ -246,7 +246,7 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
       {/* Streamlined Filters and Search */}
       <div className="myk9-class-filters">
         <div className="myk9-class-filters-row">
-          {/* Search with Selection Count */}
+          {/* Search */}
           <div className="myk9-class-search">
             <div className="myk9-class-search-wrapper relative">
               <Search className="myk9-class-search-icon" />
@@ -255,13 +255,8 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
                 placeholder="Search classes..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
-                className="myk9-class-search-input pr-20"
+                className="myk9-class-search-input"
               />
-              {selectedClasses.length > 0 && (
-                <div className="absolute right-3 top-1/2 transform -translate-y-1/2 bg-primary text-primary-foreground text-xs px-2 py-1 rounded-full font-medium">
-                  {selectedClasses.length} selected
-                </div>
-              )}
             </div>
           </div>
 
@@ -299,8 +294,8 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
             </Select>
           </div>
 
-          {/* Bulk Actions */}
-          <div className="myk9-class-bulk-actions">
+          {/* Bulk Actions, with the selection count beside them (never inside the search box) */}
+          <div className="myk9-class-bulk-actions flex-wrap items-center">
             <button
               type="button"
               onClick={allSelected ? clearAll : selectAll}
@@ -321,6 +316,11 @@ export const SimpleClassSelector: React.FC<SimpleClassSelectorProps> = ({
                 </>
               )}
             </button>
+            {selectedClasses.length > 0 && (
+              <span className="bg-primary text-primary-foreground text-xs px-2 py-1 rounded-full font-medium">
+                {selectedClasses.length} selected
+              </span>
+            )}
           </div>
         </div>
       </div>

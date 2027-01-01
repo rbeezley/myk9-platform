@@ -92,8 +92,9 @@ export const ClassFeeGrid: React.FC = () => {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1 sm:flex-none">
+          {/* Stacked on phones: beside "Set" the box is too narrow for its "Show fee" hint. */}
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-end">
+            <div className="w-full min-w-0 sm:w-auto sm:flex-none">
               <ClassFeeBox
                 id="class-fee-set-all"
                 label="Set every class to"
@@ -110,7 +111,9 @@ export const ClassFeeGrid: React.FC = () => {
               type="button"
               variant="outline"
               size="touch"
-              className={setAll.kind === 'error' && setAllText.trim() !== '' ? 'mb-7' : undefined}
+              className={
+                setAll.kind === 'error' && setAllText.trim() !== '' ? 'sm:mb-7' : undefined
+              }
               disabled={setAll.kind === 'error' || setAllChanges === 0}
               onClick={applySetAll}
             >

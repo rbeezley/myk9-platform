@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useUserStore } from '@/store/userStore';
+import type { User } from '@/types/user-types';
 import { judgeIdsQualifiedForShow } from './ClassSelectionStep.helpers';
 
 /**
@@ -9,7 +10,7 @@ import { judgeIdsQualifiedForShow } from './ClassSelectionStep.helpers';
 export function useQualifiedWizardJudges(
   judgeIds: readonly string[],
   organization: string | null | undefined
-): { qualifiedJudgeIds: string[]; peopleLoaded: boolean } {
+): { qualifiedJudgeIds: string[]; peopleLoaded: boolean; people: User[] } {
   const people = useUserStore(state => state.people);
   const loadPeople = useUserStore(state => state.loadPeople);
   useEffect(() => {
@@ -19,5 +20,5 @@ export function useQualifiedWizardJudges(
     () => judgeIdsQualifiedForShow(judgeIds, people, organization),
     [judgeIds, people, organization]
   );
-  return { qualifiedJudgeIds, peopleLoaded: people.length > 0 };
+  return { qualifiedJudgeIds, peopleLoaded: people.length > 0, people };
 }

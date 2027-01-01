@@ -9,8 +9,9 @@ import { WizardPublishBlockers } from '@/features/publishing/WizardPublishBlocke
 interface ReviewWarningCardProps {
   title: string;
   children: React.ReactNode;
-  actionLabel: string;
-  onAction: () => void;
+  /** With `onAction`, the button that jumps to the fix; omitted where no step is reachable. */
+  actionLabel?: string | undefined;
+  onAction?: (() => void) | undefined;
   'data-testid'?: string;
 }
 
@@ -59,10 +60,12 @@ export function ReviewWarningCard({
           <div>
             <h4 className="font-medium text-warning mb-1">{title}</h4>
             <p className="text-sm text-muted-foreground mb-2">{children}</p>
-            <Button variant="outline" size="sm" onClick={onAction}>
-              <Edit className="h-4 w-4 mr-1" />
-              {actionLabel}
-            </Button>
+            {onAction && (
+              <Button variant="outline" size="sm" onClick={onAction}>
+                <Edit className="h-4 w-4 mr-1" />
+                {actionLabel}
+              </Button>
+            )}
           </div>
         </div>
       </CardContent>

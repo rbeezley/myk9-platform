@@ -23,6 +23,7 @@ import {
   noJudgesNoticeFor,
 } from './ClassSelectionStep.helpers';
 import { useQualifiedWizardJudges } from './useQualifiedWizardJudges';
+import { withLoadedJudgeNames } from './reviewJudgeEligibility';
 import { TemplatePickerCard } from './TemplatePickerCard';
 import { ClassFeeGrid } from './ClassFeeGrid';
 import { feeMapOf, withShowFees } from './wizardClassFees';
@@ -253,7 +254,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   const totalClasses = trials.reduce((sum, trial) => sum + trial.classes.length, 0);
 
   // Only judges qualified for the show's registry are offered (MYK9-1580)
-  const { qualifiedJudgeIds, peopleLoaded } = useQualifiedWizardJudges(
+  const { qualifiedJudgeIds, peopleLoaded, people } = useQualifiedWizardJudges(
     show.judgeIds,
     show.organization
   );
@@ -261,9 +262,10 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     peopleLoaded,
     organization: show.organization,
   });
+  const judgeNames = withLoadedJudgeNames(judgeDetails, people);
   const availableJudges = qualifiedJudgeIds.map(judgeId => ({
     judgeId,
-    judgeName: judgeDetails[judgeId]?.name || 'Unknown Judge',
+    judgeName: judgeNames[judgeId]?.name || 'Unknown Judge',
     assignedDate: new Date().toISOString().split('T')[0],
     email: judgeDetails[judgeId]?.email || '',
     phone: judgeDetails[judgeId]?.phone || '',
@@ -434,6 +436,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                           onSelectionChange={handleClassSelectionChange}
                           existingClasses={existingClassesForTrial}
                           availableJudges={availableJudges}
+                          judgeDetails={judgeNames}
                           noJudgesNotice={judgesNotice}
                           // F4: the show does not exist yet, so there is nothing to
                           // link to -- send the secretary back to the step that owns

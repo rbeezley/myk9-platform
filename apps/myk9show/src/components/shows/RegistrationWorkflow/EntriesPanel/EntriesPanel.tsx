@@ -7,7 +7,7 @@ import { usePlatformFeeRates } from '@/hooks/queries/usePlatformFeeRates';
 import { useRegisterActionBar } from '@/hooks/useRegisterActionBar';
 import { useRegistrationShellChrome } from '../RegistrationShellChrome';
 import type { PaymentMethod } from '@/types/show-registration-types';
-import type { FeeCalculationResult } from '../PaymentStep/types';
+import { CLOSES_ENTRY_DETAILS_ATTR, type FeeCalculationResult } from '../PaymentStep/types';
 import {
   computePaymentTotals,
   countPanelLines,
@@ -259,7 +259,14 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             {totalsBlock}
           </div>
         )}
-        <div ref={footerRef}>
+        <div
+          ref={footerRef}
+          // The open list is tall enough to cover what the footer just scrolled to (MYK9-3887).
+          onClickCapture={event => {
+            const target = event.target as Element;
+            if (target.closest(`[${CLOSES_ENTRY_DETAILS_ATTR}]`)) setDetailsOpen(false);
+          }}
+        >
           {/* No vertical padding on a phone: the 44px Details button already sets
             the row height, and every pixel here is taken from the step (MYK9-622). */}
           <div className="flex min-h-11 flex-wrap items-center gap-x-2 px-4 sm:py-1.5">

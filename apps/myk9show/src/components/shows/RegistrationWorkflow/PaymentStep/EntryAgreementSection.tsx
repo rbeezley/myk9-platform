@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import DelightfulError from '@/components/ui/DelightfulError';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
-import type { EntryAgreementSectionProps } from './types';
+import { ENTRY_AGREEMENT_ROW_ID, type EntryAgreementSectionProps } from './types';
 
 export const EntryAgreementSection = ({
   organization,
@@ -71,7 +71,7 @@ export const EntryAgreementSection = ({
         </CollapsibleContent>
       </Collapsible>
 
-      <div className="flex items-start gap-2">
+      <div id={ENTRY_AGREEMENT_ROW_ID} className="flex items-start gap-2">
         <Checkbox
           id="entry-agreement"
           checked={agreed}

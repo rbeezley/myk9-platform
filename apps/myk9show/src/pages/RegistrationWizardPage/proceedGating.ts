@@ -32,6 +32,8 @@ export const AGREEMENT_MISSING_REASON =
   'The entry agreement for this show is not set up yet, so we cannot take this entry. Please contact myK9Show support.';
 
 /** MYK9-3844: the secretary confirms the signed paper form by ticking; it is never ticked for them. */
+export const AGREEMENT_UNTICKED_REASON =
+  'Please review and agree to the entry agreement to continue.';
 export const SIGNED_FORM_UNTICKED_REASON =
   'Check that the entry form is signed, then tick the entry agreement box to continue.';
 
@@ -202,9 +204,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       }
       if (ctx.agreementMissing) return AGREEMENT_MISSING_REASON;
       if (ctx.needsAgreement && !ctx.agreedToEntryAgreement) {
-        return ctx.agreementOnBehalf
-          ? SIGNED_FORM_UNTICKED_REASON
-          : 'Please review and agree to the entry agreement to continue.';
+        return ctx.agreementOnBehalf ? SIGNED_FORM_UNTICKED_REASON : AGREEMENT_UNTICKED_REASON;
       }
       if (ctx.waiversBlockedReason) return ctx.waiversBlockedReason;
       return null;

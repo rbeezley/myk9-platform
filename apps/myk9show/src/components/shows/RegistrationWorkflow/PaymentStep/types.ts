@@ -7,6 +7,11 @@ import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers'
 import type { WizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 
 /** Props for the top-level PaymentStep component. */
+/** The agreement checkbox row, so the disabled Submit can link to it (MYK9-3887). */
+export const ENTRY_AGREEMENT_ROW_ID = 'entry-agreement-row';
+/** A footer control that sends the reader into the step closes the phone list first. */
+export const CLOSES_ENTRY_DETAILS_ATTR = 'data-closes-entry-details';
+
 export interface PaymentStepProps {
   selectedDogs: string[];
   /** MYK9-3828: which classes are picked, so a UKC Master/Elite dog is asked for its alert. */

@@ -288,6 +288,7 @@ const REGRESSION_SPECS = [
   // Stateful and local-only: skips unless MYK9_PLAYWRIGHT_REGRESSION_ENABLED=true, service-role
   // setup refuses any non-local host, and its dogs and entries are removed in afterAll.
   '**/secretary/numberFirstAddDogJourney.spec.ts',
+  '**/secretary/enterOwnDogHandoff.spec.ts',
   // MYK9-1120: the only end-to-end proof of mail-in create (Add Person, Add Dog, Add New
   // Registration, Review, Complete in the one Quick Create slide-out). Every person, dog and
   // registration write is answered by the spec's own route mocks, so nothing persists and the

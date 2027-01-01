@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3040",
+  "kb": 20,
+  "reason": "Premium upload card, confirm boxes, class and judge matching and the shared reading parser for starting a first show from a premium. CI Build measured the precache 13 KB over budget on this PR."
+}

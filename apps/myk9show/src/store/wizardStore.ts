@@ -18,6 +18,7 @@ import {
 import type { CloneHydrationState } from './wizardStore.cloneTypes';
 import type { WizardActions } from './wizardStore.actionTypes';
 import type { WizardEntryAcceptance } from './wizardStore.entryAcceptance';
+import type { PremiumImport } from '@/features/premium-import/types';
 
 export type {
   CloneHydrationState,
@@ -54,6 +55,7 @@ export interface WizardState {
   /** Ids of the Trial 1s the wizard added per show day; null = none yet, [] = never (MYK9-3046). */
   seededTrialIds?: string[] | null | undefined;
   cloneSourceShowId?: string | null | undefined; // Clone source, kept with the draft (MYK9-3064).
+  premiumImport?: PremiumImport | null | undefined; // Filled from an uploaded premium (MYK9-3040).
   /** The new-show draft set aside while Add trials / Add classes is open (wizardStore.draft). */
   parkedCreateDraft: PersistedWizardDraft | null;
   /** `suggestedShowName` of the parked draft, kept off disk like the flag itself. */
@@ -153,6 +155,7 @@ const wizardPersistStorage = createWizardPersistStorage<unknown>();
 function loadDraftPatch(state: WizardState, draft: Partial<WizardState>) {
   return ensureShowDefaults({
     ...state,
+    premiumImport: null,
     ...draft,
     cloneGeneration: state.cloneGeneration + 1,
     suggestedShowName: null,
@@ -177,6 +180,7 @@ const initialState: WizardState = {
   trialsMovedCount: 0,
   seededTrialIds: null,
   cloneSourceShowId: null,
+  premiumImport: null,
   parkedCreateDraft: null,
   parkedSuggestedShowName: null,
   draftReadFailed: false,

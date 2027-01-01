@@ -6,6 +6,7 @@ import TrialConfigurationStep from '@/components/shows/wizard/steps/TrialConfigu
 import ClassSelectionStep from '@/components/shows/wizard/steps/ClassSelectionStep';
 import LimitsStep from '@/components/shows/wizard/steps/LimitsStep';
 import ReviewStep from '@/components/shows/wizard/steps/ReviewStep';
+import { PremiumStepCheck } from '@/features/premium-import/PremiumStepCheck';
 import type { ShowDetailsPart } from '@/components/shows/wizard/steps/ShowDetailsStep.types';
 import {
   getAllowedWizardSteps,
@@ -79,9 +80,19 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
   );
   switch (currentStep) {
     case WIZARD_STEP.ENTRIES:
-      return details('entries');
+      return (
+        <>
+          <PremiumStepCheck step="fees" />
+          {details('entries')}
+        </>
+      );
     case WIZARD_STEP.OFFICIALS:
-      return details('officials');
+      return (
+        <>
+          <PremiumStepCheck step="judges" />
+          {details('officials')}
+        </>
+      );
     case WIZARD_STEP.TRIALS: {
       return (
         <TrialConfigurationStep
@@ -97,24 +108,27 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
     }
     case WIZARD_STEP.CLASSES:
       return (
-        <ClassSelectionStep
-          {...stepProps}
-          existingDBClasses={
-            editMode?.mode === 'add-classes' || editMode?.mode === 'add-trials'
-              ? existingClasses.map(c => ({
-                  trialId: c.trialId,
-                  className: c.className || '',
-                  element: c.element || '',
-                  level: c.level || '',
-                  section: c.section || '',
-                }))
-              : undefined
-          }
-          trialView={trialView}
-          {...(focusTrialId ? { focusTrialId } : {})}
-          {...(editMode?.mode === 'add-classes' ? { addJudgeToShowId: editMode.showId } : {})}
-          feeSetup={!editMode}
-        />
+        <>
+          <PremiumStepCheck step="classes" />
+          <ClassSelectionStep
+            {...stepProps}
+            existingDBClasses={
+              editMode?.mode === 'add-classes' || editMode?.mode === 'add-trials'
+                ? existingClasses.map(c => ({
+                    trialId: c.trialId,
+                    className: c.className || '',
+                    element: c.element || '',
+                    level: c.level || '',
+                    section: c.section || '',
+                  }))
+                : undefined
+            }
+            trialView={trialView}
+            {...(focusTrialId ? { focusTrialId } : {})}
+            {...(editMode?.mode === 'add-classes' ? { addJudgeToShowId: editMode.showId } : {})}
+            feeSetup={!editMode}
+          />
+        </>
       );
     case WIZARD_STEP.LIMITS:
       return (

@@ -945,6 +945,8 @@ DELETE FROM public.club_premium_templates WHERE club_id IN (
 -- MYK9-3128: venue profiles are plain (no cascade) children of clubs, so a walkthrough's profile must go too.
 DELETE FROM public.club_venue_profiles WHERE club_id IN (
   'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
+DELETE FROM public.premium_import_attempts WHERE club_id IN (
+  'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
 DELETE FROM public.premium_generations WHERE club_id IN (
   'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
 DELETE FROM public.secretary_tasks    WHERE club_id IN (

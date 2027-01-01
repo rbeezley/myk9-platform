@@ -2,7 +2,6 @@
  * MYK9-3040: turn a reading into form values. Pure. Only blank fields are filled, a date only
  * while it is still ahead, and anything uncertain is left blank and reported.
  */
-import { formatCurrency } from '@/utils/format';
 import { getWizardClassIdentityKey } from '@/components/shows/wizard/steps/ClassSelectionStep.helpers';
 import { newWizardTrialId } from '@/store/wizardStore.seedTrials';
 import { defaultTrialType } from '@/store/wizardStore.trialType';
@@ -43,8 +42,7 @@ type Fill = <K extends PremiumShowKey>(
   key: K,
   source: PremiumValueKey,
   label: string,
-  value: ShowDraft[K],
-  shown: string
+  value: ShowDraft[K]
 ) => void;
 
 const ahead = (date: string, today: string) => date !== '' && date > today;
@@ -71,7 +69,7 @@ function fillFeesAndDates(
   ] as const) {
     const amount = Number(reading[source].value);
     if (!uncertain && amount > 0 && !current[key]) {
-      fill(key, source, label, amount, formatCurrency(amount));
+      fill(key, source, label, amount);
     }
   }
   for (const [key, source, label] of [
@@ -80,7 +78,7 @@ function fillFeesAndDates(
   ] as const) {
     const date = reading[source].value;
     if (ahead(date, today) && !current[key]) {
-      fill(key, source, label, new Date(`${date}T00:00:00`).toISOString(), date);
+      fill(key, source, label, new Date(`${date}T00:00:00`).toISOString());
     }
   }
   for (const [key, source, label] of [
@@ -88,7 +86,7 @@ function fillFeesAndDates(
     ['entryCloseDate', 'entry_close_date', 'Entries close'],
   ] as const) {
     const date = reading[source].value;
-    if (ahead(date, today) && !current[key]) fill(key, source, label, date, date);
+    if (ahead(date, today) && !current[key]) fill(key, source, label, date);
   }
 }
 
@@ -152,21 +150,20 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
     key: K,
     source: PremiumValueKey,
     label: string,
-    value: ShowDraft[K],
-    shown: string
+    value: ShowDraft[K]
   ) {
     show[key] = value;
     const { quote, page } = reading[source];
-    filled.push({ key, label, shown, quote, page });
+    filled.push({ key, label, value: String(value), quote, page });
   }
 
   const name = reading.show_name.value;
   if (name && (!draft.show.name || draft.show.name === draft.suggestedShowName)) {
-    fill('name', 'show_name', 'Show name', name, name);
+    fill('name', 'show_name', 'Show name', name);
   }
   const location = reading.location.value;
   if (location && !draft.show.location) {
-    fill('location', 'location', 'Location', location, location);
+    fill('location', 'location', 'Location', location);
   }
 
   const hasClasses = draft.trials.some(trial => trial.classes.length > 0);
@@ -234,6 +231,7 @@ export function buildImport(reading: PremiumExtraction, context: BuildImportCont
     record: {
       fileName: context.fileName,
       filled,
+      organization: known && !hasClasses ? organization : undefined,
       before: {
         show: draft.show,
         trials: draft.trials,

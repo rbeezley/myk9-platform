@@ -17,7 +17,8 @@ export type PremiumShowKey =
 export interface PremiumFilled {
   key: PremiumShowKey;
   label: string;
-  shown: string;
+  /** The draft value as filled; the field's tag goes once she changes it. */
+  value: string;
   quote: string;
   page: number;
 }
@@ -30,6 +31,8 @@ interface PremiumNote {
 export interface PremiumImport {
   fileName: string;
   filled: PremiumFilled[];
+  /** The organization taken from the premium (scent work, and no classes in the draft yet). */
+  organization?: string | undefined;
   /** The draft as it was before the upload, for Undo (offered only while still on Basics). */
   before: {
     show: ShowDraft;

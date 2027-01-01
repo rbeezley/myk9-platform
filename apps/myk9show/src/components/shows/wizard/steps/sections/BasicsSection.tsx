@@ -13,6 +13,11 @@ import { Label } from '@/components/ui/label';
 import type { ShowDraft } from '@/store/wizardStore';
 import { ORGANIZATIONS } from '../ShowDetailsStep.types';
 import { SectionHeading } from './SectionHeading';
+import {
+  PremiumOrganizationTag,
+  PremiumSource,
+  PremiumTag,
+} from '@/features/premium-import/PremiumFieldReview';
 import { VenuePinMap } from '@/components/common/LazyComponents';
 import { invalidateVenuePinIfLocationChanged } from '@/features/maps/invalidateVenuePin';
 import { VenueAddressAutocomplete } from '@/features/maps/VenueAddressAutocomplete';
@@ -81,6 +86,7 @@ export const BasicsSection: React.FC<BasicsSectionProps> = ({
           <Label htmlFor="show-name">
             Show Name
             <RequiredMark />
+            <PremiumTag field="name" />
           </Label>
           <Input
             id={SHOW_FIELD.name}
@@ -91,12 +97,14 @@ export const BasicsSection: React.FC<BasicsSectionProps> = ({
             className="border border-border bg-input rounded-md"
           />
           <FieldError field={SHOW_FIELD.name} />
+          <PremiumSource field="name" />
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="show-organization">
             Organization
             <RequiredMark />
+            <PremiumOrganizationTag />
           </Label>
           <Select
             value={organizationValue ?? show.organization ?? ''}
@@ -175,6 +183,7 @@ export const BasicsSection: React.FC<BasicsSectionProps> = ({
           <Label htmlFor="show-location">
             Location
             <RequiredMark />
+            <PremiumTag field="location" />
           </Label>
           <VenueAddressAutocomplete
             id={SHOW_FIELD.location}
@@ -188,6 +197,7 @@ export const BasicsSection: React.FC<BasicsSectionProps> = ({
             rows={3}
           />
           <FieldError field={SHOW_FIELD.location} />
+          <PremiumSource field="location" />
         </div>
 
         <div className="md:col-span-2">

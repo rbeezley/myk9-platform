@@ -12,7 +12,7 @@ const record: PremiumImport = {
     {
       key: 'preEntryFee',
       label: 'Pre-entry fee',
-      shown: '$28.00',
+      value: '28',
       quote: 'Entry fee $28',
       page: 3,
     },

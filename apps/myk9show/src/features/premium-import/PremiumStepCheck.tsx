@@ -5,6 +5,7 @@ import { getWizardClassIdentityKey } from '@/components/shows/wizard/steps/Class
 import { useWizardStore, type WizardState } from '@/store/wizardStore';
 import { formatCurrency } from '@/utils/format';
 import { confirmPremiumStep } from './draft';
+import { pageHint } from './pageHint';
 import type { PremiumImport, PremiumStep } from './types';
 
 const COPY: Record<PremiumStep, { question: string; confirm: string }> = {
@@ -22,8 +23,6 @@ const COPY: Record<PremiumStep, { question: string; confirm: string }> = {
   },
 };
 
-const where = (page: number) => (page > 0 ? ` Check page ${page} of your PDF.` : '');
-
 type Draft = Pick<WizardState, 'show' | 'trials' | 'judgeDetails'>;
 
 /** What will be saved, from the draft as it is now, beside what the premium said. */
@@ -34,25 +33,27 @@ function lines(record: PremiumImport, step: PremiumStep, draft: Draft): string[]
     return [
       ...fees.map(
         f =>
-          `${f.label} is now ${formatCurrency(Number(show[f.key] ?? 0))}. The premium read "${f.quote}".${where(f.page)}`
+          `${f.label} is now ${formatCurrency(Number(show[f.key] ?? 0))}. The premium read "${f.quote}".${pageHint(f.page)}`
       ),
       ...(show.preEntryFee > 0 && !show.dayOfShowFee
         ? ['There is no day-of-show fee, so it follows the pre-entry fee.']
         : []),
-      ...record.feeNotes.map(note => `The premium also says "${note.text}".${where(note.page)}`),
+      ...record.feeNotes.map(note => `The premium also says "${note.text}".${pageHint(note.page)}`),
     ];
   }
   if (step === 'judges') {
     return [
       ...show.judgeIds.map(id => {
         const page = record.judges.find(judge => judge.judgeId === id)?.page ?? 0;
-        return `${judgeDetails[id]?.name ?? 'A judge'} is selected.${where(page)}`;
+        return `${judgeDetails[id]?.name ?? 'A judge'} is selected.${pageHint(page)}`;
       }),
       ...record.judges
         .filter(judge => !judge.judgeId || !show.judgeIds.includes(judge.judgeId))
-        .map(judge => `The premium names ${judge.name}, who is not selected.${where(judge.page)}`),
+        .map(
+          judge => `The premium names ${judge.name}, who is not selected.${pageHint(judge.page)}`
+        ),
       ...record.officials.map(
-        person => `The premium lists ${person.name} as ${person.role}.${where(person.page)}`
+        person => `The premium lists ${person.name} as ${person.role}.${pageHint(person.page)}`
       ),
     ];
   }
@@ -60,15 +61,15 @@ function lines(record: PremiumImport, step: PremiumStep, draft: Draft): string[]
     ...trials.flatMap((trial, index) =>
       trial.classes.map(item => {
         const read = record.classEvidence[`${trial.id}|${getWizardClassIdentityKey(item)}`];
-        const source = read ? ` Read as "${read.text}".${where(read.page)}` : '';
+        const source = read ? ` Read as "${read.text}".${pageHint(read.page)}` : '';
         return `Trial ${index + 1}: ${String(item.customizations.className)}.${source}`;
       })
     ),
     ...record.repeatedClasses.map(
-      cls => `Printed more than once, added once: "${cls.text}".${where(cls.page)}`
+      cls => `Printed more than once, added once: "${cls.text}".${pageHint(cls.page)}`
     ),
     ...record.unmatchedClasses.map(
-      cls => `Not matched, so not added: "${cls.text}".${where(cls.page)}`
+      cls => `Not matched, so not added: "${cls.text}".${pageHint(cls.page)}`
     ),
   ];
 }

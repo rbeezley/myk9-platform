@@ -8,7 +8,7 @@ import { useClubStore } from '@/store/clubStore';
 import { useWizardStore } from '@/store/wizardStore';
 import { countLabel } from '@/utils/pluralize';
 import { undoImport } from './draft';
-import type { PremiumImport } from './types';
+import type { PremiumImport, PremiumStep } from './types';
 import { cancelPremiumUpload, uploadPremium, usePremiumStatus } from './upload';
 
 const FAILURES: Record<string, string> = {
@@ -91,13 +91,7 @@ export const PremiumImportCard: React.FC = () => {
           : 'Upload it and we fill in what we can. You review it before the show is created. Filling in the form by hand works just as well.'}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="touch"
-          className="gap-2"
-          onClick={() => input.current?.click()}
-        >
+        <Button type="button" size="touch" className="gap-2" onClick={() => input.current?.click()}>
           <FileUp className="h-4 w-4" />
           {status === 'failed' ? 'Choose another PDF' : 'Choose a PDF'}
         </Button>
@@ -116,55 +110,82 @@ export const PremiumImportCard: React.FC = () => {
   );
 };
 
-function headline(record: PremiumImport): string {
-  const unselectedJudges = record.judges.filter(judge => !judge.judgeId).length;
-  const parts = [
+function attention(record: PremiumImport) {
+  const judges = record.judges.filter(judge => !judge.judgeId);
+  const total = record.unmatchedClasses.length + judges.length + record.feeNotes.length;
+  const title = [
     record.unmatchedClasses.length > 0 &&
       countLabel(record.unmatchedClasses.length, 'class', 'classes'),
-    unselectedJudges > 0 && countLabel(unselectedJudges, 'judge'),
+    judges.length > 0 && countLabel(judges.length, 'judge'),
     record.feeNotes.length > 0 && countLabel(record.feeNotes.length, 'fee note'),
-  ].filter(Boolean);
-  if (parts.length === 0) return `Filled in from ${record.fileName}. Check it over.`;
-  const total = record.unmatchedClasses.length + unselectedJudges + record.feeNotes.length;
-  return `${parts.join(' and ')} ${total === 1 ? 'needs' : 'need'} attention`;
+  ]
+    .filter(Boolean)
+    .join(' and ');
+  const page = (n: number) => (n > 0 ? ` (page ${n})` : '');
+  const added = Object.keys(record.classEvidence).length;
+  const lines = [
+    ...(added > 0 ? [`${countLabel(added, 'class', 'classes')} added.`] : []),
+    ...record.unmatchedClasses.map(c => `"${c.text}"${page(c.page)} was not matched.`),
+    ...judges.map(
+      j => `Judge "${j.name}"${page(j.page)} was not found. Add them on the Officials step.`
+    ),
+    ...record.feeNotes.map(note => `Also printed: "${note.text}"${page(note.page)}.`),
+  ];
+  return { title: total > 0 ? `${title} ${total === 1 ? 'needs' : 'need'} attention` : '', lines };
 }
+
+const STEP_LABELS: Record<PremiumStep, string> = {
+  fees: 'Fees (Entries step)',
+  judges: 'Judges (Officials step)',
+  classes: 'Classes (Classes step)',
+};
+
+const subheading = 'text-sm font-semibold text-foreground';
 
 const ImportSummary: React.FC<{ record: PremiumImport; canUndo: boolean }> = ({
   record,
   canUndo,
-}) => (
-  <div className={box}>
-    <h3 className="text-base font-semibold text-foreground">{headline(record)}</h3>
-    {record.notes.map(note => (
-      <p key={note} className="text-sm text-warning">
-        {note}
-      </p>
-    ))}
-    {record.filled.length > 0 && (
-      <ul className="space-y-2">
-        {record.filled
-          .filter(filled => !filled.key.endsWith('Fee'))
-          .map(filled => (
-            <li key={filled.key} className="text-sm">
-              <span className="font-medium text-foreground">
-                {filled.label}: {filled.shown}
-              </span>
-              <span className="block text-muted-foreground">
-                Needs review. Read as &ldquo;{filled.quote}&rdquo;. Check page {filled.page} of your
-                PDF.
-              </span>
-            </li>
-          ))}
-      </ul>
-    )}
-    <p className="text-sm text-muted-foreground">
-      Review before you create the show: fees (Entries step), judges (Officials step) and classes
-      (Classes step). Enter this year&apos;s dates and event numbers.
-    </p>
-    {canUndo && (
-      <Button type="button" variant="outline" size="touch" onClick={undoImport}>
-        Undo upload
-      </Button>
-    )}
-  </div>
-);
+}) => {
+  const { title, lines } = attention(record);
+  return (
+    <div className={box}>
+      <div>
+        <h3 className="text-base font-semibold text-foreground">Filled from {record.fileName}</h3>
+        <p className="text-sm text-muted-foreground">
+          An AI read your premium, so it can be wrong. Review it for this year&apos;s show.
+        </p>
+      </div>
+      {record.notes.map(note => (
+        <p key={note} className="text-sm text-warning">
+          {note}
+        </p>
+      ))}
+      {lines.length > 0 && (
+        <div>
+          {title && <h4 className={subheading}>{title}</h4>}
+          <ul className="text-sm text-muted-foreground">
+            {lines.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {record.needs.length > 0 && (
+        <div>
+          <h4 className={subheading}>Review before you create the show</h4>
+          <ul className="text-sm text-muted-foreground">
+            {record.needs.map(step => (
+              <li key={step}>{STEP_LABELS[step]}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className={subheading}>Enter this year&apos;s dates and event numbers</p>
+      {canUndo && (
+        <Button type="button" variant="outline" size="touch" onClick={undoImport}>
+          Undo upload
+        </Button>
+      )}
+    </div>
+  );
+};

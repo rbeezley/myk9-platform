@@ -70,7 +70,7 @@ function setState(judgeIds: string[], classes: unknown[]) {
       officials: { secretary: [], chairman: [], steward: [] },
       judgeIds,
     },
-    judgeDetails: { B: { name: 'B Judge' } } as Record<string, { name: string }>,
+    judgeDetails: { B: { name: 'Unknown Judge' } } as Record<string, { name: string }>,
     setCurrentStep: vi.fn(),
   };
   h.wizard.mockImplementation((selector: (s: unknown) => unknown) => selector(state));

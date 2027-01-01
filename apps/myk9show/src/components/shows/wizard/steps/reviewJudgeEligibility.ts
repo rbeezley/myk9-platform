@@ -1,3 +1,4 @@
+import { judgeDisplayName } from '@/features/judges/qualifiedJudges';
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import type { User } from '@/types/user-types';
 import { judgeIdsQualifiedForShow, type WizardClassItem } from './ClassSelectionStep.helpers';
@@ -9,7 +10,7 @@ export interface ReviewJudgeEligibilityInput {
   organization: string | null | undefined;
   /** The people read is still on its way: nothing is judged yet. */
   loading: boolean;
-  /** The people read failed, so an empty list is not an answer still coming. */
+  /** The last people read failed or came back short: saved credentials may be out of date. */
   failed: boolean;
 }
 
@@ -17,7 +18,7 @@ export interface ReviewJudgeEligibility {
   registry: string;
   /** Read, and holding no active qualification for the registry. */
   unqualifiedIds: string[];
-  /** Not in the people list, so their credentials could not be read. Never called missing. */
+  /** Credentials could not be read (no record, or only a possibly stale one). */
   uncheckedIds: string[];
   /** Classes assigned to an unqualified judge. */
   classCount: number;
@@ -43,7 +44,7 @@ export function reviewJudgeEligibility({
     trial.classes.flatMap(cls => (cls.judgeId ? [cls.judgeId] : []))
   );
   const allIds = [...new Set([...judgeIds, ...classJudgeIds])];
-  const uncheckedIds = allIds.filter(id => !people.some(person => person.id === id));
+  const uncheckedIds = allIds.filter(id => failed || !people.some(person => person.id === id));
   const qualified = new Set(judgeIdsQualifiedForShow(allIds, people, organization));
   const unqualifiedIds = allIds.filter(id => !qualified.has(id) && !uncheckedIds.includes(id));
   if (unqualifiedIds.length === 0 && uncheckedIds.length === 0) return null;
@@ -54,4 +55,19 @@ export function reviewJudgeEligibility({
     uncheckedIds,
     classCount: classJudgeIds.filter(id => unqualifiedIds.includes(id)).length,
   };
+}
+
+/**
+ * The draft's judge names, preferring the loaded person: a clone made before people loaded
+ * holds "Unknown Judge" for a source assignment with no name.
+ */
+export function withLoadedJudgeNames(
+  judgeDetails: Record<string, { name: string } | undefined>,
+  people: readonly User[]
+): Record<string, { name: string } | undefined> {
+  const names = { ...judgeDetails };
+  for (const person of people) {
+    if (person.id in names) names[person.id] = { name: judgeDisplayName(person) };
+  }
+  return names;
 }

@@ -2,7 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useUserStore } from '@/store/userStore';
 import { countLabel } from '@/utils/pluralize';
 import { ReviewWarningCard } from './ReviewNoticeCards';
-import { reviewJudgeEligibility } from './reviewJudgeEligibility';
+import { reviewJudgeEligibility, withLoadedJudgeNames } from './reviewJudgeEligibility';
 import { useQualifiedWizardJudges } from './useQualifiedWizardJudges';
 
 interface ReviewJudgeEligibilityNoticeProps {
@@ -28,7 +28,7 @@ export function ReviewJudgeEligibilityNotice({
     useShallow(state => ({
       people: state.people,
       loading: state.isLoading,
-      failed: Boolean(state.error),
+      failed: Boolean(state.error) || state.directoryIncomplete,
     }))
   );
   const result = reviewJudgeEligibility({
@@ -42,8 +42,9 @@ export function ReviewJudgeEligibilityNotice({
   if (!result) return null;
 
   const { registry, unqualifiedIds, uncheckedIds, classCount } = result;
+  const loadedNames = withLoadedJudgeNames(judgeDetails, people);
   const names = (ids: string[]) =>
-    ids.map(id => judgeDetails[id]?.name || 'Unknown Judge').join(', ');
+    ids.map(id => loadedNames[id]?.name || 'Unknown Judge').join(', ');
 
   return (
     <>

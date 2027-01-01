@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   people: [] as unknown[],
   isLoading: false,
   error: null as string | null,
+  directoryIncomplete: false,
 }));
 
 vi.mock('@/store/userStore', () => ({
@@ -18,6 +19,7 @@ vi.mock('@/store/userStore', () => ({
       people: h.people,
       isLoading: h.isLoading,
       error: h.error,
+      directoryIncomplete: h.directoryIncomplete,
       loadPeople: vi.fn(),
     }),
 }));
@@ -28,8 +30,8 @@ import { reviewJudgeEligibility } from '../reviewJudgeEligibility';
 const person = (id: string, organization: string, status = 'Active') =>
   ({
     id,
-    firstName: id,
-    lastName: 'Judge',
+    firstName: id === 'ok' ? 'Olive' : 'Lee',
+    lastName: id === 'ok' ? 'Kay' : 'Apsed',
     judgeInfo: { judgeNumber: '1', qualifications: [{ organization, status }] },
   }) as unknown as User;
 
@@ -105,6 +107,7 @@ describe('ReviewJudgeEligibilityNotice', () => {
     h.people = [person('ok', 'AKC'), person('lapsed', 'AKC', 'Expired')];
     h.isLoading = false;
     h.error = null;
+    h.directoryIncomplete = false;
   });
 
   it('names the judge and their classes and links to Officials', () => {
@@ -116,6 +119,29 @@ describe('ReviewJudgeEligibilityNotice', () => {
     expect(card).not.toHaveTextContent('Olive Kay');
     fireEvent.click(screen.getByRole('button', { name: 'Review judges' }));
     expect(onReviewJudges).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a saved list that failed to refresh as unchecked, not as an answer', () => {
+    h.directoryIncomplete = true;
+    renderNotice();
+
+    expect(screen.queryByTestId('review-judge-credentials-warning')).toBeNull();
+    expect(screen.getByTestId('review-judge-credentials-unchecked')).toHaveTextContent(
+      'Olive Kay, Lee Apsed'
+    );
+  });
+
+  it('names a judge from the loaded person when the cloned name is a placeholder', () => {
+    render(
+      <ReviewJudgeEligibilityNotice
+        judgeIds={base.judgeIds}
+        trials={trials}
+        judgeDetails={{ lapsed: { name: 'Unknown Judge' } }}
+        organization="AKC"
+      />
+    );
+
+    expect(screen.getByTestId('review-judge-credentials-warning')).toHaveTextContent('Lee Apsed.');
   });
 
   it('offers no button where Officials cannot be reached', () => {

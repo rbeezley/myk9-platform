@@ -171,12 +171,6 @@ export const features = {
   // Overview. Nothing is deleted: the editor, CreateRolePage and CloneRolePage stay in the
   // code, and the server role RPCs are untouched. Flip to true to turn all of it back on.
   roleEditing: false,
-
-  // Start a club's first show from last year's premium PDF (MYK9-3040). OFF until it passes
-  // on real premiums and the owner says go. Before turning it on: deploy `extract-premium`,
-  // push its migration, set a spend limit on the Anthropic key, and name the AI provider in
-  // public/legal/privacy-policy.md. Env override: VITE_PREMIUM_IMPORT=true.
-  premiumImport: import.meta.env?.VITE_PREMIUM_IMPORT === 'true',
 } as const;
 
 export type Features = typeof features;

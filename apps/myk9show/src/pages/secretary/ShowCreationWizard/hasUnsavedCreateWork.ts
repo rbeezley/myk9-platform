@@ -1,4 +1,3 @@
-import { hasWorkPastStart } from '@/store/wizardSteps';
 import { hasDraftContent } from './WizardDraftResumeBanner';
 
 /**
@@ -18,8 +17,7 @@ export function hasUnsavedCreateWork(input: {
 }): boolean {
   if (!input.storeIsDirty) return false;
   if (!hasDraftContent({ showName: input.showName, trialCount: input.trialCount })) return false;
-  // Leaving Start is a choice of how to begin, not work of its own.
-  if (hasWorkPastStart(input.completedSteps)) return true;
+  if (input.completedSteps.length > 0) return true;
   const name = input.showName?.trim() ?? '';
   const untouchedSuggestion = name !== '' && name === input.suggestedShowName?.trim();
   return !untouchedSuggestion || input.trialCount > 0;

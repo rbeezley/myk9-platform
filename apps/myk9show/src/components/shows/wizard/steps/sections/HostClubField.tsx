@@ -130,18 +130,3 @@ export const HostClubField: React.FC<HostClubFieldProps> = ({
     </div>
   );
 };
-
-/** On Basics the club was already picked on Start; this says which, and goes back to it. */
-export const HostClubSummary: React.FC<{ name: string; onChange: () => void }> = ({
-  name,
-  onChange,
-}) => (
-  <div className="flex flex-wrap items-center gap-x-3 md:col-span-2">
-    <p className="text-sm text-muted-foreground">
-      Host club: <span className="font-semibold text-foreground">{name}</span>
-    </p>
-    <Button type="button" variant="link" className="h-auto min-h-[44px] px-0" onClick={onChange}>
-      Change on Start
-    </Button>
-  </div>
-);

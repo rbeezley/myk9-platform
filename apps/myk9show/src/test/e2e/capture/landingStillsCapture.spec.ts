@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { startBlankShow } from '../shared/wizardStep';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -217,8 +216,8 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
     // The club's "Set up the show": the Add Show wizard on its first step, as a new secretary meets it.
     await signInAsSecretary(desk, '/secretary/create-show/wizard');
     await stage('the Add Show wizard', desk, async () => {
-      await reloadUntilVisible(desk, desk.getByRole('button', { name: 'Start with a blank show' }));
-      await startBlankShow(desk);
+      const first = desk.getByText('Step 1 of 7');
+      await reloadUntilVisible(desk, first);
       await expectAppFont(desk);
       await expect(desk.getByRole('heading', { name: 'Basics' })).toBeVisible();
       // A fresh browser holds no draft from any earlier walk.
@@ -229,11 +228,10 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
       await desk.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await desk.mouse.move(0, 0);
       await desk.waitForTimeout(1200);
-      // The eight steps are whole in the window, first label to last. The labels sit in the step
+      // The seven steps are whole in the window, first label to last. The labels sit in the step
       // list; the current step's name is repeated beside the count, so scope to the list.
       const stepList = desk.getByTestId('wizard-step-list');
       for (const step of [
-        'Start',
         'Basics',
         'Entries',
         'Officials',

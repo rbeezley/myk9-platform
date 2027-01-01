@@ -10,7 +10,6 @@
  * binding is gone rather than guarded harder — nothing maps Escape to "abandon this
  * form", and the deliberate exit keeps the draft (MYK9-1793).
  */
-import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -85,7 +84,6 @@ describe('ShowCreationWizardPage — Escape', () => {
   });
 
   it('does not offer to discard after the secretary has typed', async () => {
-    useWizardStore.setState({ currentStep: WIZARD_STEP.BASICS });
     // The reported case: the wizard is dirty, so the old listener fired. Typing a show
     // name is the least a secretary does before reaching for a picker.
     render(<ShowCreationWizardPage />);

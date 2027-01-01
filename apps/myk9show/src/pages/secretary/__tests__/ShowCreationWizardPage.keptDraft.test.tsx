@@ -2,7 +2,6 @@
  * MYK9-1794 — Add Show after an Add trials / Add classes visit, and the "we kept it"
  * reassurance on the way out of a half-built new show.
  */
-import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -58,7 +57,6 @@ describe('ShowCreationWizardPage — the kept new-show draft', () => {
     // Module singleton: leave no edit visit or draft behind for the next (shuffled) test.
     useWizardStore.getState().endEditVisit();
     useWizardStore.getState().resetWizard();
-    useWizardStore.setState({ currentStep: WIZARD_STEP.BASICS });
   });
 
   afterEach(() => {
@@ -90,8 +88,6 @@ describe('ShowCreationWizardPage — the kept new-show draft', () => {
 
   it('says the show was kept when she leaves one with a name', async () => {
     useWizardStore.getState().updateShowData({ name: 'Spring Trial (new)' });
-    // Start is where the footer says Cancel.
-    useWizardStore.setState({ currentStep: WIZARD_STEP.START });
     render(<ShowCreationWizardPage />);
 
     await pressCancel();
@@ -104,8 +100,6 @@ describe('ShowCreationWizardPage — the kept new-show draft', () => {
     // Opening the wizard auto-fills her as secretary, which marks the form dirty. Dirty is
     // not "a show worth keeping"; the banner's own test (a name or a trial) decides.
     useWizardStore.getState().setDirty(true);
-    // Start is where the footer says Cancel.
-    useWizardStore.setState({ currentStep: WIZARD_STEP.START });
     render(<ShowCreationWizardPage />);
 
     await pressCancel();

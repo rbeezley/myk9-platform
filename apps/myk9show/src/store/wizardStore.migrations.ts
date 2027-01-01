@@ -1,12 +1,11 @@
 import { format } from 'date-fns';
-import { WIZARD_STEP } from './wizardSteps';
 import { storeClockTime } from '@myk9/core';
 import { withoutJudge, type TrialJudgeFields } from './wizardStore.judges';
 
 const LEGACY_GENERATED_NAME =
   /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) Trial [1-9]\d*$/;
 
-export const WIZARD_STORE_VERSION = 9;
+export const WIZARD_STORE_VERSION = 8;
 
 /** Legacy inputs were formatted as local wall-clock ISO, never as UTC instants. */
 function recoverSchedule(trial: Record<string, unknown>): Record<string, unknown> {
@@ -60,23 +59,7 @@ export function migrateWizardState(persistedState: unknown, version: number): un
   const windowed = version < 5 ? withPickedEntryWindow(migrated) : migrated;
   const sixStep = version < 6 ? withSixSteps(windowed) : windowed;
   const limits = version < 7 ? withLimitsStep(sixStep) : sixStep;
-  const staffed = withoutRemovedJudges(limits);
-  return version < 9 ? withStartStep(staffed) : staffed;
-}
-
-/**
- * v9 (MYK9-3040): a Start step sits before Basics. A saved draft nobody has touched opens on
- * it; one with anything entered stays where it was.
- */
-function withStartStep(state: Record<string, unknown>): Record<string, unknown> {
-  const show = state.show as { name?: unknown } | undefined;
-  const untouched =
-    show !== undefined &&
-    state.currentStep === WIZARD_STEP.BASICS &&
-    !(state.completedSteps as unknown[] | undefined)?.length &&
-    !show.name &&
-    !(state.trials as unknown[] | undefined)?.length;
-  return untouched ? { ...state, currentStep: WIZARD_STEP.START } : state;
+  return withoutRemovedJudges(limits);
 }
 
 /**

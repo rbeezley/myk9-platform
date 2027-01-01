@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { getAllowedWizardSteps, wizardStepPosition } from '../show-creation-wizard-types';
 
 describe('wizardStepPosition', () => {
-  it('counts Start as step 1 for a new show', () => {
-    expect(wizardStepPosition(null, -1)).toBe(1);
-    expect(wizardStepPosition(null, 0)).toBe(2);
-    expect(wizardStepPosition(null, 6)).toBe(8);
+  it('is step + 1 for a new show', () => {
+    expect(wizardStepPosition(null, 0)).toBe(1);
+    expect(wizardStepPosition(null, 6)).toBe(7);
   });
 
   it('counts only the steps Add trials visits, so Review is 6 of 6', () => {

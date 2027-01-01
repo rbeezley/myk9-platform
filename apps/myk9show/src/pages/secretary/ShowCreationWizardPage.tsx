@@ -5,7 +5,6 @@ import {
   isWizardRailClickable,
   getPreviousAllowedStep,
 } from './ShowCreationWizard/show-creation-wizard-types';
-import { usePremiumStatus } from '@/features/premium-import/upload';
 import { resolveFocusTrialId } from './ShowCreationWizard/editModeResolution';
 import { getEditModeReturnPath } from './ShowCreationWizard/showSaveCompletion';
 import { hasUnsavedEditWork } from './ShowCreationWizard/hasUnsavedEditWork';
@@ -25,7 +24,6 @@ import HorizontalProgressIndicator from '@/components/shows/wizard/components/Ho
 import WizardNavigation from '@/components/shows/wizard/components/WizardNavigation';
 import {
   WIZARD_STEPS,
-  WIZARD_STEP,
   type EditMode,
   type CreatedShow,
   getEditModeTitle,
@@ -350,10 +348,8 @@ const ShowCreationWizardPageContent: React.FC = () => {
   // The step's number among the steps this mode visits, matching the progress indicator.
   const stepPosition = wizardStepPosition(modeAllowedSteps, currentStep);
 
-  // A premium being read pauses the form, Next included (MYK9-3040).
-  const readingPremium = usePremiumStatus().status === 'reading';
   const handleNext = useCallback(async () => {
-    if (cloneHydration.status === 'hydrating' || readingPremium) return;
+    if (cloneHydration.status === 'hydrating') return;
     setHasAttemptedNext(true);
 
     // Check validation before allowing navigation
@@ -402,7 +398,6 @@ const ShowCreationWizardPageContent: React.FC = () => {
   }, [
     currentStep,
     cloneHydration.status,
-    readingPremium,
     markStepCompleted,
     setCurrentStep,
     show,
@@ -442,7 +437,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
   // validation banner + inline "N items remaining" hint. Decoupled from
   // completedSteps to avoid auto-advance from markStepCompleted side effects
   // during re-renders.
-  const canGoNext = !isLoading && !readingPremium && cloneHydration.status !== 'hydrating';
+  const canGoNext = !isLoading && cloneHydration.status !== 'hydrating';
 
   // The top banner lists only what belongs to no single field; the rest sits under its field.
   const bannerMessages = bannerIssues(validationIssues, registeredFields).map(i => i.message);
@@ -569,7 +564,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
                 onFocus={revealFocusedBelowChrome}
                 className={`animate-in fade-in slide-in-from-right-4 p-4 duration-300 sm:p-8 ${WIZARD_CONTENT_SCROLL_MARGIN_CLASS}`}
                 role="region"
-                aria-label={`Step ${stepPosition}: ${WIZARD_STEPS.find(step => step.id === currentStep)?.label}`}
+                aria-label={`Step ${stepPosition}: ${WIZARD_STEPS[currentStep]?.label}`}
               >
                 {editModeResolution.state === 'loading' ||
                 editModeResolution.state === 'unavailable' ||
@@ -620,13 +615,11 @@ const ShowCreationWizardPageContent: React.FC = () => {
             </div>
 
             {/* Navigation - Fixed at bottom, hidden on Review step */}
-            {currentStep < WIZARD_STEP.REVIEW && (
+            {currentStep < WIZARD_STEPS.length - 1 && (
               <div className="relative border-t bg-muted/20 p-4 sm:p-6 rounded-b-2xl">
                 <WizardNavigation
                   currentStep={currentStep}
-                  totalSteps={WIZARD_STEP.REVIEW + 1}
-                  firstStep={editMode ? WIZARD_STEP.BASICS : WIZARD_STEP.START}
-                  hideNext={currentStep === WIZARD_STEP.START}
+                  totalSteps={WIZARD_STEPS.length}
                   canGoBack={canGoBack}
                   canGoNext={canGoNext}
                   onBack={handleBack}

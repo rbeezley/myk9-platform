@@ -79,7 +79,6 @@ const goToStep = (currentStep: number) => act(() => useWizardStore.setState({ cu
 describe('show name across Show details and Trials', () => {
   beforeEach(() => {
     useWizardStore.getState().resetWizard();
-    useWizardStore.setState({ currentStep: WIZARD_STEP.BASICS });
     useWizardStore.getState().updateShowData({ clubId: 'club-1' });
   });
 

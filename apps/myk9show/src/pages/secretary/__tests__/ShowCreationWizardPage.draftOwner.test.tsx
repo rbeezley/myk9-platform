@@ -2,7 +2,6 @@
  * MYK9-3511 — a new-show draft is offered only to the account that made it, and sign-out
  * removes it from the device.
  */
-import { WIZARD_STEP } from '@/store/wizardSteps';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -55,15 +54,12 @@ function signOutOnDevice() {
 
 function saveDraftAs(ownerId: string | null) {
   if (ownerId) signInOnDevice(ownerId);
-  useWizardStore.setState({ ownerId, currentStep: WIZARD_STEP.BASICS });
+  useWizardStore.setState({ ownerId });
   useWizardStore.getState().updateShowData({ name: 'Spring Trial (A)' });
   useWizardStore.getState().setDirty(false);
 }
 
-// On Start there is no name field, so the store answers for what a Basics would show.
-const shownName = () =>
-  document.querySelector<HTMLInputElement>('#show-name')?.value ??
-  useWizardStore.getState().show.name;
+const shownName = () => document.querySelector<HTMLInputElement>('#show-name')?.value;
 
 describe('ShowCreationWizardPage — whose draft it is', () => {
   beforeEach(async () => {

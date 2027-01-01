@@ -123,7 +123,6 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   platform_waitlist: 'SELECT',
   premium_generation_attempts: '',
   premium_generations: 'SELECT,INSERT',
-  premium_import_attempts: '',
   presence_samples: '',
   presence_show_samples: '',
   presence_signed_out_show_samples: '',

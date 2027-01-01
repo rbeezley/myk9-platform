@@ -14,7 +14,6 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     return { startPath: '/secretary/create-show/wizard' };
   },
   async ready(page) {
-    await page.getByRole('button', { name: 'Start with a blank show' }).click({ timeout: 60000 });
     await page.getByLabel(/Show Name/i).waitFor({ timeout: 60000 });
   },
   async run(c) {

@@ -1,8 +1,10 @@
 # Start a club's first show from last year's premium (MYK9-3040)
 
-> **Status:** Active
+> **Status:** Abandoned
 
-Design only, waiting on the owner's approval. Mockups: project files `premium-import-3040/`.
+The owner shelved this on 2027-01-01: not worth the support issues it could cause. The built code was
+removed again before its database migration was ever applied. It is kept in git history:
+PR #6310 (commit `2079b7507b`) and the screen changes in closed PR #6313.
 
 ## What it does
 

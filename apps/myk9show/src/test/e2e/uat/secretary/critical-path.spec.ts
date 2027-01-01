@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { startBlankShow } from '../../shared/wizardStep';
 import { signInAsSecretary } from '../shared/auth';
 import {
   installSecretaryFixture,
@@ -75,10 +74,6 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     await expect(page.getByRole('heading', { name: 'Add Show', level: 2 })).toBeVisible({
       timeout: 15000,
     });
-    await expect(
-      page.getByRole('button', { name: 'Select an existing show to clone' })
-    ).toBeVisible();
-    await startBlankShow(page);
     // The shared required marker reads "(required)" to assistive tech (MYK9-931), so assert
     // the field is labelled AND required, not a literal "Show Name *" text node.
     await expect(page.getByLabel(/^Show Name[\s*]*\(required\)/)).toBeVisible();
@@ -86,6 +81,9 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     // MYK9-3047: the entry period is on the Entries step, not Basics.
     await expect(page.getByText('Entry Period', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel(/^Location[\s*]*\(required\)/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Select an existing show to clone' })
+    ).toBeVisible();
     await expect(page.getByText(/\d+ items? remaining/i)).toBeVisible();
 
     await page.getByRole('button', { name: /^Next$/ }).click();

@@ -28,8 +28,7 @@ function alignedTrialsPatch(
  * a chosen date. Leaving the trial step clears the moved-dates notice.
  */
 export function stepTransitionPatch(state: WizardState, step: number): Partial<WizardState> {
-  // Start counts too: the rail can jump from it past Basics after dates were changed there.
-  const offBasics = state.currentStep <= WIZARD_STEP.BASICS && step > WIZARD_STEP.BASICS;
+  const offBasics = state.currentStep === WIZARD_STEP.BASICS && step > WIZARD_STEP.BASICS;
   // A seed (Trial 1 per show day, MYK9-3046) replaces only trials she never
   // touched, so it moves nothing of hers and does not redirect to the Trials step.
   const seeded = offBasics ? seededTrialsPatch(state) : undefined;

@@ -3,7 +3,6 @@ import { ShowDatesFields } from '@/components/shows/ShowDatesFields';
 import type { ShowDraft } from '@/store/wizardStore';
 import { entryPick } from '@/features/_shared/entryWindowPick';
 import { SectionHeading } from './SectionHeading';
-import { PremiumDateSources } from '@/features/premium-import/PremiumFieldReview';
 
 interface DatesEntrySectionProps {
   show: ShowDraft;
@@ -44,9 +43,6 @@ export const DatesEntrySection: React.FC<DatesEntrySectionProps> = ({
       }
       datesError={dateRangeValid ? undefined : 'Start date must be before end date'}
       entryError={entryDatesValid ? undefined : 'Entry open date must be before close date'}
-    />
-    <PremiumDateSources
-      fields={part === 'entry' ? ['entryOpenDate', 'entryCloseDate'] : ['startDate', 'endDate']}
     />
   </div>
 );

@@ -27,7 +27,7 @@ export const SET_UP_SHOW_LINES = {
   },
   people: {
     step: 'Step 3 of 7 · Officials',
-    text: 'Pick the show chair and add the judges. You are already the secretary.',
+    text: 'Pick the trial chair and add the judges. You are already the secretary.',
   },
   trials: {
     step: 'Step 4 of 7 · Trials',

@@ -43,7 +43,7 @@ export const setUpShowClip: ClipDefinition<SetUpShowKey> = {
     await c.type(p.getByLabel(/Day-of-show fee/i), '30', 600);
     await c.click(p.getByRole('button', { name: /^Next/ }), 1500);
     await c.caption('people');
-    await c.click(p.getByText('Select Chair', { exact: true }), 900);
+    await c.click(p.getByText('Select Trial Chair', { exact: true }), 900);
     await c.click(p.getByText('Dana Whitcomb'), 900);
     await c.click(p.getByText('Search and add judges', { exact: true }), 900);
     await c.click(p.getByText('Pat Donovan'), 900);

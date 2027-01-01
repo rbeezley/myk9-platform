@@ -19,10 +19,21 @@ The rule now exists on the device (`features/placements/placementRule.ts`, `rank
 - One fixture file, `supabase/tests/fixtures/placement-rule/cases.json`, covers faults, time, exact ties, a recorded flip, a flip that is incomplete or repeated, a tie across 4th, a tie below 4th, withdrawn, absent and deleted dogs, a Qualified at exactly max time, timed and untimed disciplines, and nationals points.
 - `placementRuleParity.test.ts` runs every case through `rankClass`. The SQL test `myk9_3130_placement_rule_parity_test.sql` embeds the same file and runs it through `recalculate_class_placements`. The TypeScript test fails when the embedded copy differs from the file, so the two cannot drift apart unnoticed.
 
+## Offline coin flips (MYK9-3163, owner go 2026-12-31)
+
+Built on the upload queue instead of the queue this plan cut, which answers the four things that sank it:
+
+- **Durable, per account, survives a closed tab:** a flip is an ordinary queued write (`features/placements/queuedCoinFlips.ts`), owned and kept like a score. It is sent after the class's unsent scores and after any earlier flip of the class.
+- **Correcting a recorded flip:** the correction is queued behind the first one. Nothing is removed or rewritten on the device.
+- **Replay and stale flips:** `set_class_tie_order` takes `p_expected_ids`, the recorded order the secretary saw, and checks it under the class lock. Already recorded: no-op. Recorded differently: refused (MK021). Dogs no longer tied: refused (MK016).
+- **A refused flip** shows the failed-write notice, and the reconnect comparison names the dogs whose places differ.
+
+While a flip waits, the overlay places the class with it and Post waits for the comparison. Deploy order: migration `20270101053700`, then the front end.
+
 ## What it does
 
 1. **Overlay on read.** `getReplicatedSecretaryEntriesForShow` (the one read Show Desk, Results, reports and result labels share) replaces `final_placement`, `placement_tie` and `placement_tiebreak` with the device's own for a class that, with no connection, holds a score not yet sent, has a coin flip waiting, or has a snapshot waiting for the server. A class is placed only once every dog it still owes a run is accounted for, as `refresh_class_scoring_state` does; until then its placements are blank. Everything else shows the server's placements untouched. Printed sheets and labels (`reads.ts`) get the same overlay, so a sheet never disagrees with the screen.
-2. **Coin flips stay online-only.** Recording a flip needs a connection (the dialog says so, as before). Offline, an exact tie within 4th shows as tied and waiting for a flip, exactly as the server would.
+2. **Coin flips** (online-only until MYK9-3163, above). Offline, an exact tie within 4th shows as tied and waiting for a flip until the secretary records it.
 3. **On reconnect** (`reconcileLocalPlacements`): wait until the device has no unsent change, download the show, and compare the server's placements with the snapshot of what this laptop showed. A difference becomes a notice naming the class and dogs, kept until dismissed. The server stays the final word; posting stays online-only.
 4. **Unchanged:** Post still needs a connection and says so.
 

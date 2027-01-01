@@ -187,7 +187,7 @@ describe('Show Desk coin flip correction', () => {
       expect(save).toHaveBeenCalledWith({
         classId: 'class-1',
         trialId: 'trial-1',
-        orders: [['Rex', 'Bella']],
+        flips: [{ order: ['Rex', 'Bella'], expected: ['Bella', 'Rex'] }],
       })
     );
   });
@@ -222,7 +222,7 @@ describe('Show Desk coin flip correction', () => {
       expect(save).toHaveBeenCalledWith({
         classId: 'class-1',
         trialId: 'trial-1',
-        orders: [['Rex', 'Bella']],
+        flips: [{ order: ['Rex', 'Bella'], expected: ['Bella', 'Rex'] }],
       })
     );
   });
@@ -267,7 +267,7 @@ describe('Show Desk coin flip correction', () => {
       expect(save).toHaveBeenCalledWith({
         classId: 'class-1',
         trialId: 'trial-1',
-        orders: [['Rex', 'Bella']],
+        flips: [{ order: ['Rex', 'Bella'], expected: [] }],
       })
     );
   });

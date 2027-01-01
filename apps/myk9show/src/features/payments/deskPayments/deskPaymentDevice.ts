@@ -6,6 +6,7 @@
  */
 import { databaseManager, REPLICATION_STORES, type PendingMutation } from '@myk9/replication';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
+import { readUnsentWriteIds } from '@/services/replication/unsentWriteIds';
 import {
   ledgerActionRpcArgs,
   type EnrollmentLedgerAction,
@@ -197,29 +198,8 @@ async function deskPaymentSend(form: DeskForm, payment: TypedDeskPayment) {
       p_client_payment_id: payment.clientPaymentId,
     },
     rpc: { name: DESK_ENTRY_PAYMENT_RPC },
-    dependsOn: await readUnsentEntryWriteIds(entryId),
+    dependsOn: await readUnsentWriteIds(m => m.tableName === ENTRIES_TABLE && m.rowId === entryId),
   };
-}
-
-/**
- * Every write of this entry still on the device, waiting or stopped, from ANY account (one read
- * of the queue and its dead letters). An entry saved by another account holds the payment until
- * that account sends it, instead of the payment reaching the server before its entry.
- */
-async function readUnsentEntryWriteIds(entryId: string): Promise<string[]> {
-  const db = await databaseManager.getDatabase('MutationManager');
-  const tx = db.transaction(
-    [REPLICATION_STORES.PENDING_MUTATIONS, REPLICATION_STORES.FAILED_MUTATIONS],
-    'readonly'
-  );
-  const [pending, failed] = (await Promise.all([
-    tx.objectStore(REPLICATION_STORES.PENDING_MUTATIONS).getAll(),
-    tx.objectStore(REPLICATION_STORES.FAILED_MUTATIONS).getAll(),
-  ])) as [PendingMutation[], PendingMutation[]];
-  await tx.done;
-  return [...pending, ...failed]
-    .filter(m => m.tableName === ENTRIES_TABLE && String(m.rowId) === entryId)
-    .map(m => m.id);
 }
 
 /**

@@ -12,7 +12,6 @@ interface CoinFlipPanelProps {
   isNationals: boolean | null;
   rankingKeyState: CoinFlipGroupsState;
   onRetry: () => void;
-  online: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -28,7 +27,6 @@ export function CoinFlipPanel({
   isNationals,
   rankingKeyState,
   onRetry,
-  online,
   open,
   onOpenChange,
 }: CoinFlipPanelProps) {
@@ -46,11 +44,21 @@ export function CoinFlipPanel({
       groups={groups}
       groupsState={rankingKeyState}
       onRetry={onRetry}
-      online={online}
       saving={coinFlip.isPending}
       onSave={orders =>
         coinFlip
-          .save({ classId: row.id, trialId: row.trialId, orders })
+          .save({
+            classId: row.id,
+            trialId: row.trialId,
+            // The order on screen is what the secretary saw: the server checks it (MYK9-3163).
+            flips: orders.map((order, index) => {
+              const group = groups[index];
+              return {
+                order,
+                expected: group?.recorded ? group.entries.map(entry => entry.entryId) : [],
+              };
+            }),
+          })
           .then(() => onOpenChange(false))
           .catch(() => undefined)
       }

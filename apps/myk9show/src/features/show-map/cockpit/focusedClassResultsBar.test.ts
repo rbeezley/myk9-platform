@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { fromPartial } from '@total-typescript/shoehorn';
 
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
-import { OFFLINE_COIN_FLIP_MESSAGE } from '@/features/results-tab/CoinFlipDialog';
 import { OFFLINE_RELEASE_REASON } from '@/features/results-tab/releaseClassRow';
 import {
   focusedClassResultsBar,
@@ -272,13 +271,13 @@ describe('focusedClassResultsBar gates', () => {
     }
   });
 
-  it('holds the coin flip offline with the offline coin-flip words', () => {
+  it('offers the coin flip with no connection (MYK9-3163)', () => {
     const bar = focusedClassResultsBar(row({ phase: 'needs-coin-flip' }), {
       ...GATES,
       online: false,
     });
-    expect(bar).toMatchObject({ action: 'coin-flip', disabled: true });
-    expect(bar.note).toBe(OFFLINE_COIN_FLIP_MESSAGE);
+    expect(bar).toMatchObject({ action: 'coin-flip', disabled: false });
+    expect(bar.note).toMatch(/Flip a coin/);
   });
 
   it('says to mark the class complete before its scores can be checked', () => {

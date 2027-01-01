@@ -1,12 +1,15 @@
 /**
  * MYK9-1473: dogs tied on score and time for a ribbon are placed by a coin flip the secretary
- * records. ONLINE ONLY, like the results check: the flip is a server RPC (`set_class_tie_order`,
- * show managers only) that must judge it against the scores as they are now. The tie groups
+ * records. The flip is a server RPC (`set_class_tie_order`, show managers only) that judges it
+ * against the scores and the recorded order as they are now; with no connection it waits in the
+ * upload queue instead (MYK9-3163, `features/placements/queuedCoinFlips`). The tie groups
  * themselves are replicated data (`deriveClassTies`, coinFlipRows.ts).
  *
  * No React here, so the Results tab and its tests share it.
  */
 import { supabase } from '@/services/database/supabaseClient';
+import { CLASS_TIE_RPC } from '@/services/replication/classTieRpc';
+import { coinFlipRpcArgs, type CoinFlip } from '@/features/placements/queuedCoinFlips';
 
 /**
  * Records the flip for each group, one `set_class_tie_order` call per group, in the order given.
@@ -15,14 +18,10 @@ import { supabase } from '@/services/database/supabaseClient';
  */
 export async function recordCoinFlips(input: {
   classId: string;
-  /** Each group's entry ids, the dog that won the flip first. */
-  orders: readonly (readonly string[])[];
+  flips: readonly CoinFlip[];
 }): Promise<void> {
-  for (const order of input.orders) {
-    const { error } = await supabase.rpc('set_class_tie_order', {
-      p_class_id: input.classId,
-      p_entry_ids: [...order],
-    });
+  for (const flip of input.flips) {
+    const { error } = await supabase.rpc(CLASS_TIE_RPC, coinFlipRpcArgs(input.classId, flip));
     if (error) throw error;
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyLocalPlacements, type OverlayEntry } from './applyLocalPlacements';
 import { EMPTY_STATE, type LocalPlacementState } from './localPlacementStore';
+import type { QueuedCoinFlip } from './queuedCoinFlips';
 
 function entry(id: string, patch: Partial<OverlayEntry> = {}): OverlayEntry {
   return {
@@ -36,6 +37,7 @@ const offline = (
   offline: offlineNow,
   isNationals: false,
   state,
+  queuedFlips: [] as QueuedCoinFlip[],
 });
 
 describe('applyLocalPlacements (MYK9-3130)', () => {
@@ -106,7 +108,7 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
     expect(placed(result, 'c')).toEqual([null, null]);
   });
 
-  it('marks an exact tie unresolved, since a coin flip needs a connection', () => {
+  it('marks an exact tie unresolved until its coin flip is recorded', () => {
     const tied = [entry('a'), entry('b')];
     const unresolved = applyLocalPlacements(tied, offline(['a']));
     expect(placed(unresolved, 'a')).toEqual([1, 'unresolved']);
@@ -153,5 +155,40 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
     );
     expect(placed(result, 'a')).toEqual([null, null]);
     expect(result.snapshots).toEqual({});
+  });
+});
+
+describe('applyLocalPlacements with a coin flip waiting to be sent (MYK9-3163)', () => {
+  const tied = [entry('a'), entry('b')];
+
+  it('places the tie in the flipped order and keeps what it showed', () => {
+    const result = applyLocalPlacements(tied, {
+      ...offline([]),
+      queuedFlips: [{ classId: 'class-1', order: ['b', 'a'] }],
+    });
+    expect(placed(result, 'b')).toEqual([1, null]);
+    expect(placed(result, 'a')).toEqual([2, null]);
+    expect(result.placements.get('b')?.tiebreak).toBe(1);
+    expect(result.snapshots['class-1']?.entries.b?.placement).toBe(1);
+  });
+
+  it('a correction queued behind it wins', () => {
+    const result = applyLocalPlacements(tied, {
+      ...offline([]),
+      queuedFlips: [
+        { classId: 'class-1', order: ['b', 'a'] },
+        { classId: 'class-1', order: ['a', 'b'] },
+      ],
+    });
+    expect(placed(result, 'a')).toEqual([1, null]);
+    expect(placed(result, 'b')).toEqual([2, null]);
+  });
+
+  it('shows it while it is still being sent, connection or not', () => {
+    const result = applyLocalPlacements(tied, {
+      ...offline([], EMPTY_STATE, false),
+      queuedFlips: [{ classId: 'class-1', order: ['b', 'a'] }],
+    });
+    expect(placed(result, 'b')).toEqual([1, null]);
   });
 });

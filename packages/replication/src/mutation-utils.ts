@@ -282,6 +282,8 @@ export const RPC_PERMANENT_CODES: ReadonlyMap<string, ReadonlySet<string>> = new
   ['record_waiver_acceptances', new Set(['22023'])], // MYK9-3109: dropped waiver, unknown signer
   ['record_enrollment_payment', new Set(['22023'])], // MYK9-2479: a refusal no resend can cure
   ['record_entry_form_payment', new Set(['22023'])], // MYK9-2481: the same, named by its entry
+  // MYK9-3163: a saved coin flip the scores or another flip have overtaken, or a class now gone.
+  ['set_class_tie_order', new Set(['MK016', 'MK017', 'MK021', 'P0002', '22023'])],
 ]);
 
 /** HTTP statuses of a gateway that answered but could not reach a healthy backend (MYK9-1488). */

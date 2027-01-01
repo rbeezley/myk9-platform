@@ -16,9 +16,6 @@ import { armbandAccessibleName } from '@/utils/armbandUtils';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
 import type { ClassTieGroup } from './coinFlipRows';
 
-/** Offline wording, same pattern as the other Results actions that need the server. */
-export const OFFLINE_COIN_FLIP_MESSAGE = 'Connect to record the coin flip';
-
 function resultLine(group: ClassTieGroup): string {
   const first = group.entries[0];
   if (!first) return '';
@@ -50,7 +47,6 @@ interface CoinFlipDialogProps {
   /** Until 'ready' the dialog says so (with a retry) instead of showing no dogs. */
   groupsState: CoinFlipGroupsState;
   onRetry: () => void;
-  online: boolean;
   saving: boolean;
   /** Each group's entry ids, the dog that won the flip first. */
   onSave: (orders: string[][]) => void;
@@ -58,8 +54,8 @@ interface CoinFlipDialogProps {
 
 /**
  * Records the coin flip for the dogs tied for a ribbon (MYK9-1473). One tap per dog: the dog that
- * won the flip first, the rest follow; with two dogs the last one is implied. Saving writes every
- * group through `set_class_tie_order`, which needs the server.
+ * won the flip first, the rest follow; with two dogs the last one is implied. Saving hands every
+ * group's order to the caller; it works with no connection (MYK9-3163).
  */
 export function CoinFlipDialog({
   open,
@@ -68,7 +64,6 @@ export function CoinFlipDialog({
   groups,
   groupsState,
   onRetry,
-  online,
   saving,
   onSave,
 }: CoinFlipDialogProps) {
@@ -87,7 +82,6 @@ export function CoinFlipDialog({
     groupsState === 'ready' &&
     groups.length > 0 &&
     groups.every((group, index) => orders[index]?.length === group.entries.length);
-  const blocked = !online ? OFFLINE_COIN_FLIP_MESSAGE : null;
 
   const toggle = (group: ClassTieGroup, entryId: string) =>
     setPicksByRank(previous => {
@@ -186,11 +180,6 @@ export function CoinFlipDialog({
           })}
         </div>
 
-        {blocked && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {blocked}
-          </p>
-        )}
         <DialogFooter>
           <Button
             type="button"
@@ -204,7 +193,7 @@ export function CoinFlipDialog({
           <Button
             type="button"
             className="min-h-11"
-            disabled={saving || !complete || blocked !== null}
+            disabled={saving || !complete}
             onClick={() => onSave(orders)}
           >
             {saving ? 'Saving…' : 'Save coin flip'}

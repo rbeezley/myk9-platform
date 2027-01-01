@@ -6,6 +6,7 @@ import {
   type OverlayEntry,
 } from '@/features/placements/applyLocalPlacements';
 import { currentAuthUserId } from '@/features/placements/placementOwner';
+import { readQueuedCoinFlips } from '@/features/placements/queuedCoinFlips';
 import { isTimedTrialType } from '@/features/placements/placementRule';
 import {
   readLocalPlacements,
@@ -60,8 +61,8 @@ function stringField(entry: ReplicatedEntry, camel: string, snake: string): stri
 
 /**
  * MYK9-3130: the placements this laptop works out itself for the classes of `replicated` that
- * hold a score not yet sent while offline, or a snapshot waiting
- * for the server (`applyLocalPlacements`). `null` when none applies, which is nearly always.
+ * hold a score not yet sent while offline, a coin flip not yet sent, or a snapshot
+ * waiting for the server (`applyLocalPlacements`). `null` when none applies, which is nearly always.
  * Saves what it shows as the snapshot the server's answer is compared with after reconnecting.
  *
  * One function for every read that shows placements (Show Desk, results, reports, labels), so a
@@ -77,7 +78,10 @@ export async function computeLocalPlacements(
   const unsyncedIds = new Set(replicated.filter(hasUnsyncedLocalWrite).map(entry => entry.id));
   const offline = isOffline();
   const hasState = Object.keys(state.snapshots).length > 0;
-  if (!hasState && !(offline && unsyncedIds.size > 0)) return null;
+  // The queue holds every show's flips; only this show's classes are of interest here.
+  const classIds = new Set(replicated.map(entry => entry.classId));
+  const queuedFlips = (await readQueuedCoinFlips()).filter(flip => classIds.has(flip.classId));
+  if (!hasState && queuedFlips.length === 0 && !(offline && unsyncedIds.size > 0)) return null;
 
   const [show, classes, trials, dogs] = await Promise.all([
     replicatedShowsTable.getShowById(showId).catch(() => null),
@@ -123,6 +127,7 @@ export async function computeLocalPlacements(
     offline,
     isNationals: show?.isNationals === true,
     state,
+    queuedFlips,
   });
   // The laptop may show (and print) placements only if it can keep what it showed, to compare
   // with the server later. Otherwise they are withheld, and the secretary is told why.

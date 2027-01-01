@@ -5,7 +5,6 @@ import { Printer } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ClassResultsTable } from '@/features/results-tab/ClassResultsTable';
-import { OFFLINE_COIN_FLIP_MESSAGE } from '@/features/results-tab/CoinFlipDialog';
 import { CoinFlipPanel } from '@/features/results-tab/CoinFlipPanel';
 import { coinFlipAction } from '@/features/results-tab/coinFlipRows';
 import { HideResultsButton, hideBlockedReason } from '@/features/results-tab/HideResultsButton';
@@ -124,14 +123,11 @@ export function FocusedClassResults({
             type="button"
             variant="outline"
             className="min-h-11"
-            disabled={!control.isOnline || busy}
+            disabled={busy}
             onClick={() => control.setCoinFlipOpen(true)}
           >
             Change coin-flip order
           </Button>
-          {!control.isOnline && (
-            <p className="text-xs text-muted-foreground">{OFFLINE_COIN_FLIP_MESSAGE}</p>
-          )}
         </div>
       )}
       <div
@@ -180,7 +176,6 @@ export function FocusedClassResults({
         isNationals={results.isNationals}
         rankingKeyState={results.rankingKeyState}
         onRetry={results.retry}
-        online={control.isOnline}
         open={control.coinFlipOpen}
         onOpenChange={control.setCoinFlipOpen}
       />

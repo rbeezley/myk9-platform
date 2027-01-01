@@ -16,8 +16,7 @@ import {
   type SessionSettings,
 } from '../paper-scoring-types';
 import { formatMsAsMSSCC } from '@/lib/format/searchTime';
-import { useReportDraft } from '../hooks/useReportDraft';
-import { useUnsavedEdits } from '../hooks/useUnsavedEdits';
+import type { PaperDraftStore, PaperFormValues } from '../hooks/usePaperDrafts';
 
 /** Resolves false when the write was refused, so the entry stays unsaved. */
 export type SaveHandler = (
@@ -39,8 +38,8 @@ interface EntryPanelProps {
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   /** Told when this form is closed or replaced. */
   onFormClose?: (() => void) | undefined;
-  /** Told the dog while the form holds something not saved, else null (MYK9-3833). */
-  onDraftChange?: ((entry: ScoringEntry | null) => void) | undefined;
+  /** Where what is entered and not saved is kept while the form is away (MYK9-3901). */
+  drafts?: PaperDraftStore | undefined;
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
   hasNext?: boolean | undefined;
   isSaving: boolean;
@@ -101,37 +100,52 @@ export function EntryPanel({
   onClose,
   onFormOpen,
   onFormClose,
-  onDraftChange,
+  drafts,
   hasNext = true,
   isSaving,
   timeRule,
   sportType,
 }: EntryPanelProps) {
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
-  const [selectedResult, setSelectedResult] = useState<PaperResult | null>(() =>
-    initialResultForEntry(entry, settings)
+  // What was entered and not saved before the form was last left (MYK9-3901).
+  const [restored] = useState(() => drafts?.get(entry.entryId));
+  const [values, setValues] = useState<PaperFormValues>(
+    () =>
+      restored ?? {
+        result: initialResultForEntry(entry, settings),
+        timeDigits: secondsToTimeValue(entry.result?.time),
+        faults: entry.result?.faults ?? 0,
+        reason: entry.result?.reason ?? '',
+      }
   );
-  const [timeDigits, setTimeDigits] = useState(() => secondsToTimeValue(entry.result?.time));
-  const [faults, setFaults] = useState(() => entry.result?.faults ?? 0);
-  const [reason, setReason] = useState(() => entry.result?.reason ?? '');
+  const { result: selectedResult, timeDigits, faults, reason } = values;
 
   // The parent remounts this panel per dog; a later reload must not move the loaded stamp.
+  // A restored draft still rests on the score it was typed over, so that one stays.
   const [opened] = useState(() => entry);
-  useEffect(
-    () => onFormOpen?.(opened.entryId, opened.scoreStamp, opened.pullLevel),
-    [onFormOpen, opened.entryId, opened.scoreStamp, opened.pullLevel]
-  );
+  useEffect(() => {
+    if (!restored) onFormOpen?.(opened.entryId, opened.scoreStamp, opened.pullLevel);
+  }, [restored, onFormOpen, opened.entryId, opened.scoreStamp, opened.pullLevel]);
 
   useEffect(() => () => onFormClose?.(), [onFormClose]);
 
-  // Something entered that no Save or Clear has stored yet (MYK9-3833).
-  const { edited, edit, settle } = useUnsavedEdits();
-  useReportDraft(entry, edited, onDraftChange);
+  const edit = (patch: Partial<PaperFormValues>) => {
+    const next = { ...values, ...patch };
+    setValues(next);
+    drafts?.set(entry, next);
+  };
+
+  // A landed write drops the draft, unless something was entered while it was on its way.
+  const settle = async (write: () => void | Promise<boolean>) => {
+    const sent = drafts?.get(entry.entryId);
+    if ((await write()) !== false && drafts?.get(entry.entryId) === sent) {
+      drafts?.discard(entry.entryId);
+    }
+  };
 
   const handleResultClick = (result: PaperResult) => {
-    if (result !== selectedResult) setReason('');
-    setSelectedResult(result);
-    edit();
+    // `edit` reaches the store at once, so an auto-save below settles this entry.
+    edit({ result, ...(result === selectedResult ? {} : { reason: '' }) });
     if (shouldAutoSave(result, settings)) {
       void settle(() => onSave(result, '', 0));
     }
@@ -162,11 +176,18 @@ export function EntryPanel({
   const handleClearResult = async () => {
     setIsClearConfirmOpen(false);
     if ((await onClearResult?.()) === false) return;
-    void settle(() => undefined);
-    setSelectedResult(settings.preFill === 'none' ? null : settings.preFill);
-    setTimeDigits('');
-    setFaults(0);
-    setReason('');
+    drafts?.discard(entry.entryId);
+    setValues({
+      result: settings.preFill === 'none' ? null : settings.preFill,
+      timeDigits: '',
+      faults: 0,
+      reason: '',
+    });
+  };
+
+  const handleCancel = () => {
+    drafts?.discard(entry.entryId);
+    onClose();
   };
 
   return (
@@ -242,14 +263,8 @@ export function EntryPanel({
             kind="search"
             id="time-input"
             value={timeDigits}
-            onChange={value => {
-              setTimeDigits(value);
-              edit();
-            }}
-            onCancel={() => {
-              setTimeDigits('');
-              edit();
-            }}
+            onChange={value => edit({ timeDigits: value })}
+            onCancel={() => edit({ timeDigits: '' })}
             autoFocus
             describedBy={timeProblem ? 'time-input-problem' : undefined}
             className={cn(
@@ -274,23 +289,13 @@ export function EntryPanel({
             <Button
               variant="outline"
               size="icon"
-              onClick={() => {
-                setFaults(f => Math.max(0, f - 1));
-                edit();
-              }}
+              onClick={() => edit({ faults: Math.max(0, faults - 1) })}
               disabled={faults === 0}
             >
               −
             </Button>
             <span className="w-8 text-center font-semibold text-lg">{faults}</span>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => {
-                setFaults(f => f + 1);
-                edit();
-              }}
-            >
+            <Button variant="outline" size="icon" onClick={() => edit({ faults: faults + 1 })}>
               +
             </Button>
           </div>
@@ -317,10 +322,7 @@ export function EntryPanel({
             id="dq-reason"
             type="text"
             value={reason}
-            onChange={event => {
-              setReason(event.target.value);
-              edit();
-            }}
+            onChange={event => edit({ reason: event.target.value })}
             maxLength={500}
             placeholder="Briefly describe what happened"
             className="h-11 w-full rounded-lg border-2 border-border bg-background px-3 text-sm font-medium focus:border-primary focus:outline-none"
@@ -339,10 +341,7 @@ export function EntryPanel({
           <select
             id="reason-select"
             value={reason}
-            onChange={event => {
-              setReason(event.target.value);
-              edit();
-            }}
+            onChange={event => edit({ reason: event.target.value })}
             className="h-11 w-full rounded-lg border-2 border-border bg-background px-3 text-sm font-medium focus:border-primary focus:outline-none"
           >
             <option value="">Select reason...</option>
@@ -395,7 +394,7 @@ export function EntryPanel({
         </Button>
       )}
 
-      <Button variant="ghost" size="sm" onClick={onClose} className="text-muted-foreground">
+      <Button variant="ghost" size="sm" onClick={handleCancel} className="text-muted-foreground">
         Cancel
       </Button>
 

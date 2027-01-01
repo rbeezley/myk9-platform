@@ -7,6 +7,7 @@ import { sortByExhibitorOrder } from '../paper-scoring-types';
 import { nextUnscoredAfter } from '../paperScoresheetHelpers';
 import type { ScoresheetSportType } from '@myk9/scoring-ui';
 import type { ScoringEntry } from '../types';
+import type { PaperDraftStore } from '../hooks/usePaperDrafts';
 import type { DeskTimeRule, SessionSettings } from '../paper-scoring-types';
 
 interface SequentialViewProps {
@@ -19,9 +20,10 @@ interface SequentialViewProps {
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   onFormClose?: (() => void) | undefined;
-  onDraftChange?: ((entry: ScoringEntry | null) => void) | undefined;
-  /** A dog listed only for its unsaved input: not part of the class's progress. */
-  heldEntryId?: string | undefined;
+  /** Keeps each dog's unsaved input while its form is away. */
+  drafts?: PaperDraftStore | undefined;
+  /** Dogs listed only for their unsaved input: not part of the class's progress. */
+  heldIds?: ReadonlySet<string> | undefined;
   isSaving: boolean;
   timeRule?: DeskTimeRule | undefined;
   sportType?: ScoresheetSportType | null | undefined;
@@ -37,8 +39,8 @@ export function SequentialView({
   onClearResult,
   onFormOpen,
   onFormClose,
-  onDraftChange,
-  heldEntryId,
+  drafts,
+  heldIds,
   isSaving,
   timeRule,
   sportType,
@@ -47,7 +49,7 @@ export function SequentialView({
   const [discardCount, setDiscardCount] = useState(0);
   const sorted = useMemo(() => sortByExhibitorOrder(entries), [entries]);
   const currentEntry = sorted[currentIndex] ?? null;
-  const inClass = sorted.filter(e => e.entryId !== heldEntryId);
+  const inClass = sorted.filter(e => !heldIds?.has(e.entryId));
   const scoredCount = inClass.filter(e => e.isScored).length;
   const pct = inClass.length > 0 ? (scoredCount / inClass.length) * 100 : 0;
 
@@ -102,7 +104,7 @@ export function SequentialView({
           onClearResult={onClearResult}
           onFormOpen={onFormOpen}
           onFormClose={onFormClose}
-          onDraftChange={onDraftChange}
+          drafts={drafts}
           onClose={() => setDiscardCount(count => count + 1)}
           hasNext={nextUnscoredAfter(entries, currentEntry.entryId) !== null}
           isSaving={isSaving}

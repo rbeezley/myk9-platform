@@ -3,7 +3,7 @@
 > **Status:** Abandoned
 
 The owner shelved this on 2027-01-01: not worth the support issues it could cause. The built code was
-removed again before its database migration was ever applied. It is kept in git history:
+removed again. Its database migration was never applied, and `20270101194500` drops what it would have created. It is kept in git history:
 PR #6310 (commit `2079b7507b`) and the screen changes in closed PR #6313.
 
 ## What it does

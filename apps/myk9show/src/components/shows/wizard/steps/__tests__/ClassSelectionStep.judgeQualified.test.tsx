@@ -70,7 +70,7 @@ function setState(judgeIds: string[], classes: unknown[]) {
       officials: { secretary: [], chairman: [], steward: [] },
       judgeIds,
     },
-    judgeDetails: {},
+    judgeDetails: { B: { name: 'Unknown Judge' } } as Record<string, { name: string }>,
     setCurrentStep: vi.fn(),
   };
   h.wizard.mockImplementation((selector: (s: unknown) => unknown) => selector(state));
@@ -110,5 +110,14 @@ describe('ClassSelectionStep judges (MYK9-1580)', () => {
 
     expect(screen.queryByText(/credentials yet/)).toBeNull();
     expect(screen.queryByText(/has no judges yet/)).toBeNull();
+  });
+
+  // MYK9-3904: a cloned class keeps a judge who is no longer offered; name them anyway.
+  it('names a class judge who is not offered instead of "Unknown Judge"', async () => {
+    setState(['B'], [cls('UKC Vehicle Novice', 'B')]);
+    render(<ClassSelectionStep trialView={view()} />);
+
+    expect((await screen.findAllByText('B Judge')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Unknown Judge')).toBeNull();
   });
 });

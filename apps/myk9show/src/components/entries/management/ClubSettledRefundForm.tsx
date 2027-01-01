@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
+import { currentCalendarDate } from '@/features/_shared/isDayOfShowEntry';
+import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { logger } from '@/services/LoggingService';
 import {
@@ -36,7 +38,7 @@ import { CLUB_REFUND_LABEL } from '@/features/financial/formMoney';
 import { formatCents } from '@/lib/format/cents';
 import { CLUB_SHOW_PAYOUT_FIGURES_KEY } from '@/features/payments/useClubShowPayoutFigures';
 import { queryKeys } from '@/lib/queryClient';
-import { getTodayLocal, parseLocalDateString } from '@/utils/dateLocal';
+import { parseLocalDateString } from '@/utils/dateLocal';
 
 const METHODS: { value: ClubRefundMethod; label: string }[] = [
   { value: 'check', label: 'Check' },
@@ -91,7 +93,12 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
   );
 
   const [amount, setAmount] = useState<string | null>(null);
-  const [paidOn, setPaidOn] = useState(getTodayLocal);
+  // Today on the SHOW's calendar, the one the RPC checks, feeds the default, the picker and the
+  // check below. Until the show's zone is known there is no default, and the RPC alone decides.
+  const showZone = useEntryWindowTimezone(entry.showId);
+  const today = showZone.isReady ? currentCalendarDate(new Date(), showZone.timeZone) : null;
+  const [enteredPaidOn, setEnteredPaidOn] = useState<string | null>(null);
+  const paidOn = enteredPaidOn ?? today ?? '';
   const [method, setMethod] = useState<ClubRefundMethod>('check');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
@@ -178,8 +185,7 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
   const reversedIds = new Set((rows ?? []).map(row => row.reverses_id).filter(Boolean));
   const payments = (rows ?? []).filter(row => row.reverses_id === null);
   const busy = record.isPending || reverse.isPending;
-  const today = getTodayLocal();
-  const paidOnInFuture = paidOn > today;
+  const paidOnInFuture = today !== null && paidOn > today;
   const canSave = isOnline && amountValid && paidOn !== '' && !paidOnInFuture && !busy;
 
   return (
@@ -217,9 +223,9 @@ export function ClubSettledRefundForm({ entry, onClose, onChanged }: ClubSettled
           <Input
             id="club-refund-date"
             type="date"
-            max={today}
+            max={today ?? undefined}
             value={paidOn}
-            onChange={e => setPaidOn(e.target.value)}
+            onChange={e => setEnteredPaidOn(e.target.value)}
           />
           {paidOnInFuture && (
             <p className="text-xs text-destructive">

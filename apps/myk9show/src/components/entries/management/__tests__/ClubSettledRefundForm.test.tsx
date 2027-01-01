@@ -19,6 +19,10 @@ const svc = vi.hoisted(() => ({
   record: vi.fn(),
   reverse: vi.fn(),
   online: vi.fn(),
+  zone: vi.fn(),
+}));
+vi.mock('@/hooks/useEntryWindowTimezone', () => ({
+  useEntryWindowTimezone: (showId: string) => svc.zone(showId),
 }));
 vi.mock('@/services/database/club-settled-refunds', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/database/club-settled-refunds')>()),
@@ -84,6 +88,7 @@ beforeEach(() => {
   svc.status.mockResolvedValue('completed');
   svc.list.mockResolvedValue([earlier]);
   svc.online.mockReturnValue(true);
+  svc.zone.mockReturnValue({ timeZone: 'America/Chicago', isReady: true, isUnavailable: false });
 });
 
 describe('club settled refund form in the refund dialog', () => {
@@ -211,6 +216,37 @@ describe('club settled refund form in the refund dialog', () => {
     await user.click(screen.getByRole('button', { name: /save record/i }));
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(onRefunded).not.toHaveBeenCalled();
+  });
+
+  // Kiritimati (UTC+14) and Pago Pago (UTC-11) are never on the same day, so at least one of them
+  // differs from this machine's own calendar whenever the test runs.
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])(
+    'starts and limits the date at today on the show calendar (%s)',
+    async timeZone => {
+      svc.zone.mockReturnValue({ timeZone, isReady: true, isUnavailable: false });
+      const showToday = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+      renderDialog();
+      const date = await screen.findByLabelText(/date paid/i);
+      expect(date).toHaveValue(showToday);
+      expect(date).toHaveAttribute('max', showToday);
+      expect(screen.getByRole('button', { name: /save record/i })).toBeEnabled();
+      expect(svc.zone).toHaveBeenCalledWith('show-1');
+    }
+  );
+
+  it('asks for the date, and guesses none, until the show calendar is known', async () => {
+    svc.zone.mockReturnValue({
+      timeZone: 'America/New_York',
+      isReady: false,
+      isUnavailable: false,
+    });
+    renderDialog();
+    const date = await screen.findByLabelText(/date paid/i);
+    expect(date).toHaveValue('');
+    expect(date).not.toHaveAttribute('max');
+    expect(screen.getByRole('button', { name: /save record/i })).toBeDisabled();
+    fireEvent.change(date, { target: { value: '2026-11-20' } });
+    expect(screen.getByRole('button', { name: /save record/i })).toBeEnabled();
   });
 
   it('refuses a date paid in the future', async () => {

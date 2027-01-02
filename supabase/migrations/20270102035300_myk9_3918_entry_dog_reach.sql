@@ -16,8 +16,8 @@
 --   * writes a SECURITY DEFINER function makes for a signed-in client (submit_show_entries,
 --     add_to_waitlist, request_entry_draw, move_up_entry, promotions and draws): a BEFORE
 --     trigger on entries, waitlist_entries and entry_draw_requests. Those functions check the
---     caller's standing first. Clients never write wait-list rows or draw requests directly;
---     grants and RLS refuse those, and the trigger leaves direct writes alone;
+--     caller's standing first. Clients never create wait-list rows or draw requests directly
+--     (grants and RLS refuse that), and a direct update may not change their dog or class;
 --   * record_entry_agreement's paper branch.
 
 CREATE OR REPLACE FUNCTION private.caller_may_enter_dog(p_dog_id uuid, p_show_id uuid)
@@ -136,8 +136,7 @@ AS $$
 DECLARE
   v_show_id uuid;
 BEGIN
-  -- Direct client writes are answered by grants and RLS alone (see the header).
-  IF NEW.dog_id IS NULL OR current_setting('myk9.dog_reach_direct_write', true) = 'on' THEN
+  IF NEW.dog_id IS NULL THEN
     RETURN NEW;
   END IF;
 
@@ -158,6 +157,18 @@ BEGIN
       RETURN NEW;
     END IF;
     v_show_id := NEW.show_id;
+  END IF;
+
+  -- Direct client writes. Entries are answered by the entries policies. A wait-list place or
+  -- draw request is created only by the server functions, and no screen moves one to another
+  -- dog or class: such a direct update is refused outright, whatever the dog, so the answer
+  -- says nothing about it. (RLS has already kept the row from anyone who may not update it.)
+  IF current_setting('myk9.dog_reach_direct_write', true) = 'on' THEN
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME <> 'entries' THEN
+      RAISE EXCEPTION 'A wait-list place or draw request keeps its dog and class.'
+        USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
   END IF;
 
   -- BEFORE INSERT also fires for an upsert of an existing entry, which keeps its dog and show.

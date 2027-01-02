@@ -386,4 +386,37 @@ BEGIN
 END;
 $$;
 
+-- A secretary who may update wait-list rows directly may not move one to another dog or class.
+DO $$
+DECLARE
+  founder uuid := '00000000-0000-0000-0000-000003918a01';
+  row_id text;
+BEGIN
+  SELECT id::text INTO row_id FROM public.waitlist_entries
+  WHERE dog_id = '00000000-0000-0000-0000-000003918e06';
+  PERFORM set_config('request.jwt.claim.sub', founder::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', founder, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  IF NOT pg_temp.refused_plainly(format(
+       'UPDATE public.waitlist_entries SET dog_id = %L WHERE id = %L',
+       '00000000-0000-0000-0000-000003918e01', row_id)) THEN
+    RAISE EXCEPTION 'FAIL a wait-list place was moved to another dog';
+  END IF;
+  IF NOT pg_temp.refused_plainly(format(
+       'UPDATE public.waitlist_entries SET class_id = %L WHERE id = %L',
+       '00000000-0000-0000-0000-000003918104', row_id)) THEN
+    RAISE EXCEPTION 'FAIL a wait-list place was moved to another show''s class';
+  END IF;
+  -- Her ordinary edits still land.
+  IF pg_temp.refused(format('UPDATE public.waitlist_entries SET position = 2 WHERE id = %L', row_id)) THEN
+    RAISE EXCEPTION 'FAIL the founder cannot reorder her wait list';
+  END IF;
+  RESET ROLE;
+  IF NOT EXISTS (SELECT 1 FROM public.waitlist_entries WHERE id = row_id::uuid AND position = 2) THEN
+    RAISE EXCEPTION 'FAIL the founder''s wait-list reorder changed nothing';
+  END IF;
+  RAISE NOTICE 'PASS MYK9-3918 wait-list places keep their dog and class';
+END;
+$$;
+
 ROLLBACK;

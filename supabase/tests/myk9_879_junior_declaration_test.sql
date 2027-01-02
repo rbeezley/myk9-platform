@@ -43,6 +43,8 @@ on conflict (name) do nothing;
 
 insert into public.clubs (id, name)
 values ('00000000-0000-0000-0000-000000879010', 'MYK9-879 Club');
+-- MYK9-3918: these clubs are approved, so their staff may enter any dog.
+UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 
 -- S1: AKC, junior fee 15, pre-entry 30. S2: AKC with NO junior fee.
 insert into public.shows (id, name, organization, start_date, end_date, club_id, status,

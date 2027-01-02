@@ -40,6 +40,7 @@ const launchCriticalSqlTests = [
   'myk9_3045_entry_draw_test.sql',
   'myk9_3064_club_waivers_test.sql',
   'myk9_3832_entry_agreement_acceptances_test.sql',
+  'myk9_3918_entry_dog_reach_test.sql',
   'myk9_3069_club_follows_test.sql',
   'myk9_3045_entry_draw_intake_test.sql',
   'myk9_3045_enforce_draw_admission_test.sql',

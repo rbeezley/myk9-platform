@@ -34,6 +34,8 @@ insert into public.clubs (id, name)
 values
   ('00000000-0000-0000-0000-000000577001', 'MYK9-577 Club A'),
   ('00000000-0000-0000-0000-000000577002', 'MYK9-577 Club B');
+-- MYK9-3918: these clubs are approved, so their staff may enter any dog.
+UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 
 insert into public.shows (id, name, organization, start_date, end_date, club_id, status,
                           accept_check_payments, accept_cash_payments)

@@ -1,0 +1,187 @@
+-- MYK9-3918: show staff may enter only dogs they can already reach.
+--
+-- Reach: staff of an approved club (the dog directory), a site admin, the dog's owner or
+-- co-owner, a person the caller may write for (someone she typed in), the person who added
+-- the dog, or staff of the show it was added from. A dog already entered, wait-listed or in a
+-- draw for the same show counts too, so promotions, draws and class moves keep working.
+--
+-- Callers:
+--   founder   club_admin + secretary of an UNAPPROVED club, on her own draft show.
+--   approved  secretary of an approved club: the positive control.
+
+BEGIN;
+
+INSERT INTO public.roles (name, description, is_system) VALUES
+  ('secretary', 'MYK9-3918 fixture', true),
+  ('club_admin', 'MYK9-3918 fixture', true)
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO public.clubs (id, name, authorized_at) VALUES
+  ('00000000-0000-0000-0000-000003918c01', 'MYK9-3918 New Club', NULL),
+  ('00000000-0000-0000-0000-000003918c02', 'MYK9-3918 Approved Club', now());
+
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
+  ('00000000-0000-0000-0000-000003918d01', 'MYK9-3918 Draft', 'AKC', current_date + 10, current_date + 10,
+   '00000000-0000-0000-0000-000003918c01', 'draft'),
+  ('00000000-0000-0000-0000-000003918d02', 'MYK9-3918 Approved Show', 'AKC', current_date + 10, current_date + 10,
+   '00000000-0000-0000-0000-000003918c02', 'draft');
+
+INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type) VALUES
+  ('00000000-0000-0000-0000-000003918f01', '00000000-0000-0000-0000-000003918d01',
+   'MYK9-3918 Trial', current_date + 10, 'AKC', 'Scent Work'),
+  ('00000000-0000-0000-0000-000003918f02', '00000000-0000-0000-0000-000003918d02',
+   'MYK9-3918 Approved Trial', current_date + 10, 'AKC', 'Scent Work');
+
+INSERT INTO public.classes (id, trial_id, name, element, level) VALUES
+  ('00000000-0000-0000-0000-000003918101', '00000000-0000-0000-0000-000003918f01',
+   'Container Novice', 'Container', 'Novice'),
+  ('00000000-0000-0000-0000-000003918102', '00000000-0000-0000-0000-000003918f01',
+   'Interior Novice', 'Interior', 'Novice'),
+  ('00000000-0000-0000-0000-000003918103', '00000000-0000-0000-0000-000003918f02',
+   'Container Novice', 'Container', 'Novice');
+
+INSERT INTO public.people (id, first_name, last_name, email) VALUES
+  ('00000000-0000-0000-0000-000003918b01', 'MYK9-3918', 'Founder',  'myk9-3918-founder@example.test'),
+  ('00000000-0000-0000-0000-000003918b02', 'MYK9-3918', 'Approved', 'myk9-3918-approved@example.test'),
+  ('00000000-0000-0000-0000-000003918b03', 'MYK9-3918', 'Other',    'myk9-3918-other@example.test');
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous, last_sign_in_at
+)
+SELECT v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+       v.email, '', now(), now(), now(), '{}', '{}', false, false, false, now()
+FROM (VALUES
+  ('00000000-0000-0000-0000-000003918a01', 'myk9-3918-founder@example.test'),
+  ('00000000-0000-0000-0000-000003918a02', 'myk9-3918-approved@example.test'),
+  ('00000000-0000-0000-0000-000003918a03', 'myk9-3918-other@example.test')
+) AS v(id, email);
+
+UPDATE public.people p SET auth_user_id = f.auth_id
+FROM (VALUES
+  ('00000000-0000-0000-0000-000003918b01'::uuid, '00000000-0000-0000-0000-000003918a01'::uuid),
+  ('00000000-0000-0000-0000-000003918b02'::uuid, '00000000-0000-0000-0000-000003918a02'::uuid),
+  ('00000000-0000-0000-0000-000003918b03'::uuid, '00000000-0000-0000-0000-000003918a03'::uuid)
+) AS f(person_id, auth_id)
+WHERE p.id = f.person_id;
+
+-- A person the founder typed in (no account yet).
+INSERT INTO public.people (id, first_name, last_name, email, created_by) VALUES
+  ('00000000-0000-0000-0000-000003918b11', 'MYK9-3918', 'MailIn', 'myk9-3918-mailin@example.test',
+   '00000000-0000-0000-0000-000003918a01');
+
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT g.person_id, r.id, g.club_id, true, g.auth_id
+FROM (VALUES
+  ('00000000-0000-0000-0000-000003918b01'::uuid, '00000000-0000-0000-0000-000003918c01'::uuid,
+   '00000000-0000-0000-0000-000003918a01'::uuid),
+  ('00000000-0000-0000-0000-000003918b02'::uuid, '00000000-0000-0000-0000-000003918c02'::uuid,
+   '00000000-0000-0000-0000-000003918a02'::uuid)
+) AS g(person_id, club_id, auth_id)
+CROSS JOIN public.roles r
+WHERE r.name IN ('club_admin', 'secretary');
+
+-- e01 belongs to another account holder; e02 has no owner and was added by someone else;
+-- e03 belongs to the person the founder typed in; e04 has no owner and the founder added it.
+INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by) VALUES
+  ('00000000-0000-0000-0000-000003918e01', 'MYK9-3918 Theirs', 'Beagle',
+   '00000000-0000-0000-0000-000003918b03', NULL),
+  ('00000000-0000-0000-0000-000003918e02', 'MYK9-3918 Unowned', 'Beagle', NULL,
+   '00000000-0000-0000-0000-000003918a02'),
+  ('00000000-0000-0000-0000-000003918e03', 'MYK9-3918 MailIn', 'Beagle',
+   '00000000-0000-0000-0000-000003918b11', NULL),
+  ('00000000-0000-0000-0000-000003918e04', 'MYK9-3918 Added', 'Beagle', NULL,
+   '00000000-0000-0000-0000-000003918a01');
+
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
+SELECT d.id, 'AKC', 'SR3918' || right(d.id::text, 3), true
+FROM public.dogs d
+WHERE d.id::text LIKE '00000000-0000-0000-0000-000003918e%';
+
+CREATE FUNCTION pg_temp.refused(p_sql text) RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE p_sql;
+  RETURN false;
+EXCEPTION WHEN insufficient_privilege THEN
+  RETURN true;
+END;
+$$;
+
+DO $$
+DECLARE
+  founder  uuid := '00000000-0000-0000-0000-000003918a01';
+  approved uuid := '00000000-0000-0000-0000-000003918a02';
+  enter text := 'INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status) '
+    || 'VALUES (%L, %L, %L, ''00000000-0000-0000-0000-000003918d01'', ''00000000-0000-0000-0000-000003918f01'', ''confirmed'')';
+  paper text := 'SELECT public.record_entry_agreement(gen_random_uuid(), ''00000000-0000-0000-0000-000003918d01'', '
+    || 'ARRAY[%L]::uuid[], ''paper'', ''I agree'')';
+  theirs  text := '00000000-0000-0000-0000-000003918e01';
+  unowned text := '00000000-0000-0000-0000-000003918e02';
+  mailin  text := '00000000-0000-0000-0000-000003918e03';
+  added   text := '00000000-0000-0000-0000-000003918e04';
+  novice_c text := '00000000-0000-0000-0000-000003918101';
+  novice_i text := '00000000-0000-0000-0000-000003918102';
+BEGIN
+  SET LOCAL ROLE authenticated;
+
+  ------------------------------------------------------------------ founder
+  PERFORM set_config('request.jwt.claim.sub', founder::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', founder, 'role', 'authenticated')::text, true);
+
+  IF NOT pg_temp.refused(format(enter, gen_random_uuid(), theirs, novice_c)) THEN
+    RAISE EXCEPTION 'FAIL founder entered another account holder''s dog';
+  END IF;
+  IF NOT pg_temp.refused(format(enter, gen_random_uuid(), unowned, novice_c)) THEN
+    RAISE EXCEPTION 'FAIL founder entered an unowned dog someone else added';
+  END IF;
+  IF NOT pg_temp.refused(format(
+       'SELECT public.add_to_waitlist(%L, NULL, %L, NULL, ''mail_in'')', novice_c, theirs)) THEN
+    RAISE EXCEPTION 'FAIL founder wait-listed another account holder''s dog';
+  END IF;
+  IF NOT pg_temp.refused(format(paper, theirs)) THEN
+    RAISE EXCEPTION 'FAIL founder recorded a paper agreement for another account holder''s dog';
+  END IF;
+
+  -- Positive controls: dogs she added, or added for a person she typed in.
+  IF pg_temp.refused(format(enter, '00000000-0000-0000-0000-000003918201', mailin, novice_c)) THEN
+    RAISE EXCEPTION 'FAIL founder cannot enter the dog of a person she typed in';
+  END IF;
+  IF pg_temp.refused(format(enter, '00000000-0000-0000-0000-000003918202', added, novice_c)) THEN
+    RAISE EXCEPTION 'FAIL founder cannot enter a dog she added';
+  END IF;
+  IF pg_temp.refused(format(paper, mailin)) THEN
+    RAISE EXCEPTION 'FAIL founder cannot record a paper agreement for a dog she keyed';
+  END IF;
+  -- The same entry sent again (an offline upsert) still goes through.
+  IF pg_temp.refused(format(enter, '00000000-0000-0000-0000-000003918202', added, novice_c)
+                     || ' ON CONFLICT (id) DO UPDATE SET entry_status = EXCLUDED.entry_status') THEN
+    RAISE EXCEPTION 'FAIL founder cannot resend an entry she made';
+  END IF;
+
+  -- Swapping a dog on an existing entry follows the same rule.
+  IF NOT pg_temp.refused(format(
+       'UPDATE public.entries SET dog_id = %L WHERE id = ''00000000-0000-0000-0000-000003918202''', theirs)) THEN
+    RAISE EXCEPTION 'FAIL founder swapped another account holder''s dog onto an entry';
+  END IF;
+  IF pg_temp.refused(
+       'UPDATE public.entries SET class_id = ''' || novice_i || ''' WHERE id = ''00000000-0000-0000-0000-000003918202''') THEN
+    RAISE EXCEPTION 'FAIL founder cannot move her own entry to another class';
+  END IF;
+
+  ------------------------------------------------------------------ approved club
+  PERFORM set_config('request.jwt.claim.sub', approved::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', approved, 'role', 'authenticated')::text, true);
+
+  IF pg_temp.refused(format(
+       'INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status) '
+       || 'VALUES (%L, ''00000000-0000-0000-0000-000003918103'', ''00000000-0000-0000-0000-000003918d02'', '
+       || '''00000000-0000-0000-0000-000003918f02'', ''confirmed'')', theirs)) THEN
+    RAISE EXCEPTION 'FAIL an approved club''s secretary cannot enter a directory dog';
+  END IF;
+
+  RESET ROLE;
+  RAISE NOTICE 'PASS MYK9-3918 entry dog reach';
+END;
+$$;
+
+ROLLBACK;

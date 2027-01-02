@@ -1,15 +1,14 @@
 import { useExhibitorResults } from '@/hooks/queries/useExhibitorResults';
 import { onlyReleasedResults } from '@/hooks/queries/releasedExhibitorResults';
-import { useManualResultsQuery } from '@/hooks/queries/useManualResultsDatabase';
+import {
+  useManualResultsQuery,
+  useQualifyingManualResultsQuery,
+} from '@/hooks/queries/useManualResultsDatabase';
 import { useTitleProgress } from '@/hooks/useTitleProgress';
 import { useDogActivity } from '@/features/_shared/hooks/useDogActivity';
 import { getEntryDisplayDate } from '@/features/_shared/dogActivity';
 import { buildSportTrails, currentStep } from '../TitleTracking/titleTrails';
-import {
-  buildTrainingSuggestions,
-  type SuggestionInput,
-  type SuggestionRun,
-} from './trainingSuggestions';
+import { buildTrainingSuggestions, type SuggestionInput } from './trainingSuggestions';
 import { TRAINING_ELEMENTS } from './trainingElements';
 
 const NQ_STATUSES = new Set(['nq', 'non_qualifying']);
@@ -18,17 +17,27 @@ const NQ_STATUSES = new Set(['nq', 'non_qualifying']);
 const countsAsRun = (status: string) => status === 'qualified' || NQ_STATUSES.has(status);
 
 /**
- * The dog's whole run history, or undefined while either source has not been read. A rate or a
- * "one more run" over half the history can be the opposite of the truth. Judged on the data, not
- * the status flags: a query paused offline is neither loading nor in error.
+ * A read's rows, or undefined unless they can be trusted as current and whole. Loading, failed,
+ * stale after a failed refresh and paused offline with nothing cached all give undefined.
  */
-function completeRuns(
-  dogId: string,
-  platform: ReturnType<typeof useExhibitorResults>['data'],
-  manual: ReturnType<typeof useManualResultsQuery>['data']
-): SuggestionRun[] | undefined {
-  if (!platform || !manual) return undefined;
-  return [
+function wasRead<T>(query: { data?: T | undefined; isSuccess: boolean; isError: boolean }) {
+  return query.isSuccess && !query.isError ? query.data : undefined;
+}
+
+/**
+ * The dog's runs and the titles one run away, or nothing while any source behind them is unread:
+ * a rate or a "one more run" over half the history can be the opposite of the truth. Title
+ * progress reads qualifying manual results through its own query, so that one is checked too.
+ */
+function useResultEvidence(dogId: string): Pick<SuggestionInput, 'runs' | 'nearTitles'> {
+  const platform = wasRead(useExhibitorResults(dogId, { refreshWhileOpen: false }));
+  const manual = wasRead(useManualResultsQuery(dogId));
+  const qualifying = wasRead(useQualifyingManualResultsQuery(dogId));
+  const { progressBySport, titles } = useTitleProgress(dogId);
+
+  if (!platform || !manual || !qualifying) return { runs: [], nearTitles: [] };
+
+  const runs = [
     ...onlyReleasedResults(platform)
       .filter(r => r.dogId === dogId && r.classElement && countsAsRun(r.resultStatus))
       .map(r => ({
@@ -44,17 +53,8 @@ function completeRuns(
         qualified: r.result_status === 'qualified',
       })),
   ];
-}
 
-export function useTrainingSuggestions(dogId: string, sessions: SuggestionInput['sessions']) {
-  const { data: platform } = useExhibitorResults(dogId, { refreshWhileOpen: false });
-  const { data: manual } = useManualResultsQuery(dogId);
-  const { progressBySport, titles } = useTitleProgress(dogId);
-  const { upcoming } = useDogActivity(dogId);
-  const runs = completeRuns(dogId, platform, manual);
-
-  // Title progress counts the same two sources, so it waits for them too.
-  const nearTitles = Object.values(runs ? progressBySport : {}).flatMap(progress =>
+  const nearTitles = Object.values(progressBySport).flatMap(progress =>
     buildSportTrails(progress, titles).tracks.flatMap(({ element, steps }) => {
       const step = currentStep(steps);
       return step && step.earnedLegs > 0 && step.requiredLegs - step.earnedLegs === 1
@@ -63,15 +63,21 @@ export function useTrainingSuggestions(dogId: string, sessions: SuggestionInput[
     })
   );
 
+  return { runs, nearTitles };
+}
+
+export function useTrainingSuggestions(dogId: string, sessions: SuggestionInput['sessions']) {
+  const evidence = useResultEvidence(dogId);
+  const { upcoming } = useDogActivity(dogId);
+
   return buildTrainingSuggestions({
     elements: TRAINING_ELEMENTS,
-    runs: runs ?? [],
+    ...evidence,
     upcoming: upcoming.flatMap(entry => {
       const date = getEntryDisplayDate(entry);
       const className = entry.class?.name;
       return date && className ? [{ className, date: date.slice(0, 10) }] : [];
     }),
-    nearTitles,
     sessions,
     today: new Date(),
   });

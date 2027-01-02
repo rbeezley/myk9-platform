@@ -14,10 +14,15 @@ const NQ_STATUSES = new Set(['nq', 'non_qualifying']);
 const countsAsRun = (status: string) => status === 'qualified' || NQ_STATUSES.has(status);
 
 export function useTrainingSuggestions(dogId: string, sessions: SuggestionInput['sessions']) {
-  const { data: platform = [] } = useExhibitorResults(dogId, { refreshWhileOpen: false });
-  const { data: manual = [] } = useManualResultsQuery(dogId);
+  const platformQuery = useExhibitorResults(dogId, { refreshWhileOpen: false });
+  const manualQuery = useManualResultsQuery(dogId);
   const { progressBySport, titles } = useTitleProgress(dogId);
   const { upcoming } = useDogActivity(dogId);
+
+  // A rate over half the history can be the opposite of the truth, so wait for both sources.
+  const historyKnown = [platformQuery, manualQuery].every(q => !q.isLoading && !q.isError);
+  const platform = (historyKnown && platformQuery.data) || [];
+  const manual = (historyKnown && manualQuery.data) || [];
 
   const runs = [
     ...onlyReleasedResults(platform)

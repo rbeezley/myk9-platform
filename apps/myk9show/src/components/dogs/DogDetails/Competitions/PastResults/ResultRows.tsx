@@ -17,6 +17,8 @@ export interface ResultRow {
   showName: string;
   showHref?: string | undefined;
   className: string;
+  element: string | null;
+  level: string | null;
   /** '' when there is none to name. */
   judge: string;
   /** null while the class's results are not posted. */
@@ -52,7 +54,7 @@ function Outcome({ row }: { row: ResultRow }) {
   }
   return (
     <div className="flex gap-2 flex-wrap">
-      <ResultBadge resultStatus={row.status} />
+      <ResultBadge resultStatus={row.status} softNq />
       {row.placement != null && <span className={CHIP}>#{row.placement}</span>}
       {row.preliminary && <span className={CHIP}>preliminary</span>}
       {row.points != null && <span className={CHIP}>{row.points} pts</span>}

@@ -91,7 +91,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
         </div>
       )}
 
-      {state.section === 'statistics' && (
+      {state.section === 'results' && (
         <div className="pt-6">
           <StatisticsSection dogId={dog.id} isPremium={canAuthorizePremium} locked={locked} />
         </div>

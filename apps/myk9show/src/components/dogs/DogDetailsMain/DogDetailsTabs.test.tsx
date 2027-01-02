@@ -227,12 +227,12 @@ describe('DogDetailsTabs navigation', () => {
       expect(await screen.findByText('achievements section')).toBeInTheDocument();
     });
 
-    it.each(['section=statistics', 'section=titles&view=statistics'])(
+    it.each(['section=results', 'section=titles&view=statistics'])(
       'opens charts and every result together from ?%s',
       async query => {
         setPremium();
         renderAt(`/dogs/dog-1?${query}`);
-        expect(screen.getByRole('tab', { name: 'Statistics' })).toHaveAttribute(
+        expect(screen.getByRole('tab', { name: 'Results' })).toHaveAttribute(
           'aria-selected',
           'true'
         );
@@ -247,7 +247,7 @@ describe('DogDetailsTabs navigation', () => {
         'Overview',
         'Shows',
         'Titles',
-        'Statistics',
+        'Results',
         'Records',
       ]);
     });
@@ -285,7 +285,7 @@ describe('DogDetailsTabs navigation', () => {
       ['tab=registrations', 'Overview'],
       ['tab=competitions', 'Shows'],
       ['tab=title-progress', 'Titles'],
-      ['tab=statistics', 'Statistics'],
+      ['tab=statistics', 'Results'],
       ['section=career', 'Shows'],
       ['section=titles', 'Titles'],
       ['tab=health-records', 'Records'],
@@ -358,7 +358,7 @@ describe('DogDetailsTabs navigation', () => {
     });
 
     it('free user: charts are locked and the results stay readable', async () => {
-      renderAt('/dogs/dog-1?section=statistics');
+      renderAt('/dogs/dog-1?section=results');
       expect(await screen.findByText('past results section')).toBeInTheDocument();
       expect(screen.getByText('Premium Feature')).toBeInTheDocument();
       // BlurGate still draws the section behind its blur, so the lock is what is asserted.

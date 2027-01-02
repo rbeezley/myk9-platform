@@ -17,6 +17,7 @@ import type { ManualResult } from '@/types/manual-result-types';
 import { deriveResultReleaseDisplay } from '@/features/result-card';
 import { useResultJudgeNames } from '@/hooks/queries/useResultJudgeNames';
 import ResultRows, { type ResultRow } from './ResultRows';
+import type { ResultFilter } from '../../Statistics/resultFilter';
 
 // Map ManualResult → PastResult for view/edit dialogs (bridge)
 function manualToPastResult(mr: ManualResult): PastResult {
@@ -38,6 +39,8 @@ interface PastResultsSectionProps {
   isPremium: boolean;
   addDialogOpen: boolean;
   setAddDialogOpen: (open: boolean) => void;
+  /** Narrows the list to one element or level, picked on the charts. */
+  filter?: ResultFilter | null;
 }
 
 const PastResultsSection: React.FC<PastResultsSectionProps> = ({
@@ -45,6 +48,7 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
   isPremium,
   addDialogOpen,
   setAddDialogOpen,
+  filter,
 }) => {
   const [viewDialogOpen, setViewDialogOpen] = React.useState(false);
   const [editDialogOpen, setEditDialogOpen] = React.useState(false);
@@ -125,9 +129,11 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
         ? `/shows/${result.showId}/trials/${result.trialId}/classes/${result.classId}`
         : `/shows/${result.showId}`,
       className: result.className,
+      element: result.classElement,
+      level: result.classLevel,
       judge: judgeByClass?.get(result.classId)?.name ?? '',
       status: result.resultStatus,
-      placement: release.placement,
+      placement: release.placement ?? null,
       preliminary: release.isPreliminary,
       seconds: result.searchTimeSeconds,
       faults: result.totalFaults,
@@ -143,6 +149,8 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
       date: result.trial_date,
       showName: result.show_name,
       className: `${result.element} ${result.level}`,
+      element: result.element,
+      level: result.level,
       judge: result.judge ?? '',
       status: result.result_status,
       placement: result.placement ?? null,
@@ -178,7 +186,9 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
     };
   });
 
-  const rows = [...platformRows, ...manualRows].sort((a, b) => b.date.localeCompare(a.date));
+  const rows = [...platformRows, ...manualRows]
+    .filter(row => !filter || row[filter.kind] === filter.value)
+    .sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <div className="myk9-section-content">

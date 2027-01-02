@@ -1,5 +1,5 @@
 /**
- * Pure URL-param model for the Dog Details Overview/Shows/Titles/Statistics/Records tabs.
+ * Pure URL-param model for the Dog Details Overview/Shows/Titles/Results/Records tabs.
  *
  * State lives in two stable search params: `section` and `view`.
  *   - `section` is one of the four top-level tabs (default: overview).
@@ -11,7 +11,7 @@
  * specs/exhibitor-dog-management/spec.md.
  */
 
-export type DogDetailsSection = 'overview' | 'shows' | 'titles' | 'statistics' | 'records';
+export type DogDetailsSection = 'overview' | 'shows' | 'titles' | 'results' | 'records';
 export type RecordsView = 'health' | 'training' | 'pedigree';
 export type DogDetailsView = RecordsView;
 
@@ -30,7 +30,7 @@ const SECTIONS: readonly DogDetailsSection[] = [
   'overview',
   'shows',
   'titles',
-  'statistics',
+  'results',
   'records',
 ];
 
@@ -47,7 +47,7 @@ function isValidViewForSection(section: DogDetailsSection, view: string): view i
 /** Where each view of the old Career tab lives now. */
 function careerState(view: string | null): DogDetailsSectionState {
   if (view === 'titles') return { section: 'titles', view: null };
-  if (view === 'statistics') return { section: 'statistics', view: null };
+  if (view === 'statistics') return { section: 'results', view: null };
   return { section: 'shows', view: null };
 }
 
@@ -62,7 +62,7 @@ export const LEGACY_TAB_TO_SECTION_VIEW: Readonly<Record<string, DogDetailsSecti
   competitions: { section: 'shows', view: null },
   'title-progress': { section: 'titles', view: null },
   titles: { section: 'titles', view: null },
-  statistics: { section: 'statistics', view: null },
+  statistics: { section: 'results', view: null },
   'health-records': { section: 'records', view: 'health' },
   health: { section: 'records', view: 'health' },
   'training-journal': { section: 'records', view: 'training' },
@@ -86,7 +86,7 @@ export function parseDogDetailsState(searchParams: URLSearchParams): DogDetailsS
     const rawView = searchParams.get('view');
     // Statistics was a view of Titles before it had a tab (MYK9-3910).
     if (section === 'titles' && rawView === 'statistics') {
-      return { section: 'statistics', view: null };
+      return { section: 'results', view: null };
     }
     if (rawView && isValidViewForSection(section, rawView)) {
       return { section, view: rawView as DogDetailsView };

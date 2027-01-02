@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   computePerformanceStats,
+  strongestElement,
   normalizeExhibitorResult,
   normalizeManualResult,
 } from '../performanceStatsEngine';
@@ -85,7 +86,6 @@ describe('performanceStatsEngine', () => {
       expect(stats.byElement).toHaveLength(0);
       expect(stats.byLevel).toHaveLength(0);
       expect(stats.byJudge).toHaveLength(0);
-      expect(stats.timeline).toHaveLength(0);
       expect(stats.summary.totalCompetitions).toBe(0);
       expect(stats.summary.fastestTime).toBeNull();
       expect(stats.summary.avgTime).toBeNull();
@@ -128,12 +128,13 @@ describe('performanceStatsEngine', () => {
           makeManualResult({ id: 'm2', result_status: 'excused', search_time_seconds: null }),
         ]
       );
-      expect(stats.overall.total).toBe(5);
+      // The absent run is listed, not counted.
+      expect(stats.overall.total).toBe(4);
       expect(stats.overall.qualified).toBe(2);
       expect(stats.overall.nq).toBe(1);
       expect(stats.overall.absent).toBe(1);
       expect(stats.overall.excused).toBe(1);
-      expect(stats.overall.qRate).toBe(40);
+      expect(stats.overall.qRate).toBe(50);
     });
 
     it('counts a platform disqualification as DQ, never NQ or qualified (MYK9-1011)', () => {
@@ -212,26 +213,6 @@ describe('performanceStatsEngine', () => {
       expect(judgeA?.breakdown.total).toBe(2);
     });
 
-    it('computes timeline with cumulative qualifying legs', () => {
-      const stats = computePerformanceStats(
-        [
-          makePlatformResult({ id: 'p1', showDate: '2024-01-01' }),
-          makePlatformResult({
-            id: 'p2',
-            showDate: '2024-02-01',
-            resultStatus: 'nq',
-            searchTimeSeconds: null,
-          }),
-          makePlatformResult({ id: 'p3', showDate: '2024-03-01' }),
-        ],
-        []
-      );
-      expect(stats.timeline).toHaveLength(3);
-      expect(stats.timeline[0].cumulativeQLegs).toBe(1);
-      expect(stats.timeline[1].cumulativeQLegs).toBe(1); // NQ, no increment
-      expect(stats.timeline[2].cumulativeQLegs).toBe(2);
-    });
-
     it('handles results with missing search times', () => {
       const stats = computePerformanceStats(
         [
@@ -260,5 +241,45 @@ describe('performanceStatsEngine', () => {
       expect(stats.summary.firstDate).toBe('2024-01-10');
       expect(stats.summary.latestDate).toBe('2024-06-15');
     });
+  });
+});
+
+describe('qualifying-rate rule', () => {
+  it('leaves absent and withdrawn dogs out of the rate, the groups and the shows', () => {
+    const stats = computePerformanceStats(
+      [
+        makePlatformResult({ id: 'a', resultStatus: 'qualified', showId: 's1' }),
+        makePlatformResult({ id: 'b', resultStatus: 'excused', showId: 's1' }),
+        makePlatformResult({ id: 'c', resultStatus: 'absent', showId: 's2' }),
+        makePlatformResult({ id: 'd', resultStatus: 'withdrawn', showId: 's3' }),
+      ],
+      []
+    );
+    expect(stats.overall).toMatchObject({ total: 2, qRate: 50, absent: 1, withdrawn: 1 });
+    expect(stats.byElement.map(e => e.breakdown.total)).toEqual([2]);
+    expect(stats.summary.showCount).toBe(1);
+  });
+});
+
+describe('strongestElement', () => {
+  const runs = (element: string, qualified: number, total: number) =>
+    Array.from({ length: total }, (_, i) =>
+      makePlatformResult({
+        id: `${element}-${i}`,
+        classElement: element,
+        resultStatus: i < qualified ? 'qualified' : 'nq',
+      })
+    );
+  const pick = (...results: ReturnType<typeof runs>[]) =>
+    strongestElement(computePerformanceStats(results.flat(), []).byElement);
+
+  it('ignores an element run fewer than five times', () => {
+    expect(pick(runs('Buried', 1, 1), runs('Container', 19, 20), runs('Interior', 3, 5))).toBe(
+      'Container'
+    );
+  });
+
+  it('names nothing until two elements have five runs', () => {
+    expect(pick(runs('Container', 5, 5), runs('Interior', 4, 4))).toBeNull();
   });
 });

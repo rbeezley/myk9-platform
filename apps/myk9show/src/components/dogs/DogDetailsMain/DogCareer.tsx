@@ -34,7 +34,7 @@ function Stat({
 const DogCareer: React.FC<DogCareerProps> = ({ dogId, seesWholeHistory, linked }) => {
   const { qualifyingRuns, titlesEarned, showsEntered, recordedTitles } = useDogCareerNumbers(dogId);
   const showsHref = useDogSectionHref('shows');
-  const resultsHref = useDogSectionHref('statistics');
+  const resultsHref = useDogSectionHref('results');
   const titlesHref = useDogSectionHref('titles');
 
   const numbers = [

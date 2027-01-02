@@ -211,3 +211,25 @@ describe('PastResultsSection — judge (MYK9-3910)', () => {
     expect(screen.getByText(/Judge: Pat Donovan/)).toBeInTheDocument();
   });
 });
+
+describe('PastResultsSection — narrowed from the charts (MYK9-3910)', () => {
+  it('lists only the runs of the picked level', () => {
+    mockExhibitorResults.mockReturnValue({
+      data: [
+        platformResult(),
+        platformResult({ id: 'result-2', classLevel: 'Novice', className: 'Interior Novice' }),
+      ],
+    });
+    render(
+      <PastResultsSection
+        dogId="dog-willow"
+        isPremium={false}
+        addDialogOpen={false}
+        setAddDialogOpen={vi.fn()}
+        filter={{ kind: 'level', value: 'Novice' }}
+      />
+    );
+    expect(screen.getByText(/Interior Novice/)).toBeInTheDocument();
+    expect(screen.queryByText(/Interior Advanced/)).not.toBeInTheDocument();
+  });
+});

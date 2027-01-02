@@ -27,7 +27,7 @@ const TOP_LEVEL_SECTIONS: TopLevelSectionDef[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'shows', label: 'Shows' },
   { id: 'titles', label: 'Titles' },
-  { id: 'statistics', label: 'Statistics' },
+  { id: 'results', label: 'Results' },
   { id: 'records', label: 'Records' },
 ];
 

@@ -1,35 +1,39 @@
-import React from 'react';
-import { AlertCircle, BarChart3 } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertCircle, BarChart3, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { usePerformanceStatistics } from '@/hooks/usePerformanceStatistics';
 import StatsSummaryCards from './StatsSummaryCards';
-import {
-  ResultsDistributionChart,
-  ElementBreakdownChart,
-  JudgePerformanceChart,
-  ProgressTimelineChart,
-} from './charts';
+import RateBars, { RateList } from './RateBars';
+import type { ResultFilter } from './resultFilter';
 import PendingReleaseNote from '../PendingReleaseNote';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
 
 interface PerformanceStatisticsSectionProps {
   dogId: string;
+  filter: ResultFilter | null;
+  /** Picks an element or level; picking the picked one again clears it. */
+  onSelect: (filter: ResultFilter) => void;
 }
 
-const PerformanceStatisticsSection: React.FC<PerformanceStatisticsSectionProps> = ({ dogId }) => {
+const PerformanceStatisticsSection: React.FC<PerformanceStatisticsSectionProps> = ({
+  dogId,
+  filter,
+  onSelect,
+}) => {
+  const [judgesOpen, setJudgesOpen] = useState(false);
   const { stats, unreleasedCount, isLoading, isError, refetch, judgeStatus, retryJudges } =
     usePerformanceStatistics(dogId, { withJudges: true });
 
   if (isLoading) {
     return (
       <div role="status" aria-label="Loading performance statistics" className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => (
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          {Array.from({ length: 3 }).map((_, index) => (
             <Skeleton key={index} className="h-24 rounded-xl" />
           ))}
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, index) => (
+          {Array.from({ length: 2 }).map((_, index) => (
             <Skeleton key={index} className="h-64 rounded-xl" />
           ))}
         </div>
@@ -86,25 +90,61 @@ const PerformanceStatisticsSection: React.FC<PerformanceStatisticsSectionProps> 
       <PendingReleaseNote count={unreleasedCount} />
       <StatsSummaryCards summary={stats.summary} overall={stats.overall} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ResultsDistributionChart overall={stats.overall} />
-        <ElementBreakdownChart byElement={stats.byElement} />
-        {judgeStatus === 'loading' ? (
-          <Skeleton className="h-64 rounded-xl" />
-        ) : judgeStatus === 'unavailable' ? (
-          <div role="alert" className="border rounded-xl p-4 space-y-3">
-            <p className="text-sm text-muted-foreground">
-              We couldn&rsquo;t load judge names, so the chart by judge is not shown.
-            </p>
-            <Button variant="outline" className="h-11" onClick={retryJudges}>
-              Try again
-            </Button>
-          </div>
-        ) : (
-          <JudgePerformanceChart byJudge={stats.byJudge} />
-        )}
-        <ProgressTimelineChart timeline={stats.timeline} />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <RateBars
+          title="By element"
+          rows={stats.byElement.map(e => ({
+            key: e.element,
+            label: e.element,
+            breakdown: e.breakdown,
+          }))}
+          selected={filter?.kind === 'element' ? filter.value : undefined}
+          onSelect={value => onSelect({ kind: 'element', value })}
+        />
+        <RateBars
+          title="By level"
+          rows={stats.byLevel.map(l => ({ key: l.level, label: l.level, breakdown: l.breakdown }))}
+          selected={filter?.kind === 'level' ? filter.value : undefined}
+          onSelect={value => onSelect({ kind: 'level', value })}
+        />
       </div>
+
+      {(judgeStatus !== 'ready' || stats.byJudge.length > 0) && (
+        <div className="myk9-section-card">
+          <button
+            type="button"
+            aria-expanded={judgesOpen}
+            onClick={() => setJudgesOpen(open => !open)}
+            className="flex min-h-11 w-full items-center justify-between text-base font-semibold"
+          >
+            By judge
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-5 w-5 ${judgesOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {judgesOpen &&
+            (judgeStatus === 'loading' ? (
+              <Skeleton className="h-32 rounded-xl" />
+            ) : judgeStatus === 'unavailable' ? (
+              <div role="alert" className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  We couldn&rsquo;t load judge names, so results by judge are not shown.
+                </p>
+                <Button variant="outline" className="h-11" onClick={retryJudges}>
+                  Try again
+                </Button>
+              </div>
+            ) : (
+              <RateList
+                rows={stats.byJudge.slice(0, 10).map(j => {
+                  const label = j.namesake > 1 ? `${j.judge} (${j.namesake})` : j.judge;
+                  return { key: label, label, breakdown: j.breakdown };
+                })}
+              />
+            ))}
+        </div>
+      )}
     </div>
   );
 };

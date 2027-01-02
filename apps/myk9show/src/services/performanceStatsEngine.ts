@@ -25,6 +25,8 @@ export interface NormalizedResult {
   source: 'platform' | 'manual';
   date: string;
   showName: string;
+  /** Tells one show from another when counting shows. */
+  showKey: string;
   element: string | null;
   level: string | null;
   judge: string | null;
@@ -64,13 +66,10 @@ export interface JudgeStats {
   breakdown: StatusBreakdown;
 }
 
-export interface TimelinePoint {
-  date: string;
-  cumulativeQLegs: number;
-}
-
 export interface PerformanceSummary {
   totalCompetitions: number;
+  /** Shows the dog ran at. Hand-added results tell shows apart by name and year. */
+  showCount: number;
   fastestTime: { seconds: number; className: string | null } | null;
   avgTime: number | null;
   firstDate: string | null;
@@ -82,7 +81,6 @@ export interface PerformanceStats {
   byElement: ElementStats[];
   byLevel: LevelStats[];
   byJudge: JudgeStats[];
-  timeline: TimelinePoint[];
   summary: PerformanceSummary;
 }
 
@@ -120,6 +118,7 @@ export function normalizeExhibitorResult(
     source: 'platform',
     date: r.showDate,
     showName: r.showName,
+    showKey: r.showId,
     element: r.classElement,
     level: r.classLevel,
     judge: judge?.name ?? null,
@@ -136,6 +135,7 @@ export function normalizeManualResult(r: ManualResult): NormalizedResult {
     source: 'manual',
     date: r.trial_date,
     showName: r.show_name,
+    showKey: `${r.show_name}|${r.trial_date.slice(0, 4)}`,
     element: r.element,
     level: r.level,
     judge: r.judge,
@@ -149,6 +149,17 @@ export function normalizeManualResult(r: ManualResult): NormalizedResult {
 // COMPUTATION
 // ========================================
 
+/**
+ * A run the dog started. Absent and withdrawn dogs never ran, so they are not
+ * part of a qualifying rate; excused and disqualified dogs did (MYK9-1011).
+ */
+export const STARTED_RESULTS: ReadonlySet<string> = new Set([
+  'qualified',
+  'nq',
+  'excused',
+  'disqualified',
+]);
+
 function computeBreakdown(results: NormalizedResult[]): StatusBreakdown {
   const counts: Record<StatsResultStatus, number> = {
     qualified: 0,
@@ -161,7 +172,7 @@ function computeBreakdown(results: NormalizedResult[]): StatusBreakdown {
   for (const r of results) {
     counts[r.status]++;
   }
-  const total = results.length;
+  const total = results.filter(r => STARTED_RESULTS.has(r.status)).length;
   return {
     ...counts,
     total,
@@ -212,6 +223,20 @@ function computeByJudge(results: NormalizedResult[]): JudgeStats[] {
     });
 }
 
+/** Fewest runs before an element can be called the strongest. */
+const STRONGEST_MIN_RUNS = 5;
+
+/**
+ * The element with the best qualifying rate, among those run often enough to
+ * mean something. Null until two elements qualify for the comparison.
+ */
+export function strongestElement(byElement: ElementStats[]): string | null {
+  const eligible = byElement.filter(e => e.breakdown.total >= STRONGEST_MIN_RUNS);
+  if (eligible.length < 2) return null;
+  const rate = (e: ElementStats) => e.breakdown.qualified / e.breakdown.total;
+  return eligible.reduce((best, e) => (rate(e) > rate(best) ? e : best)).element;
+}
+
 export function computePerformanceStats(
   platformResults: PostedExhibitorResult[],
   manualResults: ManualResult[],
@@ -238,9 +263,9 @@ export function computePerformanceStats(
       byElement: [],
       byLevel: [],
       byJudge: [],
-      timeline: [],
       summary: {
         totalCompetitions: 0,
+        showCount: 0,
         fastestTime: null,
         avgTime: null,
         firstDate: null,
@@ -252,9 +277,12 @@ export function computePerformanceStats(
   // Overall
   const overall = computeBreakdown(normalized);
 
+  // Groups and judges are built from started runs only, like the rate.
+  const started = normalized.filter(r => STARTED_RESULTS.has(r.status));
+
   // By element
   const elementMap = new Map<string, NormalizedResult[]>();
-  for (const r of normalized) {
+  for (const r of started) {
     if (!r.element) continue;
     const arr = elementMap.get(r.element) || [];
     arr.push(r);
@@ -270,7 +298,7 @@ export function computePerformanceStats(
 
   // By level
   const levelMap = new Map<string, NormalizedResult[]>();
-  for (const r of normalized) {
+  for (const r of started) {
     if (!r.level) continue;
     const arr = levelMap.get(r.level) || [];
     arr.push(r);
@@ -283,16 +311,7 @@ export function computePerformanceStats(
     }))
     .sort((a, b) => b.breakdown.total - a.breakdown.total);
 
-  const byJudge = computeByJudge(normalized);
-
-  // Timeline: cumulative qualifying legs over time
-  const sorted = [...normalized].sort((a, b) => a.date.localeCompare(b.date));
-  let cumQ = 0;
-  const timeline: TimelinePoint[] = [];
-  for (const r of sorted) {
-    if (r.status === 'qualified') cumQ++;
-    timeline.push({ date: r.date, cumulativeQLegs: cumQ });
-  }
+  const byJudge = computeByJudge(started);
 
   // Summary
   const qResults = normalized.filter(r => r.status === 'qualified' && r.searchTimeSeconds != null);
@@ -312,12 +331,13 @@ export function computePerformanceStats(
     .sort();
 
   const summary: PerformanceSummary = {
-    totalCompetitions: normalized.length,
+    totalCompetitions: started.length,
+    showCount: new Set(started.map(r => r.showKey)).size,
     fastestTime,
     avgTime,
     firstDate: dates[0] || null,
     latestDate: dates[dates.length - 1] || null,
   };
 
-  return { overall, byElement, byLevel, byJudge, timeline, summary };
+  return { overall, byElement, byLevel, byJudge, summary };
 }

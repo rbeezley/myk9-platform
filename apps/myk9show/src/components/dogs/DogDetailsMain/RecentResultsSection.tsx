@@ -15,6 +15,7 @@ import { deriveResultReleaseDisplay } from '@/features/result-card';
 import { formatOrdinal } from '@/features/result-card/resultCardModel';
 import { formatFaultCount } from '@/features/_shared/faultLabel';
 import { formatSecondsAsMSSCC } from '@/lib/format/searchTime';
+import { STARTED_RESULTS } from '@/services/performanceStatsEngine';
 import OverviewHeading from './OverviewHeading';
 import { useDogSectionHref } from './useDogDetailsNavigation';
 
@@ -91,15 +92,6 @@ function ResultRow({
   );
 }
 
-// A run the dog started. Absent and withdrawn dogs never ran, so they are not
-// part of a qualifying rate; excused and disqualified dogs did (MYK9-1011).
-const STARTED_RESULTS: ReadonlySet<string> = new Set([
-  'qualified',
-  'nq',
-  'excused',
-  'disqualified',
-]);
-
 interface RecentResultsSectionProps {
   title: string;
   results: DogActivityEntry[];
@@ -116,7 +108,7 @@ const RecentResultsSection: React.FC<RecentResultsSectionProps> = ({
   resultsUnavailable,
   onRetry,
 }) => {
-  const resultsHref = useDogSectionHref('statistics');
+  const resultsHref = useDogSectionHref('results');
   const startedRuns = results.filter(e => STARTED_RESULTS.has(e.result_status ?? '')).length;
   const qualifyingRuns = results.filter(e => e.result_status === 'qualified').length;
 

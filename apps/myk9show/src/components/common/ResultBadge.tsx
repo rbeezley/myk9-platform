@@ -18,15 +18,24 @@ interface ResultBadgeProps {
   resultStatus: string;
   /** 'compact' for inline class lists, 'large' for dashboard cards */
   variant?: 'compact' | 'large';
+  /** Terracotta rather than alarm red for NQ, where it is history, not a live call. */
+  softNq?: boolean;
 }
 
 /**
  * Shared badge for Q/NQ/ABS/EX/WD results.
  * Accepts raw result_status and abbreviates automatically.
  */
-export const ResultBadge: React.FC<ResultBadgeProps> = ({ resultStatus, variant = 'compact' }) => {
+export const ResultBadge: React.FC<ResultBadgeProps> = ({
+  resultStatus,
+  variant = 'compact',
+  softNq = false,
+}) => {
   const label = resultStatusLabel(resultStatus);
-  const colorClass = RESULT_COLORS[label] ?? DEFAULT_COLOR;
+  const colorClass =
+    softNq && label === 'NQ'
+      ? 'bg-primary/10 text-primary border-primary/30'
+      : (RESULT_COLORS[label] ?? DEFAULT_COLOR);
 
   const sizeClass =
     variant === 'large' ? 'px-3 py-1 text-base font-bold' : 'px-2 py-0.5 text-xs font-bold';

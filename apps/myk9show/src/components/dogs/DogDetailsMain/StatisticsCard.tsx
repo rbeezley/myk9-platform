@@ -1,5 +1,6 @@
 import React from 'react';
 import { usePerformanceStatistics } from '@/hooks/usePerformanceStatistics';
+import { strongestElement } from '@/services/performanceStatsEngine';
 import OverviewHeading from './OverviewHeading';
 import { useDogSectionHref } from './useDogDetailsNavigation';
 
@@ -10,28 +11,28 @@ import { useDogSectionHref } from './useDogDetailsNavigation';
  */
 const StatisticsCard: React.FC<{ dogId: string }> = ({ dogId }) => {
   const { stats } = usePerformanceStatistics(dogId);
-  const href = useDogSectionHref('statistics');
+  const href = useDogSectionHref('results');
   if (!stats || stats.overall.total === 0) return null;
 
-  const fastest = stats.summary.fastestTime;
+  const strongest = strongestElement(stats.byElement);
   const numbers = [
-    { label: 'Qualified', value: `${stats.overall.qRate}%` },
-    { label: 'Scored entries', value: String(stats.overall.total) },
-    { label: 'Fastest time', value: fastest ? `${fastest.seconds.toFixed(2)}s` : null },
+    { label: 'Qualifying rate', value: `${stats.overall.qRate}%` },
+    { label: 'Runs', value: String(stats.overall.total) },
+    strongest
+      ? { label: 'Strongest element', value: strongest }
+      : { label: 'Shows', value: String(stats.summary.showCount) },
   ];
 
   return (
-    <section aria-label="Statistics">
-      <OverviewHeading title="Statistics" linkLabel="All statistics" linkTo={href} replace />
+    <section aria-label="Results">
+      <OverviewHeading title="Results" linkLabel="All results" linkTo={href} replace />
       <dl className="myk9-section-card grid grid-cols-3 gap-2">
-        {numbers.map(({ label, value }) =>
-          value === null ? null : (
-            <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="text-xl font-bold tabular-nums sm:text-2xl">{value}</dd>
-            </div>
-          )
-        )}
+        {numbers.map(({ label, value }) => (
+          <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="break-words text-xl font-bold tabular-nums sm:text-2xl">{value}</dd>
+          </div>
+        ))}
       </dl>
     </section>
   );

@@ -155,9 +155,9 @@ describe('result_text on every results view reads DQ for a disqualified entry', 
     // from the 1011 body, MYK9-1326 rebuilt it again without promo_code_id,
     // MYK9-1369 hoisted is_show_exhibitor out of the per-row lateral, and
     // MYK9-1473 appended placement_tie/placement_tiebreak, MYK9-1476 added the
-    // caller access epoch and MYK9-1637 appended card_paid and MYK9-1757 appended check_in_pulled_by and MYK9-2068 appended area5_time_seconds/element_time_seconds and MYK9-2786 appended is_finished and MYK9-2770 reads the shared accounted rule there and MYK9-3260 wrote that rule and the held check inline and MYK9-3333 reads the class's own results stamp and MYK9-3336 reads the joined class, trial and dog, and MYK9-3440 masks the run stamps and MYK9-3567 appended left_before_acceptance and MYK9-3684 stopped holding ASCA entries and MYK9-3828 appended dog_alert_behavior, so the DQ arm below
+    // caller access epoch and MYK9-1637 appended card_paid and MYK9-1757 appended check_in_pulled_by and MYK9-2068 appended area5_time_seconds/element_time_seconds and MYK9-2786 appended is_finished and MYK9-2770 reads the shared accounted rule there and MYK9-3260 wrote that rule and the held check inline and MYK9-3333 reads the class's own results stamp and MYK9-3336 reads the joined class, trial and dog, and MYK9-3440 masks the run stamps and MYK9-3567 appended left_before_acceptance and MYK9-3684 stopped holding ASCA entries and MYK9-3828 appended dog_alert_behavior and MYK9-3916 opens the NQ reason to the dog's own people, so the DQ arm below
     // must survive every rebuild.
-    expect(view.file).toBe('20261231031700_myk9_3828_dog_alert_behavior.sql');
+    expect(view.file).toBe('20270102041700_myk9_3916_own_nq_reason.sql');
     expect(view.body).toContain('AS awaiting_registration_number');
     expect(view.body).toContain('AS is_finished');
     expect(view.body).toContain(

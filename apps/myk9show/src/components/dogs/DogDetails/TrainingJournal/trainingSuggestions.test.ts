@@ -37,6 +37,28 @@ describe('buildTrainingSuggestions', () => {
     expect(buildTrainingSuggestions({ ...base, runs: [...two, ...strong] })).toEqual([]);
   });
 
+  it('names a reason the judges recorded twice', () => {
+    const missed = (date: string) => ({
+      ...run('Interior', date, false),
+      reason: 'Incorrect Call',
+    });
+    const strong = ['01', '02'].map(m => run('Interior', `2026-${m}-01`, true));
+    expect(buildTrainingSuggestions({ ...base, runs: [...strong, missed('2026-03-01')] })).toEqual(
+      []
+    );
+    expect(
+      buildTrainingSuggestions({
+        ...base,
+        runs: [missed('2026-03-01'), missed('2026-04-01'), run('Interior', '2026-05-01', true)],
+      })
+    ).toEqual([
+      {
+        element: 'Interior',
+        text: 'Qualified 1 of the last 3 runs. Judges recorded "Incorrect Call" on 2 recent runs.',
+      },
+    ]);
+  });
+
   it('flags an upcoming element not practiced for more than two weeks', () => {
     const result = buildTrainingSuggestions({
       ...base,

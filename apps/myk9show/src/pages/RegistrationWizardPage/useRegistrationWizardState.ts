@@ -746,6 +746,7 @@ export function useRegistrationWizardState() {
     staff: currentWorkflowMode !== 'exhibitor',
     canFileOffline: currentWorkflowMode !== 'exhibitor' && !drawEntry,
     recordWaivers: clubWaivers.record,
+    userId: user?.id,
   });
   const followClub = useWizardFollowClub({
     clubId: currentShow?.clubId,

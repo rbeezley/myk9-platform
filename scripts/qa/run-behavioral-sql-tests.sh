@@ -86,6 +86,7 @@ TEST_FILES=(
   "$TEST_DIR/create_show_with_children_trial_timezone_test.sql"
   "$TEST_DIR/account_today_entries_show_timezone_test.sql"
   "$TEST_DIR/myk9_3915_training_search_details_test.sql"
+  "$TEST_DIR/myk9_3916_own_nq_reason_test.sql"
   "$TEST_DIR/create_show_with_children_junior_fee_test.sql"
   "$TEST_DIR/entries_insert_show_scope_test.sql"
   "$TEST_DIR/myk9_1886_show_club_admin_one_rule_test.sql"

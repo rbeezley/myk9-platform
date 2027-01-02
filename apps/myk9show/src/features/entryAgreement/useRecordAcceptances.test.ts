@@ -22,6 +22,7 @@ import {
   AGREEMENT_RECORD_FAILED_MESSAGE,
   PAPER_AGREEMENT_RECORD_FAILED_MESSAGE,
 } from './entryAgreementRecord';
+import { carriedAgreement, forgetRecordedAgreement } from './agreementCarryOver';
 
 const base = {
   showId: 'show-1',
@@ -42,6 +43,7 @@ beforeEach(() => {
   mocks.rpc.mockReset().mockResolvedValue({ error: null, status: 200 });
   mocks.outOfReach.mockReturnValue(false);
   mocks.unsent.mockResolvedValue(false);
+  forgetRecordedAgreement();
 });
 
 describe('useRecordAcceptances (MYK9-3832)', () => {
@@ -124,5 +126,26 @@ describe('useRecordAcceptances (MYK9-3832)', () => {
       })
     ).rejects.toThrow('sign the waiver');
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  // MYK9-3920: /cart reuses it only once the server has it, and only for her own online tick.
+  describe('carry-over to /cart', () => {
+    const carried = () => carriedAgreement('user-1', 'show-1', 'Wording.', ['dog-1'], Date.now());
+
+    it('keeps her recorded online agreement for /cart', async () => {
+      await record({ userId: 'user-1' });
+      expect(carried()).toEqual(base.acceptance);
+    });
+
+    it('keeps nothing for a staff paper entry', async () => {
+      await record({ userId: 'user-1', staff: true });
+      expect(carried()).toBeUndefined();
+    });
+
+    it('keeps nothing when the record failed', async () => {
+      mocks.rpc.mockResolvedValue({ error: { message: 'boom', code: 'XX000' }, status: 500 });
+      await expect(record({ userId: 'user-1' })).rejects.toThrow();
+      expect(carried()).toBeUndefined();
+    });
   });
 });

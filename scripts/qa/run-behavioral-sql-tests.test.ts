@@ -85,6 +85,7 @@ const launchCriticalSqlTests = [
   'create_show_with_children_trial_timezone_test.sql',
   'account_today_entries_show_timezone_test.sql',
   'myk9_3915_training_search_details_test.sql',
+  'myk9_3916_own_nq_reason_test.sql',
   'create_show_with_children_junior_fee_test.sql',
   'show_officials_label_not_permission_test.sql',
   'myk9_3226_rls_advisor_cleanup_test.sql',

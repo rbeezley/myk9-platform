@@ -41,6 +41,8 @@ export interface ExhibitorResult {
   resultStatus: ResultStatus | null;
   searchTimeSeconds: number | null;
   totalFaults: number | null;
+  /** MYK9-3916: why an NQ run did not qualify; null until posted, and for other dogs. */
+  disqualificationReason?: string | null;
   finalPlacement: number | null;
   scoringCompletedAt: string | null;
   showName: string;
@@ -81,6 +83,7 @@ async function fetchExhibitorResults(dogIds: string[]) {
       result_status,
       search_time_seconds,
       total_faults,
+      disqualification_reason,
       final_placement,
       scoring_completed_at,
       show_name,
@@ -161,6 +164,7 @@ async function fetchExhibitorResults(dogIds: string[]) {
     resultStatus: (row.result_status as ResultStatus | null) ?? null,
     searchTimeSeconds: row.search_time_seconds as number | null,
     totalFaults: row.total_faults as number | null,
+    disqualificationReason: (row.disqualification_reason as string | null) ?? null,
     finalPlacement: row.final_placement as number | null,
     scoringCompletedAt: row.scoring_completed_at as string | null,
     showName: (row.show_name as string) || SHOW_NOT_PUBLISHED_LABEL,

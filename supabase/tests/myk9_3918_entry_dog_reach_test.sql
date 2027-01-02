@@ -106,10 +106,12 @@ INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by) VALUES
    '00000000-0000-0000-0000-000003918b03', NULL),
   ('00000000-0000-0000-0000-000003918e08', 'MYK9-3918 Removed', 'Beagle',
    '00000000-0000-0000-0000-000003918b03', NULL);
--- Added by the founder, then deleted.
+-- Added by the founder, then deleted; e11 was drawn at her show, then deleted by its owner.
 INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by, deleted_at) VALUES
   ('00000000-0000-0000-0000-000003918e10', 'MYK9-3918 Deleted', 'Beagle', NULL,
-   '00000000-0000-0000-0000-000003918a01', now());
+   '00000000-0000-0000-0000-000003918a01', now()),
+  ('00000000-0000-0000-0000-000003918e11', 'MYK9-3918 Drawn then deleted', 'Beagle',
+   '00000000-0000-0000-0000-000003918b03', NULL, now());
 -- Added by the founder long ago, and since owned by an account holder: her right has ended.
 INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by, created_at) VALUES
   ('00000000-0000-0000-0000-000003918e09', 'MYK9-3918 Old', 'Beagle',
@@ -260,7 +262,9 @@ INSERT INTO public.waitlist_entries (class_id, dog_id, position, joined_via) VAL
   ('00000000-0000-0000-0000-000003918101', '00000000-0000-0000-0000-000003918e06', 1, 'mail_in');
 INSERT INTO public.entry_draw_requests (show_id, class_id, dog_id, joined_via) VALUES
   ('00000000-0000-0000-0000-000003918d01', '00000000-0000-0000-0000-000003918101',
-   '00000000-0000-0000-0000-000003918e07', 'mail_in');
+   '00000000-0000-0000-0000-000003918e07', 'mail_in'),
+  ('00000000-0000-0000-0000-000003918d01', '00000000-0000-0000-0000-000003918101',
+   '00000000-0000-0000-0000-000003918e11', 'mail_in');
 
 DO $$
 DECLARE
@@ -334,6 +338,15 @@ BEGIN
        'SELECT public.record_entry_agreement(gen_random_uuid(), %L, ARRAY[%L]::uuid[], ''paper'', ''I agree'')',
        here_show, '00000000-0000-0000-0000-000003918e10')) THEN
     RAISE EXCEPTION 'FAIL the founder recorded a paper agreement for a deleted dog';
+  END IF;
+  -- A place kept at the show does not let a deleted dog back in.
+  IF NOT pg_temp.refused_plainly(format(enter, '00000000-0000-0000-0000-000003918e11', here_class, here_show, here_trial)) THEN
+    RAISE EXCEPTION 'FAIL the founder entered a deleted dog that kept a draw place';
+  END IF;
+  IF NOT pg_temp.refused(format(
+       'SELECT public.record_entry_agreement(gen_random_uuid(), %L, ARRAY[%L]::uuid[], ''paper'', ''I agree'')',
+       here_show, '00000000-0000-0000-0000-000003918e11')) THEN
+    RAISE EXCEPTION 'FAIL the founder recorded a paper agreement for a deleted dog that kept a draw place';
   END IF;
   -- Moving her own entry to another show with a candidate dog is refused the same way
   -- whether or not that dog is already at the other show (today by the no-move rule).

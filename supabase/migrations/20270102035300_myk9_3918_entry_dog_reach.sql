@@ -2,13 +2,13 @@
 --
 -- Reach (private.caller_may_enter_dog):
 --   * server work: no signed-in caller, or not a client role (service role, cron, the draw job);
---   * the dog already has a live entry, wait-list place or draw request at the same show. Each
---     of those was checked when it was written, so promotions, draw runs, offers, class moves
---     and updates to existing entries keep working;
---   * otherwise the dog must be live, and the caller a platform/site admin, staff of an approved
---     club (the dog directory), the owner or co-owner or someone who may write for them (a
---     person the caller typed in, MYK9-3435), or someone who may edit the dog
---     (dog_edit_allowed, with its MYK9-3764 end dates).
+--   * otherwise the dog must be live, and either already at the same show (a live entry, an
+--     active wait-list place or draw request, in a class still there; each was checked when it
+--     was written, so promotions, draw runs, offers and class moves keep working), or the
+--     caller a platform/site admin, staff of an approved club (the dog directory), the owner
+--     or co-owner or someone who may write for them (a person the caller typed in, MYK9-3435),
+--     or someone who may edit the dog (dog_edit_allowed, with its MYK9-3764 end dates);
+--   * an existing entry that keeps its dog and show needs nothing more.
 --
 -- Where it is enforced:
 --   * direct client writes to entries: in the entries_insert / entries_update policies, next to
@@ -32,28 +32,6 @@ AS $$
     -- PostgREST switches every request to its JWT role and SECURITY DEFINER keeps that
     -- setting, so any other role (service role, cron, migrations) is server work.
     OR coalesce(current_setting('role', true), 'none') NOT IN ('authenticated', 'anon')
-    OR (
-      p_show_id IS NOT NULL
-      AND (
-        EXISTS (
-          SELECT 1 FROM public.entries e
-          WHERE e.dog_id = p_dog_id AND e.show_id = p_show_id AND e.deleted_at IS NULL
-        )
-        OR EXISTS (
-          SELECT 1
-          FROM public.waitlist_entries w
-          JOIN public.classes c ON c.id = w.class_id
-          JOIN public.trials t ON t.id = c.trial_id
-          WHERE w.dog_id = p_dog_id AND t.show_id = p_show_id
-            AND w.status IN ('waiting', 'offered', 'accepted')
-        )
-        OR EXISTS (
-          SELECT 1 FROM public.entry_draw_requests r
-          WHERE r.dog_id = p_dog_id AND r.show_id = p_show_id
-            AND r.status IN ('requested', 'drawn_in', 'waitlisted')
-        )
-      )
-    )
     OR EXISTS (
       SELECT 1
       FROM public.dogs d
@@ -66,6 +44,31 @@ AS $$
           OR (d.co_owner_id IS NOT NULL AND public.may_write_for_person(d.co_owner_id))
           OR public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by,
                                      d.created_from_show_id, d.created_at, true)
+          -- Already at this show, in a class that is still there.
+          OR EXISTS (
+            SELECT 1
+            FROM public.classes c
+            JOIN public.trials t ON t.id = c.trial_id AND t.deleted_at IS NULL
+            JOIN public.shows s ON s.id = t.show_id AND s.deleted_at IS NULL
+            WHERE s.id = p_show_id
+              AND c.deleted_at IS NULL
+              AND (
+                EXISTS (
+                  SELECT 1 FROM public.entries e
+                  WHERE e.class_id = c.id AND e.dog_id = d.id AND e.deleted_at IS NULL
+                )
+                OR EXISTS (
+                  SELECT 1 FROM public.waitlist_entries w
+                  WHERE w.class_id = c.id AND w.dog_id = d.id
+                    AND w.status IN ('waiting', 'offered', 'accepted')
+                )
+                OR EXISTS (
+                  SELECT 1 FROM public.entry_draw_requests r
+                  WHERE r.class_id = c.id AND r.dog_id = d.id AND r.show_id = s.id
+                    AND r.status IN ('requested', 'drawn_in', 'waitlisted')
+                )
+              )
+          )
         )
     ),
     false
@@ -75,8 +78,9 @@ $$;
 REVOKE ALL ON FUNCTION private.caller_may_enter_dog(uuid, uuid) FROM PUBLIC, anon, authenticated;
 
 -- For the entries policies. Answers only for a show the caller manages, so it tells a caller
--- nothing about a show she does not.
-CREATE OR REPLACE FUNCTION public.can_enter_dog_at_show(p_dog_id uuid, p_show_id uuid)
+-- nothing about a show she does not. An existing entry that keeps its dog and show (an edit,
+-- a withdrawal, an offline resend) needs nothing more, even if the dog was deleted since.
+CREATE OR REPLACE FUNCTION public.can_enter_dog_at_show(p_dog_id uuid, p_show_id uuid, p_entry_id uuid)
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -84,18 +88,25 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $$
   SELECT public.can_manage_show(p_show_id)
-     AND (p_dog_id IS NULL OR private.caller_may_enter_dog(p_dog_id, p_show_id));
+     AND (
+       p_dog_id IS NULL
+       OR EXISTS (
+         SELECT 1 FROM public.entries e
+         WHERE e.id = p_entry_id AND e.dog_id = p_dog_id AND e.show_id = p_show_id
+       )
+       OR private.caller_may_enter_dog(p_dog_id, p_show_id)
+     );
 $$;
 
-REVOKE ALL ON FUNCTION public.can_enter_dog_at_show(uuid, uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.can_enter_dog_at_show(uuid, uuid) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.can_enter_dog_at_show(uuid, uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_enter_dog_at_show(uuid, uuid, uuid) TO authenticated, service_role;
 
 ALTER POLICY entries_insert ON public.entries
   WITH CHECK ((SELECT public.can_manage_show(entries.show_id))
-              AND public.can_enter_dog_at_show(entries.dog_id, entries.show_id));
+              AND public.can_enter_dog_at_show(entries.dog_id, entries.show_id, entries.id));
 ALTER POLICY entries_update ON public.entries
   WITH CHECK ((SELECT public.can_manage_show(entries.show_id))
-              AND public.can_enter_dog_at_show(entries.dog_id, entries.show_id));
+              AND public.can_enter_dog_at_show(entries.dog_id, entries.show_id, entries.id));
 
 -- Notes whether the row is being written directly by a client, not by a SECURITY DEFINER
 -- function on its behalf. SECURITY INVOKER on purpose: current_user is the writer.
@@ -147,6 +158,16 @@ BEGIN
       RETURN NEW;
     END IF;
     v_show_id := NEW.show_id;
+  END IF;
+
+  -- BEFORE INSERT also fires for an upsert of an existing entry, which keeps its dog and show.
+  IF TG_OP = 'INSERT' AND TG_TABLE_NAME = 'entries' THEN
+    IF EXISTS (
+      SELECT 1 FROM public.entries e
+      WHERE e.id = NEW.id AND e.dog_id = NEW.dog_id AND e.show_id = v_show_id
+    ) THEN
+      RETURN NEW;
+    END IF;
   END IF;
 
   IF NOT private.caller_may_enter_dog(NEW.dog_id, v_show_id) THEN

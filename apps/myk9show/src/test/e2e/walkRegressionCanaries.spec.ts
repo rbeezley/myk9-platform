@@ -128,7 +128,10 @@ interface OwnMoneyRow {
   payment_method: string | null;
   entry_fee: number | string | null;
   moved_from_entry_id: string | null;
-  registration: { payment_status: string | null } | null;
+  handler_id: string | null;
+  registration_id: string | null;
+  registration: { payment_status: string | null; handler_id: string | null } | null;
+  dog: { owner_id: string | null; co_owner_id: string | null } | null;
 }
 
 // A deliberately narrow subset of what the balance counts (entryBalanceSummary),
@@ -144,14 +147,34 @@ const OWED_ENTRY_STATUSES = new Set([
 ]);
 const OWED_METHODS = new Set([null, 'online', 'cash', 'check']);
 
-function isUnambiguouslyOwed(row: OwnMoneyRow): boolean {
+// A dog the viewer only handles on a form someone else placed is that person's debt, not the
+// viewer's (MYK9-3760, MYK9-3865). RLS hides the other person's form, so its embed is null.
+// Written out here rather than imported from formBalanceRule.ts, so the canary stays an
+// independent check of the screen.
+function isOwedByOther(row: OwnMoneyRow, viewerPersonId: string): boolean {
+  const ownsDog = row.dog?.owner_id === viewerPersonId || row.dog?.co_owner_id === viewerPersonId;
   return (
+    row.registration_id !== null &&
+    row.handler_id === viewerPersonId &&
+    row.registration?.handler_id !== viewerPersonId &&
+    !ownsDog
+  );
+}
+
+function isUnambiguouslyOwed(row: OwnMoneyRow, viewerPersonId: string): boolean {
+  return (
+    !isOwedByOther(row, viewerPersonId) &&
     OWED_ENTRY_STATUSES.has((row.entry_status ?? '').trim().toLowerCase()) &&
     row.payment_status === 'pending' &&
     Number(row.entry_fee) > 0 &&
     OWED_METHODS.has(row.payment_method) &&
     row.moved_from_entry_id === null
   );
+}
+
+function jwtSubject(bearer: string): string {
+  const payload = JSON.parse(Buffer.from(bearer.split('.')[1] ?? '', 'base64url').toString());
+  return String(payload.sub);
 }
 
 const cents = (text: string) => Math.round(Number(text.replace(/[$,]/g, '')) * 100);
@@ -163,14 +186,22 @@ test('an owed entry is never reported as paid on My Shows or My Payments (MYK9-4
   await signInAsExhibitor(page, '/exhibitor/entries');
   const auth = await capture.get();
 
+  const people = await requireRead<{ id: string }>(
+    page,
+    auth,
+    `people?select=id&auth_user_id=eq.${jwtSubject(auth.bearer)}`
+  );
+  const viewerPersonId = people[0]?.id;
+  if (!viewerPersonId) dataAbsent('the demo exhibitor has no people row');
   const rows = await requireRead<OwnMoneyRow>(
     page,
     auth,
     'view_authenticated_entry_results?select=entry_status,payment_status,payment_method,' +
-      'entry_fee,moved_from_entry_id,registration:registration_id(payment_status)' +
+      'entry_fee,moved_from_entry_id,handler_id,registration_id,' +
+      'registration:registration_id(payment_status,handler_id),dog:dog_id(owner_id,co_owner_id)' +
       '&is_own_entry=is.true&deleted_at=is.null'
   );
-  const owed = rows.filter(isUnambiguouslyOwed);
+  const owed = rows.filter(row => isUnambiguouslyOwed(row, viewerPersonId));
   if (owed.length === 0) dataAbsent('the demo exhibitor has no pending entry with a fee');
   const owedCents = owed.reduce((sum, row) => sum + Math.round(Number(row.entry_fee) * 100), 0);
   // The exact MYK9-495 shape: a pending entry inside an order marked paid.
@@ -218,11 +249,6 @@ test('an owed entry is never reported as paid on My Shows or My Payments (MYK9-4
 // ---------------------------------------------------------------------------
 // MYK9-498 (E41, E3): My Shows lists every waiting position the database holds.
 // ---------------------------------------------------------------------------
-
-function jwtSubject(bearer: string): string {
-  const payload = JSON.parse(Buffer.from(bearer.split('.')[1] ?? '', 'base64url').toString());
-  return String(payload.sub);
-}
 
 test('My Shows lists every waiting position (MYK9-498)', async ({ page }) => {
   const { ledger, auth: capture } = await guardAndCapture(page);

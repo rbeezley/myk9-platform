@@ -22,6 +22,11 @@ export interface RequestScheduler {
   limits(): SchedulerLimits;
   /** No request of this lane starts for `ms`; running ones finish. Extends, never shortens. */
   pauseLane(lane: Lane, ms: number): void;
+  /**
+   * MYK9-3883: like a pause, but the caller can end it. No request of this lane starts until the
+   * returned release is called or `maxMs` passes. A release never lifts a pause or another hold.
+   */
+  holdLane(lane: Lane, maxMs: number): () => void;
   /** Rejects every read still waiting for a slot (sign-out); running ones finish. */
   cancelQueued(reason: unknown): void;
 }
@@ -64,7 +69,10 @@ export function createRequestScheduler(options: {
   const waiting: Record<Lane, Waiter[]> = { screen: [], background: [] };
   const pausedUntil: Record<Lane, number> = { screen: 0, background: 0 };
   const resumeTimer: Partial<Record<Lane, ReturnType<typeof setTimeout>>> = {};
+  const holds: Record<Lane, Set<{ until: number }>> = { screen: new Set(), background: new Set() };
   let seq = 0;
+  const blockedUntil = (lane: Lane) =>
+    Math.max(pausedUntil[lane], ...[...holds[lane]].map(hold => hold.until));
 
   const rank = (cls: ReadClass) => READ_CLASSES.indexOf(cls);
   const laneTop = (lane: Lane) => rank(lane === 'screen' ? 'first' : 'background');
@@ -78,9 +86,10 @@ export function createRequestScheduler(options: {
     // While paused nothing starts; arm a timer for the remainder (a timer can fire a hair
     // early, and a request may queue after the last timer ran) so the queue is never stranded.
     const at = now();
-    if (waiting[lane].length > 0 && at < pausedUntil[lane]) {
+    const until = blockedUntil(lane);
+    if (waiting[lane].length > 0 && at < until) {
       clearTimeout(resumeTimer[lane]);
-      resumeTimer[lane] = setTimeout(() => pump(lane), Math.ceil(pausedUntil[lane] - at) + 1);
+      resumeTimer[lane] = setTimeout(() => pump(lane), Math.ceil(until - at) + 1);
       return;
     }
     while (active[lane] < limit[lane] && waiting[lane].length > 0) {
@@ -130,7 +139,7 @@ export function createRequestScheduler(options: {
         if (
           active[lane] < limit[lane] &&
           waiting[lane].length === 0 &&
-          now() >= pausedUntil[lane]
+          now() >= blockedUntil(lane)
         ) {
           active[lane]++;
           launch();
@@ -205,6 +214,13 @@ export function createRequestScheduler(options: {
       pausedUntil[lane] = until;
       clearTimeout(resumeTimer[lane]);
       resumeTimer[lane] = setTimeout(() => pump(lane), Math.max(0, until - now()) + 1);
+    },
+    holdLane(lane, maxMs) {
+      const hold = { until: now() + Math.max(0, maxMs) };
+      holds[lane].add(hold);
+      return () => {
+        if (holds[lane].delete(hold)) pump(lane);
+      };
     },
   };
 }

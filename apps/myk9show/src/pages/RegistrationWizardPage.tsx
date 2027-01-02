@@ -45,6 +45,7 @@ import { EntriesClosedNotice } from './RegistrationWizardPage/EntriesClosedNotic
 import { ShowMissingNotice } from './RegistrationWizardPage/ShowMissingNotice';
 import { useRegistrationWizard } from './RegistrationWizardPage/useRegistrationWizard';
 import { useFocusStepHeading } from './RegistrationWizardPage/useFocusStepHeading';
+import { useHoldBackgroundReads } from './RegistrationWizardPage/useHoldBackgroundReads';
 import { useEntryDogHandoff } from './RegistrationWizardPage/useEntryDogHandoff';
 import { useOnlyDogPreselect } from './RegistrationWizardPage/useOnlyDogPreselect';
 import { useOwnAddressPrompt } from './RegistrationWizardPage/useOwnAddressPrompt';
@@ -152,6 +153,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     handleBack,
     handleExit,
   } = wiz;
+  useHoldBackgroundReads(dogsReady || !!dogsError);
 
   // Dog Details' "Enter a show" carries `?dogId=` here (MYK9-519).
   useEntryDogHandoff(wiz);

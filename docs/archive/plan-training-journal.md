@@ -1,6 +1,6 @@
 # Training journal upgrade (MYK9-3912)
 
-> **Status:** Active
+> **Status:** Complete
 
 Owner, 2027-01-01: add the details police K9 handlers log, and suggest what to train from the dog's results. Everything stays in the dog page's Training Journal. Only scent work is built now; other sports may follow.
 

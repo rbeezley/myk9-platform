@@ -5,7 +5,11 @@ import { useTitleProgress } from '@/hooks/useTitleProgress';
 import { useDogActivity } from '@/features/_shared/hooks/useDogActivity';
 import { getEntryDisplayDate } from '@/features/_shared/dogActivity';
 import { buildSportTrails, currentStep } from '../TitleTracking/titleTrails';
-import { buildTrainingSuggestions, type SuggestionInput } from './trainingSuggestions';
+import {
+  buildTrainingSuggestions,
+  type SuggestionInput,
+  type SuggestionRun,
+} from './trainingSuggestions';
 import { TRAINING_ELEMENTS } from './trainingElements';
 
 const NQ_STATUSES = new Set(['nq', 'non_qualifying']);
@@ -13,18 +17,18 @@ const NQ_STATUSES = new Set(['nq', 'non_qualifying']);
 /** Only Q and NQ runs say anything about how a search went. */
 const countsAsRun = (status: string) => status === 'qualified' || NQ_STATUSES.has(status);
 
-export function useTrainingSuggestions(dogId: string, sessions: SuggestionInput['sessions']) {
-  const platformQuery = useExhibitorResults(dogId, { refreshWhileOpen: false });
-  const manualQuery = useManualResultsQuery(dogId);
-  const { progressBySport, titles } = useTitleProgress(dogId);
-  const { upcoming } = useDogActivity(dogId);
-
-  // A rate over half the history can be the opposite of the truth, so wait for both sources.
-  const historyKnown = [platformQuery, manualQuery].every(q => !q.isLoading && !q.isError);
-  const platform = (historyKnown && platformQuery.data) || [];
-  const manual = (historyKnown && manualQuery.data) || [];
-
-  const runs = [
+/**
+ * The dog's whole run history, or undefined while either source has not been read. A rate or a
+ * "one more run" over half the history can be the opposite of the truth. Judged on the data, not
+ * the status flags: a query paused offline is neither loading nor in error.
+ */
+function completeRuns(
+  dogId: string,
+  platform: ReturnType<typeof useExhibitorResults>['data'],
+  manual: ReturnType<typeof useManualResultsQuery>['data']
+): SuggestionRun[] | undefined {
+  if (!platform || !manual) return undefined;
+  return [
     ...onlyReleasedResults(platform)
       .filter(r => r.dogId === dogId && r.classElement && countsAsRun(r.resultStatus))
       .map(r => ({
@@ -40,8 +44,17 @@ export function useTrainingSuggestions(dogId: string, sessions: SuggestionInput[
         qualified: r.result_status === 'qualified',
       })),
   ];
+}
 
-  const nearTitles = Object.values(progressBySport).flatMap(progress =>
+export function useTrainingSuggestions(dogId: string, sessions: SuggestionInput['sessions']) {
+  const { data: platform } = useExhibitorResults(dogId, { refreshWhileOpen: false });
+  const { data: manual } = useManualResultsQuery(dogId);
+  const { progressBySport, titles } = useTitleProgress(dogId);
+  const { upcoming } = useDogActivity(dogId);
+  const runs = completeRuns(dogId, platform, manual);
+
+  // Title progress counts the same two sources, so it waits for them too.
+  const nearTitles = Object.values(runs ? progressBySport : {}).flatMap(progress =>
     buildSportTrails(progress, titles).tracks.flatMap(({ element, steps }) => {
       const step = currentStep(steps);
       return step && step.earnedLegs > 0 && step.requiredLegs - step.earnedLegs === 1
@@ -52,7 +65,7 @@ export function useTrainingSuggestions(dogId: string, sessions: SuggestionInput[
 
   return buildTrainingSuggestions({
     elements: TRAINING_ELEMENTS,
-    runs,
+    runs: runs ?? [],
     upcoming: upcoming.flatMap(entry => {
       const date = getEntryDisplayDate(entry);
       const className = entry.class?.name;

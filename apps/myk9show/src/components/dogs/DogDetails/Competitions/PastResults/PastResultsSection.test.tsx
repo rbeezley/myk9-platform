@@ -186,3 +186,15 @@ describe('PastResultsSection — platform results release gate', () => {
     expect(screen.queryByText('#2')).not.toBeInTheDocument();
   });
 });
+
+describe('PastResultsSection — time and faults (MYK9-3910)', () => {
+  it('shows a scored run’s time and faults', () => {
+    renderSection([platformResult({ resultStatus: 'nq', totalFaults: 2 })]);
+    expect(screen.getByText(/^Time .*52.* 2 faults$/)).toBeInTheDocument();
+  });
+
+  it('shows neither for a class not posted yet', () => {
+    renderSection([unpostedResult()]);
+    expect(screen.queryByText(/^Time |fault/)).not.toBeInTheDocument();
+  });
+});

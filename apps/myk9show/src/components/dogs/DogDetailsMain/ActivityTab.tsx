@@ -105,8 +105,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
       )}
       {children}
       <RecentResultsSection
-        dogId={dogId}
-        dogName={dogName}
         title={inactive ? 'Last results' : 'Recent results'}
         results={recentResults}
         resultsVerified={resultsVerified}

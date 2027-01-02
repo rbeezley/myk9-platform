@@ -1,6 +1,8 @@
 import React from 'react';
 import RegistrationsSection from '@/components/dogs/DogDetails/Registrations/RegistrationsSection';
 import TitleProgressSection from './TitleProgressSection';
+import StatisticsCard from './StatisticsCard';
+import { features } from '@/config/features';
 import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { getDogDisplayName } from '@/types/dog-types';
@@ -61,6 +63,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
             coOwner={coOwner}
             welcomeActions={welcomeActions}
           >
+            {features.statisticsTab && <StatisticsCard dogId={dog.id} />}
             {isPremium && <TitleProgressSection dogId={dog.id} />}
           </ActivityTab>
         </div>

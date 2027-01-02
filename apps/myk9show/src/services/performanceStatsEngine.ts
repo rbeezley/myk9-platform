@@ -102,7 +102,10 @@ function normalizeStatus(status: string): NormalizedResult['status'] {
   return 'nq';
 }
 
-export function normalizeExhibitorResult(r: PostedExhibitorResult): NormalizedResult {
+export function normalizeExhibitorResult(
+  r: PostedExhibitorResult,
+  judge: string | null = null
+): NormalizedResult {
   return {
     id: r.id,
     source: 'platform',
@@ -110,7 +113,7 @@ export function normalizeExhibitorResult(r: PostedExhibitorResult): NormalizedRe
     showName: r.showName,
     element: r.classElement,
     level: r.classLevel,
-    judge: null,
+    judge,
     status: normalizeStatus(r.resultStatus),
     searchTimeSeconds: r.searchTimeSeconds,
     className: r.className,
@@ -166,10 +169,12 @@ function computeAvgTime(results: NormalizedResult[]): number | null {
 
 export function computePerformanceStats(
   platformResults: PostedExhibitorResult[],
-  manualResults: ManualResult[]
+  manualResults: ManualResult[],
+  /** Confirmed judge name by class id, for results run in myK9. */
+  judgeByClass?: ReadonlyMap<string, string>
 ): PerformanceStats {
   const normalized = [
-    ...platformResults.map(normalizeExhibitorResult),
+    ...platformResults.map(r => normalizeExhibitorResult(r, judgeByClass?.get(r.classId) ?? null)),
     ...manualResults.map(normalizeManualResult),
   ];
 

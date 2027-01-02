@@ -101,8 +101,6 @@ const STARTED_RESULTS: ReadonlySet<string> = new Set([
 ]);
 
 interface RecentResultsSectionProps {
-  dogId: string;
-  dogName: string;
   title: string;
   results: DogActivityEntry[];
   resultsVerified: boolean;
@@ -112,8 +110,6 @@ interface RecentResultsSectionProps {
 }
 
 const RecentResultsSection: React.FC<RecentResultsSectionProps> = ({
-  dogId,
-  dogName,
   title,
   results,
   resultsVerified,
@@ -147,12 +143,6 @@ const RecentResultsSection: React.FC<RecentResultsSectionProps> = ({
               <ResultRow key={e.id} entry={e} resultsVerified={resultsVerified} />
             ))}
           </ul>
-          <Link
-            to={`/exhibitor/analytics?dog=${dogId}`}
-            className="inline-flex min-h-11 items-center border-t border-border text-sm text-muted-foreground hover:text-primary"
-          >
-            View full analytics for {dogName} <span aria-hidden="true">&nbsp;→</span>
-          </Link>
         </section>
       )}
     </>

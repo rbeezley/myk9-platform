@@ -4,7 +4,7 @@ export interface SignInAttempt {
   role: 'admin' | 'judge' | 'steward' | 'exhibitor' | null;
   passcode_generation: string | null;
   person_id: string | null;
-  blocked_scope: 'device' | 'network' | null;
+  blocked_scope: 'device' | 'network' | 'platform' | null;
   retry_after_seconds: number;
   remaining_attempts: number;
 }
@@ -23,6 +23,8 @@ export type SignInGateResult =
 
 export interface SignInGateArgs {
   network: string;
+  /** The first letter of the code tried, lowercased; names the brake in an alert. */
+  letter: string;
   attempt: () => Promise<{ data: unknown; error: unknown }>;
   persistAlert: (alert: OperatorAlertInsert) => Promise<void>;
   logError: (message: string, error?: unknown) => void;
@@ -50,11 +52,21 @@ function hoursAndMinutes(total: number): string {
   return `${whole} ${minutes === 1 ? '1 minute' : `${minutes} minutes`}`;
 }
 
-export function blockedMessage(scope: 'device' | 'network', seconds: number): string {
+export type BlockedScope = 'device' | 'network' | 'platform';
+
+export function blockedMessage(scope: BlockedScope, seconds: number): string {
+  if (scope === 'platform') {
+    // MYK9-3917: waiting is rarely the answer here, so lead with what works now.
+    return 'Sign-in with this code is paused on new connections. Try the Wi-Fi the show staff use. If that does not work, try again later.';
+  }
   const wait = describeWait(seconds);
   return scope === 'device'
     ? `Too many wrong codes on this device. Try again in ${wait}.`
     : `Sign-in is paused on this network. Try again in ${wait}, use mobile data, or ask the show secretary.`;
+}
+
+function blockedScope(value: SignInAttempt['blocked_scope']): BlockedScope {
+  return value === 'device' || value === 'platform' ? value : 'network';
 }
 
 function isSignInAttempt(value: unknown): value is SignInAttempt {
@@ -107,10 +119,19 @@ export async function attemptSignIn(args: SignInGateArgs): Promise<SignInGateRes
 
   if (row.outcome !== 'blocked') return { kind: 'attempt', attempt: row };
 
-  const scope = row.blocked_scope === 'device' ? 'device' : 'network';
-  if (scope === 'network') {
+  const scope = blockedScope(row.blocked_scope);
+  const day = (args.now?.() ?? new Date()).toISOString().slice(0, 10);
+  if (scope === 'platform') {
+    // One open alert per code letter per day: many networks are entering wrong codes.
+    await alertOnce(args, {
+      source: 'validate-passcode',
+      severity: 'error',
+      title: 'Passcode sign-in brake is on',
+      detail: { letter: args.letter, retry_after_seconds: row.retry_after_seconds },
+      dedupe_key: `passcode_brake:${args.letter}:${day}`,
+    });
+  } else if (scope === 'network') {
     // One open alert per network per day. Resolving it lets a pause that goes on alert again.
-    const day = (args.now?.() ?? new Date()).toISOString().slice(0, 10);
     await alertOnce(args, {
       source: 'validate-passcode',
       severity: 'error',

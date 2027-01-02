@@ -182,11 +182,16 @@ SELECT pg_temp.expect_eq(
   (SELECT concat_ws('|', count(*)::text, count(signer_name)::text)
    FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('401')])),
   '3|0', 'A4d a hidden signer is not named');
--- Nor can a write probe the directory: a dog id that does not exist is accepted like any other.
-SELECT pg_temp.expect_eq(
-  public.record_entry_agreement(
-    pg_temp.id('909'), pg_temp.id('101'), ARRAY[pg_temp.id('499')], 'paper', 'Wording two.')::text,
-  '1', 'A4e an unknown dog is not told apart from a real one');
+-- Nor can a write probe the directory: a dog id that does not exist is refused exactly like a
+-- real dog she cannot reach (MYK9-3918).
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT public.record_entry_agreement(%L, %L, ARRAY[%L]::uuid[], 'paper', 'Wording two.')$q$,
+         pg_temp.id('909'), pg_temp.id('101'), pg_temp.id('499')),
+  '42501', 'A4e an unknown dog is refused');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT public.record_entry_agreement(%L, %L, ARRAY[%L]::uuid[], 'paper', 'Wording two.')$q$,
+         pg_temp.id('909'), pg_temp.id('101'), pg_temp.id('401')),
+  '42501', 'A4e a real dog she cannot reach is refused the same way');
 SELECT pg_temp.expect_eq(
   (SELECT count(signer_person_id)::text FROM public.entry_agreement_acceptances
    WHERE show_id = pg_temp.id('101') AND method = 'paper'),

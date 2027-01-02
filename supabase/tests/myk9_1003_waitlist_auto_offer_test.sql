@@ -236,6 +236,8 @@ $$;
 --     205 / 310 FUTURE  tomorrow on the show's calendar    queue 591
 -- ---------------------------------------------------------------------------
 INSERT INTO public.clubs (id, name) VALUES (pg_temp.fid('001'), 'MYK9-1003 Club');
+-- MYK9-3918: these clubs are approved, so their staff may enter any dog.
+UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 
 INSERT INTO public.people (id, first_name, last_name, email)
 VALUES

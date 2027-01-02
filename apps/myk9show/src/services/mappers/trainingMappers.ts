@@ -1,3 +1,4 @@
+import type { Json } from '@/types/supabase';
 // Training journal data mappers - transform between database and application types
 import { formatDateLocal } from '@/utils/dateLocal';
 import type {
@@ -13,6 +14,7 @@ import type {
 } from '@/types/database-mappings';
 import type {
   TrainingJournalEntry,
+  TrainingDetails,
   TrainingAssessment,
   TrainingMilestone,
   TrainingGoal,
@@ -56,6 +58,7 @@ export const mapDbTrainingEntryToApp = (dbEntry: DbTrainingJournalEntry): Traini
     linked_result_id: dbEntry.linked_result_id,
     notes: dbEntry.notes,
     goals: dbEntry.goals ?? [],
+    details: (dbEntry.details as TrainingDetails | null) ?? null,
     created_at: dbEntry.created_at,
     updated_at: dbEntry.updated_at,
   };
@@ -77,6 +80,8 @@ export const mapAppTrainingEntryToDbInsert = (
     linked_result_id: appEntry.linked_result_id,
     notes: appEntry.notes,
     goals: appEntry.goals.length > 0 ? appEntry.goals : null,
+    // Sent only when filled in, so a save never depends on the column for a plain session.
+    ...(appEntry.details ? { details: appEntry.details as Json } : {}),
   };
 };
 
@@ -96,6 +101,7 @@ export const mapAppTrainingEntryToDbUpdate = (
   if (appEntry.notes !== undefined) update.notes = appEntry.notes;
   if (appEntry.goals !== undefined)
     update.goals = appEntry.goals.length > 0 ? appEntry.goals : null;
+  if (appEntry.details !== undefined) update.details = appEntry.details as Json | null;
 
   return update;
 };

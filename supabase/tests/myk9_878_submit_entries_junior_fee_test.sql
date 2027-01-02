@@ -51,6 +51,8 @@ ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO public.clubs (id, name)
 VALUES ('00000000-0000-0000-0000-000000878a10', 'MYK9-878 Submit Club');
+-- MYK9-3918: these clubs are approved, so their staff may enter any dog.
+UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 
 -- Entries open, shows a month out: every entry is a 30.00 pre-entry (no day-of).
 -- S1 has a 15.00 junior fee; S2 has none.

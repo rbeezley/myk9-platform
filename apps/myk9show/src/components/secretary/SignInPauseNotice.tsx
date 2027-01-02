@@ -73,7 +73,11 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
         return;
       }
       setStatus(next);
-      if (next.result === 'lifted' && next.paused) {
+      if (next.result === 'lifted' && next.brakeOn) {
+        notifications.info(
+          'The pause for wrong codes on these connections is lifted. Some codes are still paused here by the site-wide pause above.'
+        );
+      } else if (next.result === 'lifted' && next.paused) {
         notifications.info(
           'Some sign-ins are allowed again. The rest end their wait on their own.'
         );
@@ -160,6 +164,9 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
             sign in again within {waitText(status.retryAfterSeconds)}. Other connections still work,
             and people already signed in are not affected.
           </p>
+          {status.brakeOn ? (
+            <p>Lifting this pause does not lift the site-wide pause above.</p>
+          ) : null}
           {status.liftsLeft > 0 ? (
             <Button size="touch" onClick={lift} disabled={lifting}>
               {lifting ? 'Allowing…' : 'Allow sign-ins again'}

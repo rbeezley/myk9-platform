@@ -111,6 +111,7 @@ AS $$
                 SELECT t.ip_address
                   FROM public.login_attempts t
                  WHERE t.license_key = s.license_key
+                   AND t.ip_address <> 'unknown'
                    AND t.success
                    AND t.passcode_prefix IN ('a', 'j', 's')
                    AND t.created_at > pg_catalog.now() - interval '48 hours'

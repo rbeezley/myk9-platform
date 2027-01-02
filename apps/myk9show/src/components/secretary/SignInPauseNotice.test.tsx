@@ -168,6 +168,43 @@ describe('SignInPauseNotice', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('does not claim a lift cleared the site-wide pause', async () => {
+    const info = vi.spyOn(notifications, 'info');
+    const success = vi.spyOn(notifications, 'success');
+    invoke.mockResolvedValueOnce(
+      reply({
+        paused: true,
+        retryAfterSeconds: 600,
+        liftsLeft: 1,
+        brakeOn: true,
+        brakeCanOpen: false,
+      })
+    );
+    invoke.mockResolvedValueOnce(
+      reply({
+        paused: false,
+        retryAfterSeconds: 0,
+        liftsLeft: 0,
+        brakeOn: true,
+        brakeCanOpen: false,
+        result: 'lifted',
+      })
+    );
+
+    render(<SignInPauseNotice showId="show-1" />);
+    expect(
+      await screen.findByText('Lifting this pause does not lift the site-wide pause above.')
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Allow sign-ins again' }));
+
+    await waitFor(() =>
+      expect(info).toHaveBeenCalledWith(
+        'The pause for wrong codes on these connections is lifted. Some codes are still paused here by the site-wide pause above.'
+      )
+    );
+    expect(success).not.toHaveBeenCalled();
+  });
+
   it('offers no button when no lifts are available', async () => {
     invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 0 }));
 

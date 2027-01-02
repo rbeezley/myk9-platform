@@ -269,7 +269,8 @@ async function submit(
       try {
         return await landing(page, 'cart');
       } catch (error) {
-        throw new Error(`${messageOf(error)} /cart said: ${await cartAlert(page)}`);
+        // stopped() logs the first line only, and Playwright's timeout message runs to several.
+        throw new Error(`/cart said: ${await cartAlert(page)}. ${messageOf(error)}`);
       }
     });
   }

@@ -5,7 +5,7 @@ import { AGREEMENT_MISSING_REASON } from '@/pages/RegistrationWizardPage/proceed
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import { recordEntryAgreement } from './entryAgreementRecord';
 import { useAgreementTick } from './useAgreementTick';
-import { carriedAgreement } from './agreementCarryOver';
+import { carriedAgreement, forgetRecordedAgreement } from './agreementCarryOver';
 
 export const CART_AGREEMENT_UNTICKED_MESSAGE =
   'Please review and agree to the entry agreement before paying.';
@@ -41,8 +41,18 @@ export function useCartEntryAgreement(
   const acceptance = tick.acceptance ?? carried;
   const agreed = !!acceptance;
   const setAgreed = (value: boolean) => {
+    // Her untick is her answer for this tab, not only for this visit to the page.
+    if (!value && carried) forgetRecordedAgreement();
     setBoxTouched(true);
     tick.setAgreed(value);
+  };
+  /** At Pay: her own tick, or the carried one only while it is still within its time. */
+  const acceptanceAtPay = () => {
+    if (tick.acceptance) return tick.acceptance;
+    if (!carried) return undefined;
+    const fresh = carriedAgreement(userId, showId, data?.agreement_text, dogIds, Date.now());
+    if (!fresh) setBoxTouched(true);
+    return fresh;
   };
 
   const record = async (): Promise<string | null> => {
@@ -51,12 +61,13 @@ export function useCartEntryAgreement(
       return 'The entry agreement has not loaded yet, so nothing was charged. Try again in a moment.';
     }
     if (!data) return AGREEMENT_MISSING_REASON;
-    if (!acceptance) return CART_AGREEMENT_UNTICKED_MESSAGE;
+    const signed = acceptanceAtPay();
+    if (!signed) return CART_AGREEMENT_UNTICKED_MESSAGE;
     try {
       await recordEntryAgreement({
-        acceptanceId: acceptance.acceptanceId,
-        agreementText: acceptance.agreementText,
-        acceptedAt: acceptance.acceptedAt,
+        acceptanceId: signed.acceptanceId,
+        agreementText: signed.agreementText,
+        acceptedAt: signed.acceptedAt,
         showId,
         dogIds,
         method: 'online',

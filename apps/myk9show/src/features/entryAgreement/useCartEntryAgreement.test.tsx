@@ -18,7 +18,12 @@ vi.mock('@/hooks/queries/useOrganizationAgreement', () => ({
 vi.mock('./entryAgreementRecord', () => ({ recordEntryAgreement: mocks.record }));
 
 import { CART_AGREEMENT_UNTICKED_MESSAGE, useCartEntryAgreement } from './useCartEntryAgreement';
-import { forgetRecordedAgreement, rememberRecordedAgreement } from './agreementCarryOver';
+import {
+  AGREEMENT_CARRY_MS,
+  carriedAgreement,
+  forgetRecordedAgreement,
+  rememberRecordedAgreement,
+} from './agreementCarryOver';
 
 type Items = Parameters<typeof useCartEntryAgreement>[2];
 
@@ -117,5 +122,31 @@ describe('useCartEntryAgreement (MYK9-3832)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pay' }));
     expect(screen.getByRole('status')).toHaveTextContent(CART_AGREEMENT_UNTICKED_MESSAGE);
     expect(mocks.record).not.toHaveBeenCalled();
+  });
+
+  it('forgets the carried agreement for the tab once she clears the box', async () => {
+    rememberRecordedAgreement({ ...fromWizard, recordedAtMs: Date.now() });
+    const { unmount } = render(<Harness items={[{ dog_id: 'dog-1', entry_id: null }]} />);
+    await userEvent.click(screen.getByRole('checkbox'));
+    unmount();
+    expect(carriedAgreement('user-1', 'show-1', 'Wording.', ['dog-1'], Date.now())).toBeUndefined();
+    render(<Harness items={[{ dog_id: 'dog-1', entry_id: null }]} />);
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('asks again at Pay once the carried agreement has run past its time on an open page', async () => {
+    const start = Date.now();
+    rememberRecordedAgreement({ ...fromWizard, recordedAtMs: start });
+    render(<Harness items={[{ dog_id: 'dog-1', entry_id: null }]} />);
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start + AGREEMENT_CARRY_MS + 1);
+    try {
+      await userEvent.click(screen.getByRole('button', { name: 'Pay' }));
+      expect(screen.getByRole('status')).toHaveTextContent(CART_AGREEMENT_UNTICKED_MESSAGE);
+      expect(screen.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+      expect(mocks.record).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

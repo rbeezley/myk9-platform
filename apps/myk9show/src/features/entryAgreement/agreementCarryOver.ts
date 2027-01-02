@@ -50,7 +50,7 @@ export function carriedAgreement(
   };
 }
 
-/** Tests only: forget what was recorded. */
+/** Forgets it: she cleared the box on /cart, so it no longer stands for her answer. */
 export function forgetRecordedAgreement(): void {
   recorded = null;
 }

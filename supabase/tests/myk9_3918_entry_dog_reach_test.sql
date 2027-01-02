@@ -24,13 +24,17 @@ INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id,
   ('00000000-0000-0000-0000-000003918d01', 'MYK9-3918 Draft', 'AKC', current_date + 10, current_date + 10,
    '00000000-0000-0000-0000-000003918c01', 'draft'),
   ('00000000-0000-0000-0000-000003918d02', 'MYK9-3918 Approved Show', 'AKC', current_date + 10, current_date + 10,
-   '00000000-0000-0000-0000-000003918c02', 'draft');
+   '00000000-0000-0000-0000-000003918c02', 'draft'),
+  ('00000000-0000-0000-0000-000003918d03', 'MYK9-3918 Second Draft', 'AKC', current_date + 20, current_date + 20,
+   '00000000-0000-0000-0000-000003918c01', 'draft');
 
 INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type) VALUES
   ('00000000-0000-0000-0000-000003918f01', '00000000-0000-0000-0000-000003918d01',
    'MYK9-3918 Trial', current_date + 10, 'AKC', 'Scent Work'),
   ('00000000-0000-0000-0000-000003918f02', '00000000-0000-0000-0000-000003918d02',
-   'MYK9-3918 Approved Trial', current_date + 10, 'AKC', 'Scent Work');
+   'MYK9-3918 Approved Trial', current_date + 10, 'AKC', 'Scent Work'),
+  ('00000000-0000-0000-0000-000003918f03', '00000000-0000-0000-0000-000003918d03',
+   'MYK9-3918 Second Trial', current_date + 20, 'AKC', 'Scent Work');
 
 INSERT INTO public.classes (id, trial_id, name, element, level) VALUES
   ('00000000-0000-0000-0000-000003918101', '00000000-0000-0000-0000-000003918f01',
@@ -38,6 +42,8 @@ INSERT INTO public.classes (id, trial_id, name, element, level) VALUES
   ('00000000-0000-0000-0000-000003918102', '00000000-0000-0000-0000-000003918f01',
    'Interior Novice', 'Interior', 'Novice'),
   ('00000000-0000-0000-0000-000003918103', '00000000-0000-0000-0000-000003918f02',
+   'Container Novice', 'Container', 'Novice'),
+  ('00000000-0000-0000-0000-000003918104', '00000000-0000-0000-0000-000003918f03',
    'Container Novice', 'Container', 'Novice');
 
 INSERT INTO public.people (id, first_name, last_name, email) VALUES
@@ -91,7 +97,13 @@ INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by) VALUES
   ('00000000-0000-0000-0000-000003918e03', 'MYK9-3918 MailIn', 'Beagle',
    '00000000-0000-0000-0000-000003918b11', NULL),
   ('00000000-0000-0000-0000-000003918e04', 'MYK9-3918 Added', 'Beagle', NULL,
-   '00000000-0000-0000-0000-000003918a01');
+   '00000000-0000-0000-0000-000003918a01'),
+  ('00000000-0000-0000-0000-000003918e05', 'MYK9-3918 Entered', 'Beagle',
+   '00000000-0000-0000-0000-000003918b03', NULL),
+  ('00000000-0000-0000-0000-000003918e06', 'MYK9-3918 Waiting', 'Beagle',
+   '00000000-0000-0000-0000-000003918b03', NULL),
+  ('00000000-0000-0000-0000-000003918e07', 'MYK9-3918 Drawn', 'Beagle',
+   '00000000-0000-0000-0000-000003918b03', NULL);
 
 INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
 SELECT d.id, 'AKC', 'SR3918' || right(d.id::text, 3), true
@@ -181,6 +193,70 @@ BEGIN
 
   RESET ROLE;
   RAISE NOTICE 'PASS MYK9-3918 entry dog reach';
+END;
+$$;
+
+-- A dog already entered, wait-listed or drawn at a show may be written again at that show
+-- (promotions, draw runs and class moves can run as another signed-in user), and only there.
+-- Each row below is written by the server (no signed-in caller), as those paths do.
+SELECT set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
+INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status) VALUES
+  ('00000000-0000-0000-0000-000003918e05', '00000000-0000-0000-0000-000003918101',
+   '00000000-0000-0000-0000-000003918d01', '00000000-0000-0000-0000-000003918f01', 'confirmed');
+INSERT INTO public.waitlist_entries (class_id, dog_id, position, joined_via) VALUES
+  ('00000000-0000-0000-0000-000003918101', '00000000-0000-0000-0000-000003918e06', 1, 'mail_in');
+INSERT INTO public.entry_draw_requests (show_id, class_id, dog_id, joined_via) VALUES
+  ('00000000-0000-0000-0000-000003918d01', '00000000-0000-0000-0000-000003918101',
+   '00000000-0000-0000-0000-000003918e07', 'mail_in');
+
+DO $$
+DECLARE
+  founder uuid := '00000000-0000-0000-0000-000003918a01';
+  enter text := 'INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status) VALUES (%L, %L, %L, %L, ''confirmed'')';
+  wait text := 'INSERT INTO public.waitlist_entries (class_id, dog_id, position, joined_via) VALUES (%L, %L, 9, ''mail_in'')';
+  draw text := 'INSERT INTO public.entry_draw_requests (show_id, class_id, dog_id, joined_via) VALUES (%L, %L, %L, ''mail_in'')';
+  here_show text := '00000000-0000-0000-0000-000003918d01';
+  here_trial text := '00000000-0000-0000-0000-000003918f01';
+  here_class text := '00000000-0000-0000-0000-000003918102';
+  there_show text := '00000000-0000-0000-0000-000003918d03';
+  there_trial text := '00000000-0000-0000-0000-000003918f03';
+  there_class text := '00000000-0000-0000-0000-000003918104';
+  theirs text := '00000000-0000-0000-0000-000003918e01';
+  dog text;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', founder::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', founder, 'role', 'authenticated')::text, true);
+
+  -- Wait-list rows and draw requests follow the same rule as entries.
+  IF NOT pg_temp.refused(format(wait, here_class, theirs)) THEN
+    RAISE EXCEPTION 'FAIL founder wait-listed another account holder''s dog (row write)';
+  END IF;
+  IF NOT pg_temp.refused(format(draw, here_show, here_class, theirs)) THEN
+    RAISE EXCEPTION 'FAIL founder asked for a draw place for another account holder''s dog';
+  END IF;
+
+  -- e05 entered, e06 wait-listed, e07 drawn at her show: each may be entered there again,
+  -- and each is refused at her other show.
+  FOREACH dog IN ARRAY ARRAY['00000000-0000-0000-0000-000003918e05',
+                             '00000000-0000-0000-0000-000003918e06',
+                             '00000000-0000-0000-0000-000003918e07'] LOOP
+    SET LOCAL ROLE authenticated;
+    IF pg_temp.refused(format(enter, dog, here_class, here_show, here_trial)) THEN
+      RAISE EXCEPTION 'FAIL a dog already at this show (%) cannot be entered there again', dog;
+    END IF;
+    IF NOT pg_temp.refused(format(enter, dog, there_class, there_show, there_trial)) THEN
+      RAISE EXCEPTION 'FAIL a dog at one show (%) was entered at another', dog;
+    END IF;
+    RESET ROLE;
+    IF NOT pg_temp.refused(format(wait, there_class, dog)) THEN
+      RAISE EXCEPTION 'FAIL a dog at one show (%) was wait-listed at another', dog;
+    END IF;
+    IF NOT pg_temp.refused(format(draw, there_show, there_class, dog)) THEN
+      RAISE EXCEPTION 'FAIL a dog at one show (%) got a draw place at another', dog;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'PASS MYK9-3918 same-show reach';
 END;
 $$;
 

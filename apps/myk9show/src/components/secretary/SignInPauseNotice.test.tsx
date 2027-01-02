@@ -115,40 +115,6 @@ describe('SignInPauseNotice', () => {
     );
   });
 
-  it('says an opened connection is still paused for its own wrong codes', async () => {
-    const info = vi.spyOn(notifications, 'info');
-    invoke.mockResolvedValueOnce(
-      reply({
-        paused: false,
-        retryAfterSeconds: 0,
-        liftsLeft: 3,
-        brakeOn: true,
-        brakeCanOpen: true,
-      })
-    );
-    invoke.mockResolvedValueOnce(
-      reply({
-        paused: true,
-        retryAfterSeconds: 600,
-        liftsLeft: 2,
-        brakeOn: false,
-        result: 'opened_paused',
-      })
-    );
-
-    render(<SignInPauseNotice showId="show-1" />);
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Allow sign-ins on this connection' })
-    );
-
-    await waitFor(() =>
-      expect(info).toHaveBeenCalledWith(
-        'This connection is allowed, but it is still paused for too many wrong codes on it.'
-      )
-    );
-    expect(await screen.findByText(/sign in again within about 10 minutes/)).toBeInTheDocument();
-  });
-
   it('offers no opening when this connection cannot be opened', async () => {
     invoke.mockResolvedValue(
       reply({
@@ -168,7 +134,7 @@ describe('SignInPauseNotice', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('does not claim a lift cleared the site-wide pause', async () => {
+  it('shows one pause at a time and does not claim a lift cleared the site-wide pause', async () => {
     const info = vi.spyOn(notifications, 'info');
     const success = vi.spyOn(notifications, 'success');
     invoke.mockResolvedValueOnce(
@@ -192,17 +158,21 @@ describe('SignInPauseNotice', () => {
     );
 
     render(<SignInPauseNotice showId="show-1" />);
+    expect(await screen.findByText(/A site-wide pause also applies here/)).toBeInTheDocument();
     expect(
-      await screen.findByText('Lifting this pause does not lift the site-wide pause above.')
-    ).toBeInTheDocument();
+      screen.queryByText('Some access codes are paused on new connections')
+    ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Allow sign-ins again' }));
 
     await waitFor(() =>
       expect(info).toHaveBeenCalledWith(
-        'The pause for wrong codes on these connections is lifted. Some codes are still paused here by the site-wide pause above.'
+        'That pause is lifted. One more step: a site-wide pause also applies on this connection.'
       )
     );
     expect(success).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText('Some access codes are paused on new connections')
+    ).toBeInTheDocument();
   });
 
   it('offers no button when no lifts are available', async () => {

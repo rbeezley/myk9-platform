@@ -296,8 +296,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   // MYK9-2906: tables whose first download this session already refreshed their queries early.
   const publishedTablesRef = useRef(new Set<string>());
   const publishTableSynced = useCallback(
-    (name: string) => {
+    (name: string, since?: number) => {
       setStatus(prev => ({ ...prev, tablesStatus: { ...prev.tablesStatus, [name]: 'success' } }));
+      // MYK9-3883: the early refresh is for a table the device did not hold yet. One it already
+      // holds is on screen, so refreshing it here and again at the end of the pass sent each of
+      // its reads twice. A new show must still reach the ringside boundary at once (MYK9-2915).
+      if (since && name !== 'shows') return;
       // Only the table's own key, on its first download: joined reads (show entries, judge
       // assignments, premium affiliations) wait for the end-of-pass invalidation, so they never
       // read a half-downloaded set of tables. MYK9-2915: the whole 'shows' prefix also reaches
@@ -447,9 +451,13 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       setStatus(prev => ({ ...prev, isSyncing: true, error: null }));
 
       try {
+        const passStartedAt = Date.now();
+        // MYK9-3883: after an upload (or one that failed part way) the server's figures moved.
+        let nothingUploaded = false;
         // Phase 1: Upload pending mutations to Supabase
         try {
           const uploadResults = await mutationManager.uploadPendingMutations({ signal });
+          nothingUploaded = uploadResults.length === 0;
           const succeeded = uploadResults.filter(r => r.success).length;
           if (uploadResults.length > 0) {
             logger.info('Phase 1 upload complete', 'replication', {
@@ -512,7 +520,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
                 noteScopedRead(name, scope, startedAt);
               // MYK9-2906: a full pass publishes each table the moment its own download lands,
               // so a cold device's screens stop waiting on the slowest unrelated table.
-              if (!targets && result.success && !signal.aborted) publishTableSynced(name);
+              if (!targets && result.success && !signal.aborted)
+                publishTableSynced(name, result.since);
               return {
                 name,
                 ok: result.success,
@@ -648,7 +657,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           queryClient,
           selectedNames,
           succeededTables,
-          !targets && onlyTables !== undefined
+          !targets && onlyTables !== undefined,
+          nothingUploaded ? passStartedAt : undefined
         );
         // MYK9-1064: the canonical show-entries query for each show a scoped
         // entries pass downloaded, whatever component or hook asked for it.

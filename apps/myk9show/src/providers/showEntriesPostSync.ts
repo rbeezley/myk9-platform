@@ -64,6 +64,9 @@ export function refetchShowEntriesAfterScopedSync(
 
 type SucceededTable = { name: string; scope: string };
 
+/** Server-only reads under `['shows', showId]`: no replicated table feeds them. */
+const SERVER_ONLY_SHOW_READS: ReadonlySet<unknown> = new Set(['class-availability', 'waivers']);
+
 /** Shows a successful scoped `entries` pass downloaded. */
 const scopedEntriesShowIds = (succeeded: readonly SucceededTable[]): Set<string> =>
   new Set(
@@ -80,12 +83,16 @@ const scopedEntriesShowIds = (succeeded: readonly SucceededTable[]): Set<string>
  * out here, so each mounted show-entries query refetches once per pass, not
  * twice (MYK9-1066: one class page read it, and its per-row pull metadata,
  * three times).
+ *
+ * `figuresFreshSince` is set when the pass uploaded nothing: a server-only show read answered
+ * since that moment is left alone, so opening a page does not ask for it twice (MYK9-3883).
  */
 export function invalidatePostSyncQueries(
   queryClient: QueryClient,
   tableNames: readonly string[],
   succeeded: readonly SucceededTable[] = [],
-  partialRetry = false
+  partialRetry = false,
+  figuresFreshSince?: number
 ): Promise<void[]> {
   const refetchedByScopedPass = scopedEntriesShowIds(succeeded);
   const keys = getPostSyncInvalidationKeys(tableNames);
@@ -106,6 +113,14 @@ export function invalidatePostSyncQueries(
         queryKey,
         predicate: query => {
           const key = query.queryKey;
+          if (
+            figuresFreshSince !== undefined &&
+            key[0] === 'shows' &&
+            SERVER_ONLY_SHOW_READS.has(key[2]) &&
+            query.state.dataUpdatedAt >= figuresFreshSince
+          ) {
+            return false;
+          }
           return !(
             key[0] === 'shows' &&
             key[2] === 'entries' &&

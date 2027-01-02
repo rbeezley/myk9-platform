@@ -10,7 +10,8 @@
 --   the show's secretary opened with "Allow sign-ins on this connection"; and fewer than 20
 --   unforgiven wrong codes of its own in 24 hours, counted from its latest opening.
 -- * Opening a network is a lift: it counts against the show's 3 a day and the network's 3 a day.
--- * The secretary's status and lift (MYK9-3439) now also cover the brake.
+-- * The secretary's status and lift (MYK9-3439) now also cover the brake: while it is on and
+--   their own connection is not known, the one action is opening that connection.
 
 BEGIN;
 
@@ -245,9 +246,10 @@ REVOKE ALL ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text) TO service_role;
 
--- The result gains brake_on: the brake is on and the secretary's own network is not known.
--- lifts_left is 0 when nothing a lift can do remains: no liftable paused network, and no
--- openable own network (none identified, or it has had its 3 lifts today).
+-- Two modes. While the brake is on and the secretary's own network is not known, the status
+-- is about opening that network: lifts_left counts only what an opening may use, 0 when it
+-- cannot be opened (not identified, or 3 lifts on it today). Otherwise it is the MYK9-3439
+-- status unchanged, with brake_on false.
 DROP FUNCTION IF EXISTS public.passcode_pause_status(uuid, text);
 
 CREATE FUNCTION public.passcode_pause_status(p_show_id uuid, p_network text)
@@ -257,9 +259,7 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  WITH p AS (
-    SELECT * FROM public._passcode_paused(p_show_id, p_network)
-  ), used AS (
+  WITH used AS (
     SELECT pg_catalog.count(DISTINCT a.cleared_at)::int AS lifts
       FROM public.login_attempts a
      WHERE a.cleared_show_id = p_show_id
@@ -268,22 +268,30 @@ AS $$
     SELECT CASE
              WHEN public._passcode_network_known(p_network) THEN 0
              ELSE public._passcode_any_brake_wait()
-           END AS seconds,
-           public._passcode_can_open(p_network) AS can_open
+           END AS seconds
+  ), p AS (
+    SELECT * FROM public._passcode_paused(p_show_id, p_network)
+     WHERE (SELECT seconds FROM brake) = 0
   )
-  SELECT pg_catalog.count(p.network) > 0 OR brake.seconds > 0,
-         greatest(coalesce(pg_catalog.max(p.seconds), 0), brake.seconds),
+  SELECT true,
+         brake.seconds,
+         CASE WHEN public._passcode_can_open(p_network) THEN greatest(3 - used.lifts, 0) ELSE 0 END,
+         true
+    FROM used, brake
+   WHERE brake.seconds > 0
+  UNION ALL
+  SELECT pg_catalog.count(p.network) > 0,
+         coalesce(pg_catalog.max(p.seconds), 0),
          CASE
-           WHEN coalesce(pg_catalog.bool_or(p.liftable), false)
-                OR (brake.seconds > 0 AND brake.can_open) THEN greatest(3 - used.lifts, 0)
-           WHEN pg_catalog.count(p.network) > 0 OR brake.seconds > 0 THEN 0
+           WHEN pg_catalog.count(p.network) > 0 AND NOT pg_catalog.bool_or(p.liftable) THEN 0
            ELSE greatest(3 - used.lifts, 0)
          END,
-         brake.seconds > 0
+         false
     FROM used
     CROSS JOIN brake
     LEFT JOIN p ON true
-   GROUP BY used.lifts, brake.seconds, brake.can_open
+   WHERE brake.seconds = 0
+   GROUP BY used.lifts
 $$;
 
 REVOKE ALL ON FUNCTION public.passcode_pause_status(uuid, text) FROM PUBLIC, anon, authenticated;
@@ -306,7 +314,6 @@ AS $$
 DECLARE
   v_status record;
   v_at timestamptz;
-  v_open boolean;
 BEGIN
   -- One lift at a time, so the daily limit holds across shows sharing a network.
   PERFORM pg_catalog.pg_advisory_xact_lock(
@@ -320,10 +327,23 @@ BEGIN
   IF v_status.lifts_left <= 0 THEN
     RETURN 'limit_reached';
   END IF;
-  v_open := v_status.brake_on AND public._passcode_can_open(p_network);
-
   v_at := pg_catalog.clock_timestamp();
-  -- Only paused networks, and only their newest 30 wrong codes.
+
+  IF v_status.brake_on THEN
+    -- Opening mode: lifts_left > 0 means this network can be opened (passcode_pause_status).
+    -- The opening is a success row with no code letter, naming who opened it; the network's
+    -- own count of wrong codes starts again from here (_passcode_network_known).
+    INSERT INTO public.login_attempts (
+      ip_address, success, passcode_prefix, license_key, user_agent, created_at,
+      cleared_at, cleared_by, cleared_show_id
+    ) VALUES (
+      p_network, true, NULL, p_show_id, 'opened by show manager', v_at,
+      v_at, p_user_id, p_show_id
+    );
+    RETURN 'lifted';
+  END IF;
+
+  -- MYK9-3439 mode: only paused networks, and only their newest 30 wrong codes.
   WITH forgiven AS (
     SELECT recent.id
       FROM public._passcode_paused(p_show_id, p_network) p
@@ -343,18 +363,6 @@ BEGIN
      SET cleared_at = v_at, cleared_by = p_user_id, cleared_show_id = p_show_id
     FROM forgiven f
    WHERE a.id = f.id;
-
-  IF v_open THEN
-    -- The opening: a success row with no code letter, naming who opened it. The network's
-    -- own count of wrong codes starts again from here (_passcode_network_known).
-    INSERT INTO public.login_attempts (
-      ip_address, success, passcode_prefix, license_key, user_agent, created_at,
-      cleared_at, cleared_by, cleared_show_id
-    ) VALUES (
-      p_network, true, NULL, p_show_id, 'opened by show manager', v_at,
-      v_at, p_user_id, p_show_id
-    );
-  END IF;
 
   RETURN 'lifted';
 END

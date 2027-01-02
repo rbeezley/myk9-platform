@@ -156,13 +156,19 @@ BEGIN
     public.lift_passcode_pause(v_show, 'net-sec', v_user), 'not_paused');
   PERFORM pg_temp.expect('other networks still braked',
     pg_temp.try_code('a3917', 'net-other'), 'blocked:platform');
-  -- A network that cannot be opened is not offered, and the lift is not spent.
+  -- A network that cannot be opened is not offered, and the lift is not spent, even when
+  -- another of the show's networks is paused and liftable.
+  INSERT INTO public.login_attempts (ip_address, success, passcode_prefix, created_at)
+  SELECT 'net-early-1', false, 'n', now() FROM generate_series(1, 30);
   SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'unknown');
   IF NOT v_status.brake_on OR v_status.lifts_left <> 0 THEN
     RAISE EXCEPTION 'FAIL MYK9-3917: no address offers no opening, got %', v_status;
   END IF;
   PERFORM pg_temp.expect('no address cannot be opened',
     public.lift_passcode_pause(v_show, 'unknown', v_user), 'limit_reached');
+  PERFORM pg_temp.expect('other network untouched',
+    (SELECT count(*)::text FROM public.login_attempts
+      WHERE ip_address = 'net-early-1' AND cleared_at IS NOT NULL), '0');
   INSERT INTO public.login_attempts (ip_address, success, created_at, cleared_at)
   SELECT 'net-lifted', false, now() - interval '1 hour', now() - g * interval '1 minute'
     FROM generate_series(1, 3) AS g;

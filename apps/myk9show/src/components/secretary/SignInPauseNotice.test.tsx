@@ -93,7 +93,7 @@ describe('SignInPauseNotice', () => {
 
     render(<SignInPauseNotice showId="show-1" />);
     expect(
-      await screen.findByText('Access code sign-in is paused on new connections')
+      await screen.findByText('Some access codes are paused on new connections')
     ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole('button', { name: 'Allow sign-ins on this connection' })
@@ -107,6 +107,19 @@ describe('SignInPauseNotice', () => {
         'Sign-ins are allowed on this connection. Have people join the same Wi-Fi.'
       )
     );
+  });
+
+  it('explains when this connection cannot be allowed during the brake', async () => {
+    invoke.mockResolvedValue(
+      reply({ paused: true, retryAfterSeconds: 7200, liftsLeft: 0, brakeOn: true })
+    );
+
+    render(<SignInPauseNotice showId="show-1" />);
+
+    expect(
+      await screen.findByText(/Sign-ins can't be allowed from this connection right now/)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('offers no button when no lifts are available', async () => {

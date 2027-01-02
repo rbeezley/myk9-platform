@@ -75,6 +75,8 @@ BEGIN
   -- A new network is refused, right code or not, and the wrong try is not recorded.
   PERFORM pg_temp.expect('right code, new network',
     pg_temp.try_code('a3917', 'net-new-4'), 'blocked:platform');
+  PERFORM pg_temp.expect('leading space is the same code',
+    pg_temp.try_code(' A3917', 'net-new-7'), 'blocked:platform');
   PERFORM pg_temp.expect('wrong code, new network',
     pg_temp.try_code('a1111', 'net-new-5'), 'blocked:platform');
   PERFORM pg_temp.expect('refused tries unrecorded',
@@ -154,8 +156,32 @@ BEGIN
     public.lift_passcode_pause(v_show, 'net-sec', v_user), 'not_paused');
   PERFORM pg_temp.expect('other networks still braked',
     pg_temp.try_code('a3917', 'net-other'), 'blocked:platform');
+  -- A network that cannot be opened is not offered, and the lift is not spent.
+  SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'unknown');
+  IF NOT v_status.brake_on OR v_status.lifts_left <> 0 THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: no address offers no opening, got %', v_status;
+  END IF;
   PERFORM pg_temp.expect('no address cannot be opened',
-    public.lift_passcode_pause(v_show, 'unknown', v_user), 'not_paused');
+    public.lift_passcode_pause(v_show, 'unknown', v_user), 'limit_reached');
+  INSERT INTO public.login_attempts (ip_address, success, created_at, cleared_at)
+  SELECT 'net-lifted', false, now() - interval '1 hour', now() - g * interval '1 minute'
+    FROM generate_series(1, 3) AS g;
+  SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'net-lifted');
+  IF v_status.lifts_left <> 0 THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: a network with 3 lifts today cannot be opened, got %',
+      v_status;
+  END IF;
+
+  -- Opening a known network that ran out of wrong codes starts its count again, and forgives
+  -- nothing it would not have forgiven before.
+  PERFORM pg_temp.expect('venue still braked', pg_temp.try_code('a3917', 'net-venue'),
+    'blocked:platform');
+  PERFORM pg_temp.expect('open venue', public.lift_passcode_pause(v_show, 'net-venue', v_user),
+    'lifted');
+  PERFORM pg_temp.expect('venue open again', pg_temp.try_code('a3917', 'net-venue'), 'ok');
+  PERFORM pg_temp.expect('venue failures kept',
+    (SELECT count(*)::text FROM public.login_attempts
+      WHERE ip_address = 'net-venue' AND NOT success AND cleared_at IS NOT NULL), '0');
 END
 $$;
 

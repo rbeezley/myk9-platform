@@ -5,10 +5,11 @@
 --   network. A lift does not take a wrong code off this count.
 -- * While a letter's brake is on, a code with that letter is refused unchecked, unless the
 --   network is known. Nothing changes for phones already signed in.
--- * Known network: fewer than 20 unforgiven wrong codes of its own in 24 hours, and in the last
---   48 hours, for a show of an approved club, either one of the first 10 networks where an
---   admin, judge or steward code was entered correctly, or a network the show's secretary
---   opened with "Allow sign-ins" (one of the show's 3 daily lifts).
+-- * Known network: in the last 48 hours, for a show of an approved club, either one of the
+--   first 10 networks where an admin, judge or steward code was entered correctly, or a network
+--   the show's secretary opened with "Allow sign-ins on this connection"; and fewer than 20
+--   unforgiven wrong codes of its own in 24 hours, counted from its latest opening.
+-- * Opening a network is a lift: it counts against the show's 3 a day and the network's 3 a day.
 -- * The secretary's status and lift (MYK9-3439) now also cover the brake.
 
 BEGIN;
@@ -81,7 +82,15 @@ AS $$
            WHERE f.ip_address = p_network
              AND NOT f.success
              AND f.cleared_at IS NULL
-             AND f.created_at > pg_catalog.now() - interval '24 hours') < 20
+             AND f.created_at > greatest(
+               pg_catalog.now() - interval '24 hours',
+               (SELECT pg_catalog.max(o.created_at)
+                  FROM public.login_attempts o
+                 WHERE o.ip_address = p_network
+                   AND o.success
+                   AND o.passcode_prefix IS NULL
+                   AND o.cleared_by IS NOT NULL)
+             )) < 20
      AND EXISTS (
        SELECT 1
          FROM public.login_attempts s
@@ -114,6 +123,24 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public._passcode_network_known(text) FROM PUBLIC, anon, authenticated;
+
+-- Whether a secretary's lift may open this network: it is identified, and like any network it
+-- has had fewer than 3 lifts in 24 hours.
+CREATE OR REPLACE FUNCTION public._passcode_can_open(p_network text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT coalesce(nullif(p_network, ''), 'unknown') <> 'unknown'
+     AND (SELECT pg_catalog.count(DISTINCT a.cleared_at)
+            FROM public.login_attempts a
+           WHERE a.ip_address = p_network
+             AND a.cleared_at > pg_catalog.now() - interval '24 hours') < 3
+$$;
+
+REVOKE ALL ON FUNCTION public._passcode_can_open(text) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.attempt_passcode_sign_in(
   p_code text,
@@ -164,7 +191,8 @@ BEGIN
 
   -- MYK9-3917: the site-wide brake. Checked and recorded under one lock per letter, so
   -- simultaneous tries from many networks cannot all slip under the limit.
-  v_letter := pg_catalog.lower(pg_catalog.left(p_code, 1));
+  -- Normalized as _hash_passcode normalizes, so the letter is the one the code is checked as.
+  v_letter := pg_catalog.left(pg_catalog.lower(pg_catalog.btrim(p_code)), 1);
   IF v_letter IN ('a', 'j', 's', 'e') AND NOT public._passcode_network_known(p_network) THEN
     PERFORM pg_catalog.pg_advisory_xact_lock(
       pg_catalog.hashtextextended('passcode_brake:' || v_letter, 0)
@@ -218,6 +246,8 @@ REVOKE ALL ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text)
 GRANT EXECUTE ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text) TO service_role;
 
 -- The result gains brake_on: the brake is on and the secretary's own network is not known.
+-- lifts_left is 0 when nothing a lift can do remains: no liftable paused network, and no
+-- openable own network (none identified, or it has had its 3 lifts today).
 DROP FUNCTION IF EXISTS public.passcode_pause_status(uuid, text);
 
 CREATE FUNCTION public.passcode_pause_status(p_show_id uuid, p_network text)
@@ -238,20 +268,22 @@ AS $$
     SELECT CASE
              WHEN public._passcode_network_known(p_network) THEN 0
              ELSE public._passcode_any_brake_wait()
-           END AS seconds
+           END AS seconds,
+           public._passcode_can_open(p_network) AS can_open
   )
   SELECT pg_catalog.count(p.network) > 0 OR brake.seconds > 0,
          greatest(coalesce(pg_catalog.max(p.seconds), 0), brake.seconds),
          CASE
-           WHEN brake.seconds = 0 AND pg_catalog.count(p.network) > 0
-                AND NOT pg_catalog.bool_or(p.liftable) THEN 0
+           WHEN coalesce(pg_catalog.bool_or(p.liftable), false)
+                OR (brake.seconds > 0 AND brake.can_open) THEN greatest(3 - used.lifts, 0)
+           WHEN pg_catalog.count(p.network) > 0 OR brake.seconds > 0 THEN 0
            ELSE greatest(3 - used.lifts, 0)
          END,
          brake.seconds > 0
     FROM used
     CROSS JOIN brake
     LEFT JOIN p ON true
-   GROUP BY used.lifts, brake.seconds
+   GROUP BY used.lifts, brake.seconds, brake.can_open
 $$;
 
 REVOKE ALL ON FUNCTION public.passcode_pause_status(uuid, text) FROM PUBLIC, anon, authenticated;
@@ -274,6 +306,7 @@ AS $$
 DECLARE
   v_status record;
   v_at timestamptz;
+  v_open boolean;
 BEGIN
   -- One lift at a time, so the daily limit holds across shows sharing a network.
   PERFORM pg_catalog.pg_advisory_xact_lock(
@@ -287,13 +320,7 @@ BEGIN
   IF v_status.lifts_left <= 0 THEN
     RETURN 'limit_reached';
   END IF;
-  -- Without a network there is nothing this lift could open.
-  IF v_status.brake_on
-     AND coalesce(nullif(p_network, ''), 'unknown') = 'unknown'
-     AND NOT EXISTS (SELECT 1 FROM public._passcode_paused(p_show_id, p_network) p
-                      WHERE p.liftable) THEN
-    RETURN 'not_paused';
-  END IF;
+  v_open := v_status.brake_on AND public._passcode_can_open(p_network);
 
   v_at := pg_catalog.clock_timestamp();
   -- Only paused networks, and only their newest 30 wrong codes.
@@ -317,21 +344,9 @@ BEGIN
     FROM forgiven f
    WHERE a.id = f.id;
 
-  IF v_status.brake_on AND coalesce(nullif(p_network, ''), 'unknown') <> 'unknown' THEN
-    -- Forgive this network's own newest 30, so it can count as known again.
-    UPDATE public.login_attempts a
-       SET cleared_at = v_at, cleared_by = p_user_id, cleared_show_id = p_show_id
-     WHERE a.id IN (
-       SELECT r.id
-         FROM public.login_attempts r
-        WHERE r.ip_address = p_network
-          AND NOT r.success
-          AND r.cleared_at IS NULL
-          AND r.created_at > v_at - interval '24 hours'
-        ORDER BY r.created_at DESC
-        LIMIT 30
-     );
-    -- The opening: a success row with no code letter, naming who opened it.
+  IF v_open THEN
+    -- The opening: a success row with no code letter, naming who opened it. The network's
+    -- own count of wrong codes starts again from here (_passcode_network_known).
     INSERT INTO public.login_attempts (
       ip_address, success, passcode_prefix, license_key, user_agent, created_at,
       cleared_at, cleared_by, cleared_show_id

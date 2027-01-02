@@ -132,7 +132,7 @@ serve(async req => {
 
     const gate = await attemptSignIn({
       network,
-      letter: passcode.slice(0, 1).toLowerCase(),
+      letter: passcode.trim().slice(0, 1).toLowerCase(),
       attempt: async () =>
         await supabaseClient.rpc('attempt_passcode_sign_in', {
           p_code: passcode.toLowerCase(),

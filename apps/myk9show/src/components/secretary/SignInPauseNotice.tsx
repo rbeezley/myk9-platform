@@ -93,19 +93,28 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
     return (
       <Alert className="mb-3">
         <PauseCircle className="h-4 w-4" />
-        <AlertTitle>Access code sign-in is paused on new connections</AlertTitle>
+        <AlertTitle>Some access codes are paused on new connections</AlertTitle>
         <AlertDescription className="space-y-2">
           <p>
-            Many wrong codes were entered across myK9, so codes now work only on connections your
-            show staff have already used. People already signed in are not affected. Allow sign-ins
-            on the connection this device is using, then have people join the same Wi-Fi.
+            Many wrong codes were entered across myK9, so some access codes now work only on
+            connections your show staff have already used. People already signed in are not
+            affected, and other codes work as usual.
           </p>
           {status.liftsLeft > 0 ? (
-            <Button size="touch" onClick={lift} disabled={lifting}>
-              {lifting ? 'Allowing…' : 'Allow sign-ins on this connection'}
-            </Button>
+            <>
+              <p>
+                Allow sign-ins on the connection this device is using, then have people join the
+                same Wi-Fi.
+              </p>
+              <Button size="touch" onClick={lift} disabled={lifting}>
+                {lifting ? 'Allowing…' : 'Allow sign-ins on this connection'}
+              </Button>
+            </>
           ) : (
-            <p>No lifts are available right now. The pause ends on its own.</p>
+            <p>
+              Sign-ins can't be allowed from this connection right now. Have people join the Wi-Fi
+              your show staff use; the pause ends on its own.
+            </p>
           )}
         </AlertDescription>
       </Alert>

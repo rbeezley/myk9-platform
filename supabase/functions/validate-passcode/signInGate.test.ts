@@ -18,6 +18,7 @@ function run(result: { data: unknown; error: unknown }) {
   const logError = vi.fn();
   const gate = attemptSignIn({
     network: '203.0.113.10',
+    letter: 'j',
     attempt: async () => result,
     persistAlert,
     logError,
@@ -26,7 +27,7 @@ function run(result: { data: unknown; error: unknown }) {
   return { gate, persistAlert };
 }
 
-const paused = (scope: 'device' | 'network') => ({
+const paused = (scope: 'device' | 'network' | 'platform') => ({
   kind: 'response',
   status: 429,
   body: {
@@ -57,6 +58,28 @@ describe('attemptSignIn', () => {
     expect(persistAlert).not.toHaveBeenCalled();
   });
 
+  it('answers the site-wide brake with what works now and one alert per letter and day', async () => {
+    const { gate, persistAlert } = run({
+      data: [{ ...row, blocked_scope: 'platform', retry_after_seconds: 7200 }],
+      error: null,
+    });
+
+    const response = await gate;
+    expect(response).toMatchObject({
+      kind: 'response',
+      status: 429,
+      body: { error: 'rate_limited', message: blockedMessage('platform', 7200) },
+    });
+    expect(persistAlert).toHaveBeenCalledTimes(1);
+    expect(persistAlert).toHaveBeenCalledWith({
+      source: 'validate-passcode',
+      severity: 'error',
+      title: 'Passcode sign-in brake is on',
+      detail: { letter: 'j', retry_after_seconds: 7200 },
+      dedupe_key: 'passcode_brake:j:2026-12-23',
+    });
+  });
+
   it('passes a checked attempt through', async () => {
     const attempt = { ...row, outcome: 'invalid', blocked_scope: null, retry_after_seconds: 0 };
     const { gate, persistAlert } = run({ data: [attempt], error: null });
@@ -70,6 +93,7 @@ describe('attemptSignIn', () => {
 
     const result = await attemptSignIn({
       network: '203.0.113.10',
+      letter: 'j',
       attempt: async () => {
         throw new Error('connection reset');
       },
@@ -126,6 +150,13 @@ describe('blockedMessage', () => {
     [121 * 60, '2 hours 1 minute'],
   ])('states a wait of %i seconds as %s', (seconds, wait) => {
     expect(blockedMessage('device', seconds)).toContain(wait);
+  });
+
+  it('tells a braked phone what to do instead of a wait', () => {
+    const message = blockedMessage('platform', 7200);
+    expect(message).toContain('Try the Wi-Fi the show staff use');
+    expect(message).not.toContain('secretary');
+    expect(message).not.toMatch(/hour|minute/);
   });
 });
 

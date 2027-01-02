@@ -328,6 +328,7 @@ const launchCriticalSqlTests = [
   'myk9_2957_internal_function_grants_test.sql',
   'myk9_2955_private_table_exposure_test.sql',
   'myk9_3439_passcode_sign_in_limits_test.sql',
+  'myk9_3917_passcode_site_wide_brake_test.sql',
   'withdraw_or_pull_own_entry_test.sql',
   'myk9_1929_class_change_request_test.sql',
   'myk9_2122_undo_class_change_keeps_request_test.sql',

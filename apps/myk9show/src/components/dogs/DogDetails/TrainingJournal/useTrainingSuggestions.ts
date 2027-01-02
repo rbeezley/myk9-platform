@@ -44,6 +44,7 @@ function useResultEvidence(dogId: string): Pick<SuggestionInput, 'runs' | 'nearT
         element: r.classElement!,
         date: r.showDate,
         qualified: r.resultStatus === 'qualified',
+        reason: r.disqualificationReason,
       })),
     ...manual
       .filter(r => countsAsRun(r.result_status))

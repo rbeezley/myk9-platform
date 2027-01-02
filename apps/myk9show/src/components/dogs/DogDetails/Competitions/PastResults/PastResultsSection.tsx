@@ -163,7 +163,11 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
                   </div>
                 )}
                 {result.resultStatus != null && (
-                  <RunDetail seconds={result.searchTimeSeconds} faults={result.totalFaults} />
+                  <RunDetail
+                    seconds={result.searchTimeSeconds}
+                    faults={result.totalFaults}
+                    reason={result.disqualificationReason}
+                  />
                 )}
                 <div className="myk9-record-meta">
                   {result.showDate ? formatLongDate(result.showDate) : 'Date unavailable'}

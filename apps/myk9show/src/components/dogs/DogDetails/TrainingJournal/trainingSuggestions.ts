@@ -9,6 +9,8 @@ export interface SuggestionRun {
   /** Trial day, YYYY-MM-DD. */
   date: string;
   qualified: boolean;
+  /** The judge's reason on a run that did not qualify. */
+  reason?: string | null | undefined;
 }
 
 export interface SuggestionInput {
@@ -32,6 +34,15 @@ const MIN_RUNS = 3;
 const STALE_DAYS = 14;
 const MAX_SUGGESTIONS = 3;
 const DAY_MS = 86_400_000;
+
+/** The reason seen most among these runs, when it was seen at least twice. */
+function repeatedReason(runs: SuggestionRun[]): [string, number] | undefined {
+  const counts = new Map<string, number>();
+  for (const { qualified, reason } of runs) {
+    if (!qualified && reason) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).find(([, count]) => count >= 2);
+}
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
@@ -75,12 +86,14 @@ export function buildTrainingSuggestions(input: SuggestionInput): TrainingSugges
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, RECENT_RUNS);
     const qualified = recent.filter(run => run.qualified).length;
-    if (recent.length >= MIN_RUNS && qualified * 2 <= recent.length) {
-      add(
-        element,
-        `Qualified ${qualified} of the last ${recent.length} ${pluralize(recent.length, 'run')}.`
-      );
-    }
+    const low = recent.length >= MIN_RUNS && qualified * 2 <= recent.length;
+    const repeated = repeatedReason(recent);
+    const lines = [
+      low &&
+        `Qualified ${qualified} of the last ${recent.length} ${pluralize(recent.length, 'run')}.`,
+      repeated && `Judges recorded "${repeated[0]}" on ${repeated[1]} recent runs.`,
+    ].filter(Boolean);
+    if (lines.length > 0) add(element, lines.join(' '));
   }
 
   for (const title of nearTitles) {

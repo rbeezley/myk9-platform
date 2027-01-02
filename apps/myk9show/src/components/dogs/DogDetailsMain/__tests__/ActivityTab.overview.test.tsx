@@ -4,6 +4,11 @@ import type { Dog } from '@/types/dog-types';
 import ActivityTab from '../ActivityTab';
 
 const useEntriesByDogQueryMock = vi.hoisted(() => vi.fn());
+const manualResults = vi.hoisted(() => ({ data: [] as unknown[] }));
+
+vi.mock('@/hooks/queries/useManualResultsDatabase', () => ({
+  useManualResultsQuery: () => ({ data: manualResults.data, isLoading: false }),
+}));
 
 vi.mock('@/hooks/queries/useEntriesDatabase', () => ({
   useEntriesByDogQuery: useEntriesByDogQueryMock,
@@ -49,6 +54,25 @@ const entry = (id: string, showId: string, date: string, className: string) => (
 describe('dog Overview states', () => {
   beforeEach(() => {
     useEntriesByDogQueryMock.mockReset();
+    manualResults.data = [];
+  });
+
+  it('is not the welcome for a dog with hand-added results (MYK9-3910)', () => {
+    read([]);
+    manualResults.data = [{ id: 'm1' }];
+    render(
+      <ActivityTab
+        dog={dog}
+        dogId="dog-1"
+        dogName="Scout"
+        role="exhibitor"
+        ownEntry
+        welcomeActions={actions}
+      >
+        <p>statistics here</p>
+      </ActivityTab>
+    );
+    expect(screen.getByText('statistics here')).toBeInTheDocument();
   });
 
   it('groups the next show into one card that lands on it in My Shows', () => {

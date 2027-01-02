@@ -12,9 +12,12 @@ import {
  * Link to a section that keeps the rest of the address (the dog list's filters).
  * Pair it with `replace`, as the tabs do.
  */
-export function useDogSectionHref(section: DogDetailsSection): string {
+export function useDogSectionHref(
+  section: DogDetailsSection,
+  view: DogDetailsView | null = null
+): string {
   const [searchParams] = useSearchParams();
-  return `?${applyDogDetailsState(searchParams, { section, view: null }).toString()}`;
+  return `?${applyDogDetailsState(searchParams, { section, view }).toString()}`;
 }
 
 /**

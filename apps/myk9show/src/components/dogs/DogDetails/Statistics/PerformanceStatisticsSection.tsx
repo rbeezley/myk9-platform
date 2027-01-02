@@ -1,5 +1,7 @@
 import React from 'react';
 import { AlertCircle, BarChart3 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useDogSectionHref } from '@/components/dogs/DogDetailsMain/useDogDetailsNavigation';
 import { Button } from '@/components/ui/button';
 import { usePerformanceStatistics } from '@/hooks/usePerformanceStatistics';
 import StatsSummaryCards from './StatsSummaryCards';
@@ -17,7 +19,9 @@ interface PerformanceStatisticsSectionProps {
 }
 
 const PerformanceStatisticsSection: React.FC<PerformanceStatisticsSectionProps> = ({ dogId }) => {
-  const { stats, unreleasedCount, isLoading, isError, refetch } = usePerformanceStatistics(dogId);
+  const { stats, unreleasedCount, isLoading, isError, refetch, judgeStatus, retryJudges } =
+    usePerformanceStatistics(dogId, { withJudges: true });
+  const resultsHref = useDogSectionHref('shows');
 
   if (isLoading) {
     return (
@@ -88,9 +92,30 @@ const PerformanceStatisticsSection: React.FC<PerformanceStatisticsSectionProps> 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ResultsDistributionChart overall={stats.overall} />
         <ElementBreakdownChart byElement={stats.byElement} />
-        <JudgePerformanceChart byJudge={stats.byJudge} />
+        {judgeStatus === 'loading' ? (
+          <Skeleton className="h-64 rounded-xl" />
+        ) : judgeStatus === 'unavailable' ? (
+          <div role="alert" className="border rounded-xl p-4 space-y-3">
+            <p className="text-sm text-muted-foreground">
+              We couldn&rsquo;t load judge names, so the chart by judge is not shown.
+            </p>
+            <Button variant="outline" className="h-11" onClick={retryJudges}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <JudgePerformanceChart byJudge={stats.byJudge} />
+        )}
         <ProgressTimelineChart timeline={stats.timeline} />
       </div>
+
+      <Link
+        to={resultsHref}
+        replace
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+      >
+        See every result with time and faults
+      </Link>
     </div>
   );
 };

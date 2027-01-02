@@ -28,6 +28,8 @@ export interface NormalizedResult {
   element: string | null;
   level: string | null;
   judge: string | null;
+  /** The judge's person id on results run in myK9; hand-added ones carry a name only. */
+  judgeId?: string | undefined;
   status: StatsResultStatus;
   searchTimeSeconds: number | null;
   className: string | null;
@@ -57,6 +59,8 @@ export interface LevelStats {
 
 export interface JudgeStats {
   judge: string;
+  /** 1 for the first judge of this name, 2 for a namesake, and so on. */
+  namesake: number;
   breakdown: StatusBreakdown;
 }
 
@@ -102,7 +106,15 @@ function normalizeStatus(status: string): NormalizedResult['status'] {
   return 'nq';
 }
 
-export function normalizeExhibitorResult(r: PostedExhibitorResult): NormalizedResult {
+export interface ResultJudge {
+  id: string;
+  name: string;
+}
+
+export function normalizeExhibitorResult(
+  r: PostedExhibitorResult,
+  judge?: ResultJudge
+): NormalizedResult {
   return {
     id: r.id,
     source: 'platform',
@@ -110,7 +122,8 @@ export function normalizeExhibitorResult(r: PostedExhibitorResult): NormalizedRe
     showName: r.showName,
     element: r.classElement,
     level: r.classLevel,
-    judge: null,
+    judge: judge?.name ?? null,
+    judgeId: judge?.id,
     status: normalizeStatus(r.resultStatus),
     searchTimeSeconds: r.searchTimeSeconds,
     className: r.className,
@@ -164,12 +177,49 @@ function computeAvgTime(results: NormalizedResult[]): number | null {
   return times.reduce((sum, t) => sum + t, 0) / times.length;
 }
 
+/**
+ * One row per judge: by person id for myK9 results, so namesakes stay apart. A
+ * hand-added result has only a name and joins the one myK9 judge who bears it.
+ */
+function computeByJudge(results: NormalizedResult[]): JudgeStats[] {
+  const idsByName = new Map<string, Set<string>>();
+  for (const r of results) {
+    if (!r.judge || !r.judgeId) continue;
+    idsByName.set(r.judge, (idsByName.get(r.judge) ?? new Set()).add(r.judgeId));
+  }
+
+  const groups = new Map<string, { name: string; results: NormalizedResult[] }>();
+  for (const r of results) {
+    if (!r.judge) continue;
+    const ids = idsByName.get(r.judge);
+    const key = r.judgeId ?? (ids?.size === 1 ? [...ids][0]! : `name:${r.judge}`);
+    const group = groups.get(key) ?? { name: r.judge, results: [] };
+    group.results.push(r);
+    groups.set(key, group);
+  }
+
+  const seen = new Map<string, number>();
+  return [...groups.values()]
+    .sort((a, b) => b.results.length - a.results.length)
+    .map(group => {
+      const nth = (seen.get(group.name) ?? 0) + 1;
+      seen.set(group.name, nth);
+      return {
+        judge: group.name,
+        namesake: nth,
+        breakdown: computeBreakdown(group.results),
+      };
+    });
+}
+
 export function computePerformanceStats(
   platformResults: PostedExhibitorResult[],
-  manualResults: ManualResult[]
+  manualResults: ManualResult[],
+  /** Confirmed judge by class id, for results run in myK9. */
+  judgeByClass?: ReadonlyMap<string, ResultJudge>
 ): PerformanceStats {
   const normalized = [
-    ...platformResults.map(normalizeExhibitorResult),
+    ...platformResults.map(r => normalizeExhibitorResult(r, judgeByClass?.get(r.classId))),
     ...manualResults.map(normalizeManualResult),
   ];
 
@@ -233,20 +283,7 @@ export function computePerformanceStats(
     }))
     .sort((a, b) => b.breakdown.total - a.breakdown.total);
 
-  // By judge (only results with judge info)
-  const judgeMap = new Map<string, NormalizedResult[]>();
-  for (const r of normalized) {
-    if (!r.judge) continue;
-    const arr = judgeMap.get(r.judge) || [];
-    arr.push(r);
-    judgeMap.set(r.judge, arr);
-  }
-  const byJudge: JudgeStats[] = Array.from(judgeMap.entries())
-    .map(([judge, results]) => ({
-      judge,
-      breakdown: computeBreakdown(results),
-    }))
-    .sort((a, b) => b.breakdown.total - a.breakdown.total);
+  const byJudge = computeByJudge(normalized);
 
   // Timeline: cumulative qualifying legs over time
   const sorted = [...normalized].sort((a, b) => a.date.localeCompare(b.date));

@@ -19,6 +19,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import type { ManualResult } from '@/types/manual-result-types';
 import { ResultBadge } from '@/components/common/ResultBadge';
 import { deriveResultReleaseDisplay } from '@/features/result-card';
+import RunDetail from './RunDetail';
 
 // Map ManualResult → PastResult for view/edit dialogs (bridge)
 function manualToPastResult(mr: ManualResult): PastResult {
@@ -161,6 +162,9 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
                     )}
                   </div>
                 )}
+                {result.resultStatus != null && (
+                  <RunDetail seconds={result.searchTimeSeconds} faults={result.totalFaults} />
+                )}
                 <div className="myk9-record-meta">
                   {result.showDate ? formatLongDate(result.showDate) : 'Date unavailable'}
                 </div>
@@ -221,6 +225,7 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
                     {result.points_earned} pts
                   </span>
                 </div>
+                <RunDetail seconds={result.search_time_seconds} />
                 <div className="myk9-record-meta">
                   {result.trial_date ? formatLongDate(result.trial_date) : ''}
                 </div>

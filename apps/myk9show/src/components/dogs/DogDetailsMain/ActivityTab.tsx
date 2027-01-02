@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { useDogActivity } from '@/features/_shared/hooks/useDogActivity';
+import { useManualResultsQuery } from '@/hooks/queries/useManualResultsDatabase';
 import type { Dog } from '@/types/dog-types';
 import { formatDisplayDate, isInactiveDog } from './utils';
 import DogWelcomeCard, { type DogWelcomeActions } from './DogWelcomeCard';
@@ -65,9 +66,12 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
   // An empty list is only "nothing booked" when the read actually resolved.
   const upcomingUnresolved = upcoming.length === 0 && (isError || !canTrustEmpty);
   // "New" needs the same proof: no rows at all, from a read that can vouch for that.
-  const isNewDog = ownEntry && !inactive && canTrustEmpty && !isError && entryCount === 0;
+  const noEntries = ownEntry && !inactive && canTrustEmpty && !isError && entryCount === 0;
+  // A dog with hand-added results has a history here too, so it is not new.
+  const manual = useManualResultsQuery(dogId, noEntries);
+  const isNewDog = noEntries && manual.data?.length === 0;
 
-  if (isLoading) {
+  if (isLoading || (noEntries && manual.isLoading)) {
     return (
       <div className="space-y-4" role="status" aria-label="Loading activity">
         {[0, 1].map(i => (
@@ -105,8 +109,6 @@ const ActivityTab: React.FC<ActivityTabProps> = ({
       )}
       {children}
       <RecentResultsSection
-        dogId={dogId}
-        dogName={dogName}
         title={inactive ? 'Last results' : 'Recent results'}
         results={recentResults}
         resultsVerified={resultsVerified}

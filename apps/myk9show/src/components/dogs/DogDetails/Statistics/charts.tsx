@@ -229,12 +229,18 @@ interface JudgePerformanceChartProps {
   byJudge: JudgeStats[];
 }
 
+/** Shortened for the axis; a namesake keeps its number, so no two labels match. */
+export function judgeLabel(name: string, namesake: number): string {
+  const short = name.length > 15 ? `${name.substring(0, 15)}...` : name;
+  return namesake > 1 ? `${short} (${namesake})` : short;
+}
+
 export const JudgePerformanceChart: React.FC<JudgePerformanceChartProps> = ({ byJudge }) => {
   if (byJudge.length === 0) return null;
 
   const data = byJudge.slice(0, 10).map(j => ({
-    judge: j.judge,
-    displayName: j.judge.length > 15 ? j.judge.substring(0, 15) + '...' : j.judge,
+    judge: j.namesake > 1 ? `${j.judge} (${j.namesake})` : j.judge,
+    displayName: judgeLabel(j.judge, j.namesake),
     qRate: j.breakdown.qRate,
     total: j.breakdown.total,
     qualified: j.breakdown.qualified,

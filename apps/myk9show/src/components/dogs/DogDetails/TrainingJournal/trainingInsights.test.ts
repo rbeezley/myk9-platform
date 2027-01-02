@@ -32,4 +32,14 @@ describe('buildTrainingProgressReport', () => {
     });
     expect(report.monthlyMinutes).toEqual([{ month: 'May 2026', minutes: 75, sessions: 2 }]);
   });
+
+  it('counts an untagged session in the totals but not as an element', () => {
+    const report = buildTrainingProgressReport([
+      { date: new Date('2026-05-01T12:00:00Z'), duration: 30, skills: [], progress: 'good' },
+    ]);
+
+    expect(report.totalSessions).toBe(1);
+    expect(report.totalMinutes).toBe(30);
+    expect(report.bySkill).toEqual([]);
+  });
 });

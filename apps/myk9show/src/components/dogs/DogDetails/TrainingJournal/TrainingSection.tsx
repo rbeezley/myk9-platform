@@ -12,6 +12,8 @@ import {
   useUpdateTrainingGoalMutation,
 } from '@/hooks/queries/useTrainingDatabase';
 import type { TrainingJournalEntry, TrainingAssessment, TrainingGoal } from '@/types/training';
+import { TRAINING_SPORT } from './trainingElements';
+import { formatDateLocal } from '@/utils/dateLocal';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
 
 // Map DB assessment to UI progress labels
@@ -37,11 +39,9 @@ interface EnhancedTrainingEntry {
   date: Date;
   duration: number;
   skills: string[];
-  difficulty: 1 | 2 | 3 | 4 | 5;
   progress: 'excellent' | 'good' | 'fair' | 'needs_work';
   photos: string[];
   notes?: string;
-  goals?: string[];
 }
 
 const dbToEnhanced = (entry: TrainingJournalEntry): EnhancedTrainingEntry => ({
@@ -50,14 +50,17 @@ const dbToEnhanced = (entry: TrainingJournalEntry): EnhancedTrainingEntry => ({
   content: entry.content || '',
   date: new Date(entry.date + 'T00:00:00'),
   duration: entry.duration_minutes ?? 30,
-  skills: entry.sport_tag ? [entry.sport_tag] : [],
-  difficulty: 3,
+  // `goals` holds the elements; older entries may carry only `sport_tag`.
+  skills: entry.goals?.length
+    ? entry.goals
+    : entry.sport_tag && entry.sport_tag !== TRAINING_SPORT
+      ? [entry.sport_tag]
+      : [],
   progress: entry.assessment
     ? (assessmentToProgress[entry.assessment] as EnhancedTrainingEntry['progress'])
     : 'good',
   photos: [],
   notes: entry.notes ?? '',
-  goals: entry.goals,
 });
 
 interface TrainingSectionProps {
@@ -82,6 +85,7 @@ export default function TrainingSection({ dogId, readOnly = false }: TrainingSec
     title: string;
     content?: string;
     notes?: string;
+    date: Date;
     skills?: string[];
     duration?: number;
     progress?: string;
@@ -92,10 +96,10 @@ export default function TrainingSection({ dogId, readOnly = false }: TrainingSec
       owner_id: user.id,
       title: entry.title,
       content: entry.content || entry.notes || null,
-      date: new Date().toISOString().split('T')[0],
+      date: formatDateLocal(entry.date),
       duration_minutes: entry.duration ?? null,
       location: null,
-      sport_tag: entry.skills?.[0] ?? null,
+      sport_tag: TRAINING_SPORT,
       assessment: entry.progress ? (progressToAssessment[entry.progress] ?? null) : null,
       linked_result_id: null,
       notes: entry.notes ?? null,
@@ -109,14 +113,13 @@ export default function TrainingSection({ dogId, readOnly = false }: TrainingSec
       updates: {
         ...(entry.title !== undefined ? { title: entry.title } : {}),
         ...(entry.content !== undefined ? { content: entry.content } : {}),
-        ...(entry.date !== undefined ? { date: entry.date.toISOString().split('T')[0] } : {}),
+        ...(entry.date !== undefined ? { date: formatDateLocal(entry.date) } : {}),
         ...(entry.duration !== undefined ? { duration_minutes: entry.duration } : {}),
-        ...(entry.skills !== undefined ? { sport_tag: entry.skills[0] ?? null } : {}),
+        ...(entry.skills !== undefined ? { sport_tag: TRAINING_SPORT, goals: entry.skills } : {}),
         ...(entry.progress !== undefined
           ? { assessment: progressToAssessment[entry.progress] ?? null }
           : {}),
         ...(entry.notes !== undefined ? { notes: entry.notes ?? null } : {}),
-        ...(entry.goals !== undefined ? { goals: entry.goals ?? [] } : {}),
       },
     });
   };

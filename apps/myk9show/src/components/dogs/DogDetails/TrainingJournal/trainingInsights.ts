@@ -41,8 +41,7 @@ export const buildTrainingProgressReport = (
     currentMonth.sessions += 1;
     monthlyMinutes.set(month, currentMonth);
 
-    const skills = entry.skills.length > 0 ? entry.skills : ['General'];
-    skills.forEach(skill => {
+    entry.skills.forEach(skill => {
       const currentSkill = bySkill.get(skill) || { skill, sessions: 0, minutes: 0 };
       currentSkill.sessions += 1;
       currentSkill.minutes += entry.duration;

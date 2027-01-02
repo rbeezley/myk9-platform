@@ -141,6 +141,10 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'picks which title on a trail shows its qualifying runs (MYK9-3363), not a filter',
   },
+  'components/dogs/DogDetails/TrainingJournal/TrainingEntryForm.tsx': {
+    count: 1,
+    reason: 'elements a training session worked on (MYK9-3913), a form field, not a filter',
+  },
   'features/results-tab/CoinFlipDialog.tsx': {
     count: 1,
     reason: 'a dog in the tie order the coin flip decided (MYK9-1473), not a list filter',

@@ -43,7 +43,14 @@ const StatisticsSection: React.FC<StatisticsSectionProps> = ({ dogId, isPremium,
   return (
     <div className="space-y-6">
       {!locked && (
-        <Button variant="link" className="min-h-11 px-0 sm:hidden" onClick={showList}>
+        <Button
+          variant="link"
+          className="min-h-11 px-0 sm:hidden"
+          onClick={() => {
+            setFilter(null);
+            showList();
+          }}
+        >
           See every result
         </Button>
       )}

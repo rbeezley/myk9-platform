@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   computePerformanceStats,
   strongestElement,
+  STARTED_RESULTS,
   normalizeExhibitorResult,
   normalizeManualResult,
 } from '../performanceStatsEngine';
@@ -281,5 +282,16 @@ describe('strongestElement', () => {
 
   it('names nothing until two elements have five runs', () => {
     expect(pick(runs('Container', 5, 5), runs('Interior', 4, 4))).toBeNull();
+  });
+});
+
+describe('spelled-out non-qualifying runs', () => {
+  it('count as started runs on every surface (MYK9-1011)', () => {
+    expect(STARTED_RESULTS.has('non_qualifying')).toBe(true);
+    const stats = computePerformanceStats(
+      [makePlatformResult({ id: 'a', resultStatus: 'non_qualifying' })],
+      []
+    );
+    expect(stats.overall).toMatchObject({ nq: 1, total: 1 });
   });
 });

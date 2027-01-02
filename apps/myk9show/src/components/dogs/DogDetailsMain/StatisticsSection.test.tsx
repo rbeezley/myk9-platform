@@ -30,5 +30,9 @@ describe('StatisticsSection (MYK9-3910)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all results' }));
     expect(screen.getByText('list shows everything')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exterior bar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See every result' }));
+    expect(screen.getByText('list shows everything')).toBeInTheDocument();
   });
 });

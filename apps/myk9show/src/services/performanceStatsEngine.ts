@@ -156,6 +156,8 @@ export function normalizeManualResult(r: ManualResult): NormalizedResult {
 export const STARTED_RESULTS: ReadonlySet<string> = new Set([
   'qualified',
   'nq',
+  // The scoring rows' spelled-out form of `nq`.
+  'non_qualifying',
   'excused',
   'disqualified',
 ]);

@@ -75,6 +75,17 @@ describe('PerformanceStatisticsSection', () => {
     expect(retryJudges).toHaveBeenCalled();
   });
 
+  it('labels two judges who share a name apart', () => {
+    const breakdown = { ...emptyOverall, qualified: 1, total: 1, qRate: 100 };
+    const byJudge = [1, 2].map(namesake => ({ judge: 'Pat Donovan', namesake, breakdown }));
+    mockStats({ stats: makeStats({ byJudge }) });
+    render(<PerformanceStatisticsSection dogId="dog-1" filter={null} onSelect={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'By judge' }));
+    expect(screen.getByText('Pat Donovan')).toBeInTheDocument();
+    expect(screen.getByText('Pat Donovan (2)')).toBeInTheDocument();
+  });
+
   it('holds the chart by judge back while names are loading', () => {
     const stats = makeStats({
       byJudge: [{ judge: 'Hand Added', namesake: 1, breakdown: emptyOverall }],

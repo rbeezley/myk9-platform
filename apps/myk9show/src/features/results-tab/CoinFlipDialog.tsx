@@ -14,10 +14,8 @@ import { formatPlacement } from '@/components/classes/ClassResultsTable/utils';
 import { cn } from '@/lib/utils';
 import { armbandAccessibleName } from '@/utils/armbandUtils';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
+import type { CoinFlip } from '@/features/placements/queuedCoinFlips';
 import type { ClassTieGroup } from './coinFlipRows';
-
-/** Offline wording, same pattern as the other Results actions that need the server. */
-export const OFFLINE_COIN_FLIP_MESSAGE = 'Connect to record the coin flip';
 
 function resultLine(group: ClassTieGroup): string {
   const first = group.entries[0];
@@ -50,16 +48,15 @@ interface CoinFlipDialogProps {
   /** Until 'ready' the dialog says so (with a retry) instead of showing no dogs. */
   groupsState: CoinFlipGroupsState;
   onRetry: () => void;
-  online: boolean;
   saving: boolean;
-  /** Each group's entry ids, the dog that won the flip first. */
-  onSave: (orders: string[][]) => void;
+  /** One flip per group: the order picked, and the recorded order on screen when picking began. */
+  onSave: (flips: CoinFlip[]) => void;
 }
 
 /**
  * Records the coin flip for the dogs tied for a ribbon (MYK9-1473). One tap per dog: the dog that
- * won the flip first, the rest follow; with two dogs the last one is implied. Saving writes every
- * group through `set_class_tie_order`, which needs the server.
+ * won the flip first, the rest follow; with two dogs the last one is implied. Saving hands every
+ * group's flip to the caller; it works with no connection (MYK9-3163).
  */
 export function CoinFlipDialog({
   open,
@@ -68,11 +65,14 @@ export function CoinFlipDialog({
   groups,
   groupsState,
   onRetry,
-  online,
   saving,
   onSave,
 }: CoinFlipDialogProps) {
-  const [picksByRank, setPicksByRank] = useState<Record<number, string[]>>({});
+  // `seen` is taken at the first tap, not at save: a flip recorded elsewhere while the dialog is
+  // open must be refused by the server, not overwritten (MYK9-3163).
+  const [picksByRank, setPicksByRank] = useState<
+    Record<number, { picks: string[]; seen: string[] }>
+  >({});
   // Any close clears the picks, including the parent closing it after a save, so a reopen
   // starts from the recorded order (adjusting state during render, not in an effect).
   const [wasOpen, setWasOpen] = useState(open);
@@ -80,24 +80,24 @@ export function CoinFlipDialog({
     setWasOpen(open);
     if (!open) setPicksByRank({});
   }
-  const picksFor = (group: ClassTieGroup) => picksByRank[group.rank] ?? startingPicks(group);
+  const picksFor = (group: ClassTieGroup) => picksByRank[group.rank]?.picks ?? startingPicks(group);
   const orders = groups.map(group => orderFor(group, picksFor(group)));
   const correcting = groups.length > 0 && groups.every(group => group.recorded);
   const complete =
     groupsState === 'ready' &&
     groups.length > 0 &&
     groups.every((group, index) => orders[index]?.length === group.entries.length);
-  const blocked = !online ? OFFLINE_COIN_FLIP_MESSAGE : null;
 
   const toggle = (group: ClassTieGroup, entryId: string) =>
     setPicksByRank(previous => {
       // The first tap on a recorded group starts the order over from the dog tapped.
-      const picks = previous[group.rank] ?? [];
+      const { picks, seen } = previous[group.rank] ?? { picks: [], seen: startingPicks(group) };
       return {
         ...previous,
-        [group.rank]: picks.includes(entryId)
-          ? picks.filter(id => id !== entryId)
-          : [...picks, entryId],
+        [group.rank]: {
+          picks: picks.includes(entryId) ? picks.filter(id => id !== entryId) : [...picks, entryId],
+          seen,
+        },
       };
     });
 
@@ -186,11 +186,6 @@ export function CoinFlipDialog({
           })}
         </div>
 
-        {blocked && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {blocked}
-          </p>
-        )}
         <DialogFooter>
           <Button
             type="button"
@@ -204,8 +199,15 @@ export function CoinFlipDialog({
           <Button
             type="button"
             className="min-h-11"
-            disabled={saving || !complete || blocked !== null}
-            onClick={() => onSave(orders)}
+            disabled={saving || !complete}
+            onClick={() =>
+              onSave(
+                groups.map((group, index) => ({
+                  order: orders[index] ?? [],
+                  expected: picksByRank[group.rank]?.seen ?? startingPicks(group),
+                }))
+              )
+            }
           >
             {saving ? 'Saving…' : 'Save coin flip'}
           </Button>

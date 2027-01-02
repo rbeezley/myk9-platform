@@ -18512,7 +18512,11 @@ export type Database = {
         Returns: Json
       }
       set_class_tie_order: {
-        Args: { p_class_id: string; p_entry_ids: string[] }
+        Args: {
+          p_class_id: string
+          p_entry_ids: string[]
+          p_expected_ids?: string[]
+        }
         Returns: number
       }
       set_club_authorization: {

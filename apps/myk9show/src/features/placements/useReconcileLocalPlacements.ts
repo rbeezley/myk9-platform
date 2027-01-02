@@ -7,6 +7,7 @@ import { invalidatePlacementReaders } from './invalidatePlacementReaders';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { currentAuthUserId } from './placementOwner';
+import { readQueuedCoinFlips } from './queuedCoinFlips';
 import {
   hasAnyLocalPlacementWork,
   readLocalPlacements,
@@ -61,9 +62,16 @@ function depsFor(showId: string): ReconcileDeps {
     isOnline: () =>
       (typeof navigator === 'undefined' || navigator.onLine !== false) && isServerReachableNow(),
     blockedClasses: async classIds => {
-      const pending = await replicatedEntriesTable.pendingClassesForShow(showId);
+      // A coin flip still to be sent (MYK9-3163): the server cannot have that answer yet.
+      const [pending, flips] = await Promise.all([
+        replicatedEntriesTable.pendingClassesForShow(showId),
+        readQueuedCoinFlips(),
+      ]);
+      const flipped = new Set(flips.map(flip => flip.classId));
       const blocked = new Set(
-        classIds.filter(classId => pending.all || pending.classIds.has(classId))
+        classIds.filter(
+          classId => pending.all || pending.classIds.has(classId) || flipped.has(classId)
+        )
       );
       if (blocked.size === classIds.length) return blocked;
       // Also a refused or failed upload, or a row still marked dirty: the replica keeps those

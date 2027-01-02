@@ -12,7 +12,6 @@ interface CoinFlipPanelProps {
   isNationals: boolean | null;
   rankingKeyState: CoinFlipGroupsState;
   onRetry: () => void;
-  online: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -28,7 +27,6 @@ export function CoinFlipPanel({
   isNationals,
   rankingKeyState,
   onRetry,
-  online,
   open,
   onOpenChange,
 }: CoinFlipPanelProps) {
@@ -46,11 +44,10 @@ export function CoinFlipPanel({
       groups={groups}
       groupsState={rankingKeyState}
       onRetry={onRetry}
-      online={online}
       saving={coinFlip.isPending}
-      onSave={orders =>
+      onSave={flips =>
         coinFlip
-          .save({ classId: row.id, trialId: row.trialId, orders })
+          .save({ classId: row.id, trialId: row.trialId, flips })
           .then(() => onOpenChange(false))
           .catch(() => undefined)
       }

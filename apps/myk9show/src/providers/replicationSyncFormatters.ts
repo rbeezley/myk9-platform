@@ -6,6 +6,7 @@ import {
   RECORD_WAIVER_ACCEPTANCES_RPC,
 } from '@/services/replication/paperWaiverRpc';
 import { MOVE_UP_ENTRY_RPC } from '@/services/replication/moveUpEntryRpc';
+import { CLASS_TIE_RPC } from '@/services/replication/classTieRpc';
 
 export interface SyncFailedEventDetail {
   count: number;
@@ -104,6 +105,7 @@ const TABLE_LABELS: Record<string, string> = {
   armbands: 'armband',
   waitlist_entries: 'waitlist entry',
   waiver_acceptances: 'paper waiver',
+  class_tie_orders: 'coin flip',
 };
 
 const OPERATION_LABELS: Record<string, string> = {
@@ -175,6 +177,10 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
     return detail.mutations.length > 1
       ? `We couldn't change the handler on ${detail.mutations.length} entries. Discard to put the old handlers back, or try again.`
       : "We couldn't change this entry's handler. Discard to put the old handler back, or try again.";
+  }
+  // MYK9-3163: refused because the scores or another flip overtook it, so Try again cannot help.
+  if (detail.mutations.length > 0 && detail.mutations.every(m => m.rpc?.name === CLASS_TIE_RPC)) {
+    return 'A coin flip saved on this device was not recorded. Discard it, then open the class and check the placements.';
   }
   // MYK9-3109: the entry waits behind its paper waiver, so the notice says where the entry is.
   if (

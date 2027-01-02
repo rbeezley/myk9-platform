@@ -6,6 +6,7 @@ import {
   type OverlayEntry,
 } from '@/features/placements/applyLocalPlacements';
 import { currentAuthUserId } from '@/features/placements/placementOwner';
+import { readQueuedCoinFlips } from '@/features/placements/queuedCoinFlips';
 import { isTimedTrialType } from '@/features/placements/placementRule';
 import {
   readLocalPlacements,
@@ -27,6 +28,25 @@ function warnPlacementsNotKept(): void {
     description:
       'This laptop could not keep a record of them (its storage is full or blocked, or no account is signed in). Free some space or sign in again.',
   });
+}
+
+let warnedFlipsUnread = false;
+/**
+ * This show's unsent coin flips, or `null` when the queue cannot be read: unknown, never empty.
+ * The read does not throw, so the roster stays available; the secretary is told, once.
+ */
+async function queuedFlipsFor(classIds: ReadonlySet<string | null | undefined>) {
+  try {
+    return (await readQueuedCoinFlips()).filter(flip => classIds.has(flip.classId));
+  } catch {
+    if (!warnedFlipsUnread) {
+      warnedFlipsUnread = true;
+      toast.error('Saved coin flips could not be read', {
+        description: 'Check the placements of tied dogs before you print or post them.',
+      });
+    }
+    return null;
+  }
 }
 
 /** No browser link, or a link whose uplink is dead: a failed score upload marked the server unreachable. */
@@ -60,8 +80,8 @@ function stringField(entry: ReplicatedEntry, camel: string, snake: string): stri
 
 /**
  * MYK9-3130: the placements this laptop works out itself for the classes of `replicated` that
- * hold a score not yet sent while offline, or a snapshot waiting
- * for the server (`applyLocalPlacements`). `null` when none applies, which is nearly always.
+ * hold a score not yet sent while offline, a coin flip not yet sent, or a snapshot
+ * waiting for the server (`applyLocalPlacements`). `null` when none applies, which is nearly always.
  * Saves what it shows as the snapshot the server's answer is compared with after reconnecting.
  *
  * One function for every read that shows placements (Show Desk, results, reports, labels), so a
@@ -77,7 +97,18 @@ export async function computeLocalPlacements(
   const unsyncedIds = new Set(replicated.filter(hasUnsyncedLocalWrite).map(entry => entry.id));
   const offline = isOffline();
   const hasState = Object.keys(state.snapshots).length > 0;
-  if (!hasState && !(offline && unsyncedIds.size > 0)) return null;
+  // The queue holds every show's flips; only this show's classes are of interest here.
+  const classIds = new Set(replicated.map(entry => entry.classId));
+  // No account, no queue of its own.
+  const queuedFlips = userId === null ? [] : await queuedFlipsFor(classIds);
+  // An unread queue (`null`) is not an empty one: a recorded flip may have a correction waiting.
+  const mayHoldFlip =
+    queuedFlips === null
+      ? replicated.some(
+          entry => numberField(entry, 'placementTiebreak', 'placement_tiebreak') !== null
+        )
+      : queuedFlips.length > 0;
+  if (!hasState && !mayHoldFlip && !(offline && unsyncedIds.size > 0)) return null;
 
   const [show, classes, trials, dogs] = await Promise.all([
     replicatedShowsTable.getShowById(showId).catch(() => null),
@@ -123,6 +154,7 @@ export async function computeLocalPlacements(
     offline,
     isNationals: show?.isNationals === true,
     state,
+    queuedFlips,
   });
   // The laptop may show (and print) placements only if it can keep what it showed, to compare
   // with the server later. Otherwise they are withheld, and the secretary is told why.

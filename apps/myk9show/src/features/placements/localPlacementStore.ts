@@ -11,7 +11,7 @@
  * on one laptop never see, send or lose each other's (MYK9-3162). Nothing is kept for no account:
  * the first stored format always recorded one, and a state that names none is not read.
  *
- * Coin flips are not kept here: recording one needs a connection.
+ * Coin flips are not kept here: unsent ones wait in the upload queue (`queuedCoinFlips.ts`).
  *
  * No React here; `subscribeLocalPlacements` lets a hook re-read after a change.
  */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyLocalPlacements, type OverlayEntry } from './applyLocalPlacements';
 import { EMPTY_STATE, type LocalPlacementState } from './localPlacementStore';
+import type { QueuedCoinFlip } from './queuedCoinFlips';
 
 function entry(id: string, patch: Partial<OverlayEntry> = {}): OverlayEntry {
   return {
@@ -36,6 +37,7 @@ const offline = (
   offline: offlineNow,
   isNationals: false,
   state,
+  queuedFlips: [] as QueuedCoinFlip[],
 });
 
 describe('applyLocalPlacements (MYK9-3130)', () => {
@@ -106,7 +108,7 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
     expect(placed(result, 'c')).toEqual([null, null]);
   });
 
-  it('marks an exact tie unresolved, since a coin flip needs a connection', () => {
+  it('marks an exact tie unresolved until its coin flip is recorded', () => {
     const tied = [entry('a'), entry('b')];
     const unresolved = applyLocalPlacements(tied, offline(['a']));
     expect(placed(unresolved, 'a')).toEqual([1, 'unresolved']);
@@ -152,6 +154,77 @@ describe('applyLocalPlacements (MYK9-3130)', () => {
       offline(['a'])
     );
     expect(placed(result, 'a')).toEqual([null, null]);
+    expect(result.snapshots).toEqual({});
+  });
+});
+
+describe('applyLocalPlacements with a coin flip waiting to be sent (MYK9-3163)', () => {
+  const tied = [entry('a'), entry('b')];
+
+  it('places the tie in the flipped order and keeps what it showed', () => {
+    const result = applyLocalPlacements(tied, {
+      ...offline([]),
+      queuedFlips: [{ classId: 'class-1', order: ['b', 'a'] }],
+    });
+    expect(placed(result, 'b')).toEqual([1, null]);
+    expect(placed(result, 'a')).toEqual([2, null]);
+    expect(result.placements.get('b')?.tiebreak).toBe(1);
+    expect(result.snapshots['class-1']?.entries.b?.placement).toBe(1);
+  });
+
+  it('a correction queued behind it wins', () => {
+    const result = applyLocalPlacements(tied, {
+      ...offline([]),
+      queuedFlips: [
+        { classId: 'class-1', order: ['b', 'a'] },
+        { classId: 'class-1', order: ['a', 'b'] },
+      ],
+    });
+    expect(placed(result, 'a')).toEqual([1, null]);
+    expect(placed(result, 'b')).toEqual([2, null]);
+  });
+
+  it('shows it while it is still being sent, connection or not', () => {
+    const result = applyLocalPlacements(tied, {
+      ...offline([], EMPTY_STATE, false),
+      queuedFlips: [{ classId: 'class-1', order: ['b', 'a'] }],
+    });
+    expect(placed(result, 'b')).toEqual([1, null]);
+  });
+
+  // Codex on PR 6309: the download after reconnecting must not become what the laptop "showed".
+  it('keeps the offline snapshot once connected, whatever has downloaded since', () => {
+    const queuedFlips: QueuedCoinFlip[] = [{ classId: 'class-1', order: ['b', 'a'] }];
+    const first = applyLocalPlacements(tied, { ...offline([]), queuedFlips });
+    const later = applyLocalPlacements([entry('a', { faults: 0 }), entry('b', { faults: 3 })], {
+      ...offline([], { ...EMPTY_STATE, snapshots: first.snapshots }, false),
+      queuedFlips,
+    });
+    expect(later.snapshots).toEqual({});
+  });
+
+  it('shows no placements and records nothing while the flip queue cannot be read', () => {
+    const result = applyLocalPlacements(tied, { ...offline(['a']), queuedFlips: null });
+    expect(placed(result, 'a')).toEqual([null, null]);
+    expect(placed(result, 'b')).toEqual([null, null]);
+    expect(result.snapshots).toEqual({});
+  });
+
+  // A synced class with no snapshot: only its recorded flip says a correction may be waiting.
+  it('hides a class with a recorded flip while the queue cannot be read, and no other', () => {
+    const result = applyLocalPlacements(
+      [
+        entry('a', { tiebreak: 1 }),
+        entry('b', { tiebreak: 2 }),
+        entry('c', { classId: 'class-2' }),
+      ],
+      { ...offline([], EMPTY_STATE, false), queuedFlips: null }
+    );
+    // Explicit blank records: an absent one would leave the old winner on screen.
+    const hidden = { placement: null, tie: null, tiebreak: null };
+    expect(result.placements.get('a')).toEqual(hidden);
+    expect(result.placements.get('b')).toEqual(hidden);
+    expect(result.placements.has('c')).toBe(false);
     expect(result.snapshots).toEqual({});
   });
 });

@@ -26,6 +26,10 @@
 --      unresolved and allowed after set_class_tie_order; the replication view
 --      carries placement_tie / placement_tiebreak for the show's manager, masks
 --      them like final_placement for an exhibitor, and refuses anon;
+--   8. a flip saved offline is refused (MK021) when another order was recorded
+--      since, and repeating one is a no-op (MYK9-3163);
+--   9. a recorded order of a posted class is not changed (MK022);
+--  10. in a timed class a Qualified with no time is not ranked ahead of a tie;
 --   7. the backfill: a completed class holding pre-migration placements for a
 --      tie below 4th reads shared ranks after refresh_class_scoring_state.
 --
@@ -189,12 +193,12 @@ $$;
 -- ---------------------------------------------------------------------------
 DO $$
 BEGIN
-  IF has_function_privilege('anon', 'public.set_class_tie_order(uuid, uuid[])', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.set_class_tie_order(uuid, uuid[])', 'EXECUTE')
+  IF has_function_privilege('anon', 'public.set_class_tie_order(uuid, uuid[], uuid[])', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.set_class_tie_order(uuid, uuid[], uuid[])', 'EXECUTE')
      OR EXISTS (
        SELECT 1
        FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-       WHERE p.oid = 'public.set_class_tie_order(uuid, uuid[])'::regprocedure
+       WHERE p.oid = 'public.set_class_tie_order(uuid, uuid[], uuid[])'::regprocedure
          AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL set_class_tie_order is not authenticated-only';
   END IF;
@@ -711,4 +715,146 @@ END;
 $$;
 
 RESET ROLE;
+
+-- ---------------------------------------------------------------------------
+-- 8. MYK9-3163: a flip saved offline says what order it saw. A different
+--    recorded order is refused (MK021); the same order twice is a no-op.
+-- ---------------------------------------------------------------------------
+INSERT INTO public.classes (id, trial_id, name, status)
+VALUES ('00000000-0000-0000-0000-000001473043', '00000000-0000-0000-0000-000001473003',
+        'Buried Novice', 'upcoming');
+
+INSERT INTO public.entries (
+  id, class_id, show_id, trial_id, entry_status, check_in_status, is_scored, result_status,
+  search_time_seconds, total_faults
+)
+SELECT v.id::uuid, '00000000-0000-0000-0000-000001473043',
+       '00000000-0000-0000-0000-000001473002', '00000000-0000-0000-0000-000001473003',
+       'checked-in', 'checked-in', true, 'qualified', 22.0, 0
+FROM (VALUES
+  ('00000000-0000-0000-0000-000000147431'),
+  ('00000000-0000-0000-0000-000000147432')
+) AS v(id);
+
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE
+  k_class constant uuid := '00000000-0000-0000-0000-000001473043';
+  k_a constant uuid := '00000000-0000-0000-0000-000000147431';
+  k_b constant uuid := '00000000-0000-0000-0000-000000147432';
+BEGIN
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000147311');
+
+  -- The caller saw no order: recorded.
+  PERFORM public.set_class_tie_order(k_class, ARRAY[k_b, k_a], '{}'::uuid[]);
+  IF pg_temp.ties(k_class) IS DISTINCT FROM '147431=2,147432=1' THEN
+    RAISE EXCEPTION 'FAIL 8a expected flip not recorded: %', pg_temp.ties(k_class);
+  END IF;
+
+  -- The same flip again (its first answer was lost): accepted, nothing changes.
+  PERFORM public.set_class_tie_order(k_class, ARRAY[k_b, k_a], '{}'::uuid[]);
+  IF pg_temp.ties(k_class) IS DISTINCT FROM '147431=2,147432=1' THEN
+    RAISE EXCEPTION 'FAIL 8b a repeated flip changed placements: %', pg_temp.ties(k_class);
+  END IF;
+
+  -- A stale flip (it saw no order, but one is recorded now): refused.
+  BEGIN
+    PERFORM public.set_class_tie_order(k_class, ARRAY[k_a, k_b], '{}'::uuid[]);
+    RAISE EXCEPTION 'FAIL 8c a stale flip replaced the recorded order';
+  EXCEPTION WHEN SQLSTATE 'MK021' THEN NULL;
+  END;
+  IF pg_temp.ties(k_class) IS DISTINCT FROM '147431=2,147432=1' THEN
+    RAISE EXCEPTION 'FAIL 8c a refused flip changed placements: %', pg_temp.ties(k_class);
+  END IF;
+
+  -- A correction that saw the recorded order: applied.
+  PERFORM public.set_class_tie_order(k_class, ARRAY[k_a, k_b], ARRAY[k_b, k_a]);
+  IF pg_temp.ties(k_class) IS DISTINCT FROM '147431=1,147432=2' THEN
+    RAISE EXCEPTION 'FAIL 8d a correction was not applied: %', pg_temp.ties(k_class);
+  END IF;
+
+  -- A caller that sends no expectation (older app build) still records.
+  PERFORM public.set_class_tie_order(k_class, ARRAY[k_b, k_a]);
+  IF pg_temp.ties(k_class) IS DISTINCT FROM '147431=2,147432=1' THEN
+    RAISE EXCEPTION 'FAIL 8e the two-argument call did not record: %', pg_temp.ties(k_class);
+  END IF;
+  RAISE NOTICE 'PASS 8 a flip is checked against the order the caller saw (MK021), and repeats are no-ops';
+END;
+$$;
+RESET ROLE;
+
+-- 9. MYK9-3163: posted results keep their order (MK022).
+UPDATE public.classes SET results_released_at = now()
+WHERE id = '00000000-0000-0000-0000-000001473043';
+
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE
+  k_class constant uuid := '00000000-0000-0000-0000-000001473043';
+  k_a constant uuid := '00000000-0000-0000-0000-000000147431';
+  k_b constant uuid := '00000000-0000-0000-0000-000000147432';
+BEGIN
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000147311');
+  BEGIN
+    PERFORM public.set_class_tie_order(k_class, ARRAY[k_a, k_b], ARRAY[k_b, k_a]);
+    RAISE EXCEPTION 'FAIL 9 a posted order was changed';
+  EXCEPTION WHEN SQLSTATE 'MK022' THEN NULL;
+  END;
+  IF pg_temp.ties(k_class) IS DISTINCT FROM '147431=2,147432=1' THEN
+    RAISE EXCEPTION 'FAIL 9 a refused change moved placements: %', pg_temp.ties(k_class);
+  END IF;
+  -- The two-argument call of an older build is refused too.
+  BEGIN
+    PERFORM public.set_class_tie_order(k_class, ARRAY[k_a, k_b]);
+    RAISE EXCEPTION 'FAIL 9 an older build changed a posted order';
+  EXCEPTION WHEN SQLSTATE 'MK022' THEN NULL;
+  END;
+  -- Sent twice after posting: still a no-op, not a refusal.
+  PERFORM public.set_class_tie_order(k_class, ARRAY[k_b, k_a], '{}'::uuid[]);
+  RAISE NOTICE 'PASS 9 posted results keep their coin flip order (MK022)';
+END;
+$$;
+RESET ROLE;
+
+-- 10. MYK9-3163: in a timed class a Qualified with no time is not ranked, as in
+--     recalculate_class_placements. Two such dogs ahead must not push a tie for
+--     3rd below the ribbons. Only rows saved before
+--     trg_03_entries_refuse_invalid_qualified can hold that, so it is off here.
+INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type)
+VALUES ('00000000-0000-0000-0000-000001473092', '00000000-0000-0000-0000-000001473002',
+        'MYK9-3163 Timed Trial', current_date, 'AKC', 'Scent Work');
+INSERT INTO public.classes (id, trial_id, name, status)
+VALUES ('00000000-0000-0000-0000-000001473091', '00000000-0000-0000-0000-000001473092',
+        'Buried Advanced', 'upcoming');
+ALTER TABLE public.entries DISABLE TRIGGER trg_03_entries_refuse_invalid_qualified;
+INSERT INTO public.entries (
+  id, class_id, show_id, trial_id, entry_status, check_in_status, is_scored, result_status,
+  search_time_seconds, total_faults
+)
+SELECT v.id::uuid, '00000000-0000-0000-0000-000001473091',
+       '00000000-0000-0000-0000-000001473002', '00000000-0000-0000-0000-000001473092',
+       'checked-in', 'checked-in', true, 'qualified', v.secs, 0
+FROM (VALUES
+  ('00000000-0000-0000-0000-000000147491', 10.0),
+  ('00000000-0000-0000-0000-000000147492', 11.0),
+  ('00000000-0000-0000-0000-000000147493', 22.0),
+  ('00000000-0000-0000-0000-000000147494', 22.0),
+  ('00000000-0000-0000-0000-000000147495', 0),
+  ('00000000-0000-0000-0000-000000147496', 0),
+  ('00000000-0000-0000-0000-000000147497', 0)
+) AS v(id, secs);
+ALTER TABLE public.entries ENABLE TRIGGER trg_03_entries_refuse_invalid_qualified;
+
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000147311');
+  PERFORM public.set_class_tie_order('00000000-0000-0000-0000-000001473091', ARRAY[
+    '00000000-0000-0000-0000-000000147494'::uuid, '00000000-0000-0000-0000-000000147493'::uuid],
+    '{}'::uuid[]);
+  RAISE NOTICE 'PASS 10 dogs with no time are not ranked ahead of a tie in a timed class';
+END;
+$$;
+RESET ROLE;
+
 ROLLBACK;

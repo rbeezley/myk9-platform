@@ -17,6 +17,8 @@ export const ERROR_HELP: Readonly<Record<string, GuideSection>> = {
   // Coin flips for ties are recorded in the secretary's results flow.
   MK016: { guide: 'secretary-guide', anchor: '23--post-results-to-exhibitors' },
   MK017: { guide: 'secretary-guide', anchor: '23--post-results-to-exhibitors' },
+  MK021: { guide: 'secretary-guide', anchor: '23--post-results-to-exhibitors' },
+  MK022: { guide: 'secretary-guide', anchor: '23--post-results-to-exhibitors' },
   MK018: { guide: 'secretary-guide', anchor: '23--post-results-to-exhibitors' },
   // Could not reach myK9Show: what offline means and what is saved.
   '08000': { guide: 'judge-steward-guide', anchor: 'when-the-internet-drops' },

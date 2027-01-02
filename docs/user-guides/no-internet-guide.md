@@ -22,7 +22,7 @@ Three things follow:
 | Weak signal, or signal in some spots only | Put the judges' devices and the secretary's laptop on one phone hotspot that has signal.                                                              |
 | No signal at all                          | Run the show from one laptop. Judges score on paper, and the secretary types the results in. Placements, results sheets and labels are ready on site. |
 
-Results the secretary types into the laptop can be placed and printed right away, with no internet. An exact tie waits for the internet, because the coin flip does.
+Results the secretary types into the laptop can be placed and printed right away, with no internet. That includes an exact tie: flip the coin and record who won, and the laptop sends it when you reconnect.
 
 A judge can also score on a phone with no signal, but those scores stay on that phone until it finds signal. The laptop cannot place or print those results until then.
 
@@ -35,10 +35,11 @@ A judge can also score on a phone with no signal, but those scores stay on that 
 | Check dogs in, mark absent, pull                             | Post results to exhibitors          |
 | Set the run order, start and complete a class                | Send messages and announcements     |
 | Type in results, fix a score, placements                     | Offer a waitlist spot, run the draw |
-| Record judge's initials                                      | Flip a coin for a tie               |
-| Print catalog, check-in sheets, score sheets, armband labels | Take a card payment                 |
-| Add an entry, with cash or check                             | Put a pulled dog back               |
-| Change a dog's class or handler, or a class's judge          | Change judge limits                 |
+| Record judge's initials                                      | Take a card payment                 |
+| Flip a coin for a tie                                        | Put a pulled dog back               |
+| Print catalog, check-in sheets, score sheets, armband labels | Change judge limits                 |
+| Add an entry, with cash or check                             |                                     |
+| Change a dog's class or handler, or a class's judge          |                                     |
 
 **Post and print results** needs the internet, so print from **Reports → Results Sheet**. The sheet reads Preliminary until the class is posted and the judge has initialed it.
 

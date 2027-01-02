@@ -1,11 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
-import {
-  CoinFlipDialog,
-  OFFLINE_COIN_FLIP_MESSAGE,
-  type CoinFlipGroupsState,
-} from './CoinFlipDialog';
+import { CoinFlipDialog, type CoinFlipGroupsState } from './CoinFlipDialog';
 import type { ClassTieGroup } from './coinFlipRows';
 
 const entry = (entryId: string, armband: string, dogName: string) => ({
@@ -33,7 +29,7 @@ const trio: ClassTieGroup = {
 const onSave = vi.fn();
 const onRetry = vi.fn();
 const renderDialog = (
-  props: { groups?: ClassTieGroup[]; online?: boolean; groupsState?: CoinFlipGroupsState } = {}
+  props: { groups?: ClassTieGroup[]; groupsState?: CoinFlipGroupsState } = {}
 ) =>
   render(
     <CoinFlipDialog
@@ -43,7 +39,6 @@ const renderDialog = (
       groups={props.groups ?? [pair]}
       groupsState={props.groupsState ?? 'ready'}
       onRetry={onRetry}
-      online={props.online ?? true}
       saving={false}
       onSave={onSave}
     />
@@ -74,7 +69,7 @@ describe('CoinFlipDialog', () => {
     expect(save).toBeEnabled();
     await user.click(save);
 
-    expect(onSave).toHaveBeenCalledWith([['bella', 'rex']]);
+    expect(onSave).toHaveBeenCalledWith([{ order: ['bella', 'rex'], expected: [] }]);
   });
 
   it('three dogs are tapped in finishing order, and the last one follows on its own', async () => {
@@ -87,7 +82,7 @@ describe('CoinFlipDialog', () => {
     expect(save).toBeEnabled();
     await user.click(save);
 
-    expect(onSave).toHaveBeenCalledWith([['c', 'a', 'b']]);
+    expect(onSave).toHaveBeenCalledWith([{ order: ['c', 'a', 'b'], expected: [] }]);
   });
 
   it('waits for every tie before it can be saved', async () => {
@@ -96,16 +91,6 @@ describe('CoinFlipDialog', () => {
 
     await user.click(screen.getByRole('button', { name: /Armband ?12 ?Rex/ }));
     expect(save).toBeDisabled();
-  });
-
-  it('offline: the buttons stay, saving is off and the reason is shown', async () => {
-    const { user } = renderDialog({ online: false });
-    const save = await screen.findByRole('button', { name: 'Save coin flip' });
-
-    await user.click(screen.getByRole('button', { name: /Armband ?12 ?Rex/ }));
-    expect(save).toBeDisabled();
-    expect(screen.getByText(OFFLINE_COIN_FLIP_MESSAGE)).toBeInTheDocument();
-    expect(OFFLINE_COIN_FLIP_MESSAGE).toBe('Connect to record the coin flip');
   });
 
   it('a recorded flip opens pre-filled and re-sends the order it was changed to', async () => {
@@ -126,7 +111,7 @@ describe('CoinFlipDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: /Armband ?12 ?Rex/ }));
     await user.click(save);
 
-    expect(onSave).toHaveBeenCalledWith([['rex', 'bella']]);
+    expect(onSave).toHaveBeenCalledWith([{ order: ['rex', 'bella'], expected: ['bella', 'rex'] }]);
   });
 
   it('shows loading, not an empty dialog, while the show details are unread', async () => {

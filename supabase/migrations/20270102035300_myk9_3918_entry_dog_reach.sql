@@ -2,18 +2,23 @@
 --
 -- Reach (private.caller_may_enter_dog):
 --   * server work: no signed-in caller, or not a client role (service role, cron, the draw job);
---   * a platform/site admin, or staff of an approved club (the dog directory);
---   * the dog's owner or co-owner, or someone who may write for them (a person the caller
---     typed in, MYK9-3435);
---   * whoever may edit the dog (dog_edit_allowed, with its MYK9-3764 end dates): the person who
---     added it, staff of the show it was added from or entered in;
---   * the dog already has a live entry, wait-list row or draw request for the same show. Each of
---     those was checked when it was written, so promotions, draw runs, offers and class moves
---     (which may run as another signed-in user) keep working.
+--   * the dog already has a live entry, wait-list place or draw request at the same show. Each
+--     of those was checked when it was written, so promotions, draw runs, offers, class moves
+--     and updates to existing entries keep working;
+--   * otherwise the dog must be live, and the caller a platform/site admin, staff of an approved
+--     club (the dog directory), the owner or co-owner or someone who may write for them (a
+--     person the caller typed in, MYK9-3435), or someone who may edit the dog
+--     (dog_edit_allowed, with its MYK9-3764 end dates).
 --
--- Enforced by BEFORE triggers on entries, waitlist_entries and entry_draw_requests, so every
--- path (direct writes, offline replays, submit_show_entries, add_to_waitlist, request_entry_draw,
--- move_up_entry) follows one rule. record_entry_agreement's paper branch uses it too.
+-- Where it is enforced:
+--   * direct client writes to entries: in the entries_insert / entries_update policies, next to
+--     can_manage_show, so a refused caller gets the one RLS refusal whatever the dog;
+--   * writes a SECURITY DEFINER function makes for a signed-in client (submit_show_entries,
+--     add_to_waitlist, request_entry_draw, move_up_entry, promotions and draws): a BEFORE
+--     trigger on entries, waitlist_entries and entry_draw_requests. Those functions check the
+--     caller's standing first. Clients never write wait-list rows or draw requests directly;
+--     grants and RLS refuse those, and the trigger leaves direct writes alone;
+--   * record_entry_agreement's paper branch.
 
 CREATE OR REPLACE FUNCTION private.caller_may_enter_dog(p_dog_id uuid, p_show_id uuid)
 RETURNS boolean
@@ -24,25 +29,9 @@ SET search_path TO ''
 AS $$
   SELECT coalesce(
     (SELECT auth.uid()) IS NULL
-    -- Only client sessions are checked. PostgREST switches every request to its JWT role and
-    -- SECURITY DEFINER keeps that setting, so anything else (service role, cron, migrations)
-    -- is server work.
+    -- PostgREST switches every request to its JWT role and SECURITY DEFINER keeps that
+    -- setting, so any other role (service role, cron, migrations) is server work.
     OR coalesce(current_setting('role', true), 'none') NOT IN ('authenticated', 'anon')
-    OR (SELECT public.is_platform_admin())
-    OR (SELECT public.can_read_dog_directory())
-    OR EXISTS (
-      SELECT 1
-      FROM public.dogs d
-      WHERE d.id = p_dog_id
-        AND (
-          (d.owner_id IS NOT NULL AND public.may_write_for_person(d.owner_id))
-          OR (d.co_owner_id IS NOT NULL AND public.may_write_for_person(d.co_owner_id))
-          -- Owner, admin, or staff who added the dog or entered it before, with the same end
-          -- dates as editing it (MYK9-3764), so entering cannot renew an expired right.
-          OR public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by,
-                                     d.created_from_show_id, d.created_at, true)
-        )
-    )
     OR (
       p_show_id IS NOT NULL
       AND (
@@ -64,12 +53,49 @@ AS $$
             AND r.status IN ('requested', 'drawn_in', 'waitlisted')
         )
       )
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM public.dogs d
+      WHERE d.id = p_dog_id
+        AND d.deleted_at IS NULL
+        AND (
+          (SELECT public.is_platform_admin())
+          OR (SELECT public.can_read_dog_directory())
+          OR (d.owner_id IS NOT NULL AND public.may_write_for_person(d.owner_id))
+          OR (d.co_owner_id IS NOT NULL AND public.may_write_for_person(d.co_owner_id))
+          OR public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by,
+                                     d.created_from_show_id, d.created_at, true)
+        )
     ),
     false
   );
 $$;
 
 REVOKE ALL ON FUNCTION private.caller_may_enter_dog(uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+-- For the entries policies. Answers only for a show the caller manages, so it tells a caller
+-- nothing about a show she does not.
+CREATE OR REPLACE FUNCTION public.can_enter_dog_at_show(p_dog_id uuid, p_show_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+  SELECT public.can_manage_show(p_show_id)
+     AND (p_dog_id IS NULL OR private.caller_may_enter_dog(p_dog_id, p_show_id));
+$$;
+
+REVOKE ALL ON FUNCTION public.can_enter_dog_at_show(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_enter_dog_at_show(uuid, uuid) TO authenticated, service_role;
+
+ALTER POLICY entries_insert ON public.entries
+  WITH CHECK ((SELECT public.can_manage_show(entries.show_id))
+              AND public.can_enter_dog_at_show(entries.dog_id, entries.show_id));
+ALTER POLICY entries_update ON public.entries
+  WITH CHECK ((SELECT public.can_manage_show(entries.show_id))
+              AND public.can_enter_dog_at_show(entries.dog_id, entries.show_id));
 
 -- Notes whether the row is being written directly by a client, not by a SECURITY DEFINER
 -- function on its behalf. SECURITY INVOKER on purpose: current_user is the writer.
@@ -98,9 +124,9 @@ SET search_path TO ''
 AS $$
 DECLARE
   v_show_id uuid;
-  v_direct boolean := current_setting('myk9.dog_reach_direct_write', true) = 'on';
 BEGIN
-  IF NEW.dog_id IS NULL THEN
+  -- Direct client writes are answered by grants and RLS alone (see the header).
+  IF NEW.dog_id IS NULL OR current_setting('myk9.dog_reach_direct_write', true) = 'on' THEN
     RETURN NEW;
   END IF;
 
@@ -121,27 +147,6 @@ BEGIN
       RETURN NEW;
     END IF;
     v_show_id := NEW.show_id;
-  END IF;
-
-  -- A direct client write the caller may not make at all is refused by grants or RLS, which
-  -- run after BEFORE triggers. Leave that refusal to them, so the answer says nothing about the
-  -- dog. Clients never write wait-list rows or draw requests directly; a direct entry write
-  -- needs a show the caller manages (entries_insert). An UPDATE needs no such step: RLS hides
-  -- the row from a non-manager before it is read.
-  IF v_direct AND TG_OP = 'INSERT'
-     AND (TG_TABLE_NAME <> 'entries' OR NOT public.can_manage_show(v_show_id)) THEN
-    RETURN NEW;
-  END IF;
-
-  -- BEFORE INSERT also fires for an upsert of an existing entry (an offline resend), which
-  -- changes nothing about which dog is entered.
-  IF TG_OP = 'INSERT' AND TG_TABLE_NAME = 'entries' THEN
-    IF EXISTS (
-      SELECT 1 FROM public.entries e
-      WHERE e.id = NEW.id AND e.dog_id = NEW.dog_id AND e.show_id = v_show_id
-    ) THEN
-      RETURN NEW;
-    END IF;
   END IF;
 
   IF NOT private.caller_may_enter_dog(NEW.dog_id, v_show_id) THEN

@@ -106,6 +106,10 @@ INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by) VALUES
    '00000000-0000-0000-0000-000003918b03', NULL),
   ('00000000-0000-0000-0000-000003918e08', 'MYK9-3918 Removed', 'Beagle',
    '00000000-0000-0000-0000-000003918b03', NULL);
+-- Added by the founder, then deleted.
+INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by, deleted_at) VALUES
+  ('00000000-0000-0000-0000-000003918e10', 'MYK9-3918 Deleted', 'Beagle', NULL,
+   '00000000-0000-0000-0000-000003918a01', now());
 -- Added by the founder long ago, and since owned by an account holder: her right has ended.
 INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by, created_at) VALUES
   ('00000000-0000-0000-0000-000003918e09', 'MYK9-3918 Old', 'Beagle',
@@ -294,7 +298,7 @@ BEGIN
     -- An entry at a show she manages is also a right to edit the dog (dog_edit_allowed), so
     -- e05 may go to her other show; a wait-list row or draw place alone is not.
     IF dog <> '00000000-0000-0000-0000-000003918e05'
-       AND NOT pg_temp.refused_reach(format(enter, dog, there_class, there_show, there_trial)) THEN
+       AND NOT pg_temp.refused_plainly(format(enter, dog, there_class, there_show, there_trial)) THEN
       RAISE EXCEPTION 'FAIL a dog at one show (%) was entered at another', dog;
     END IF;
     IF dog <> '00000000-0000-0000-0000-000003918e05' AND NOT pg_temp.refused_reach(format(wait, there_class, dog)) THEN
@@ -311,12 +315,42 @@ BEGIN
 
   -- A deleted entry is not reach, and an expired right to edit is not renewed by entering.
   SET LOCAL ROLE authenticated;
-  IF NOT pg_temp.refused_reach(format(enter, '00000000-0000-0000-0000-000003918e08', here_class, here_show, here_trial)) THEN
+  IF NOT pg_temp.refused_plainly(format(enter, '00000000-0000-0000-0000-000003918e08', here_class, here_show, here_trial)) THEN
     RAISE EXCEPTION 'FAIL a deleted entry let the founder enter the dog again';
   END IF;
-  IF NOT pg_temp.refused_reach(format(enter, '00000000-0000-0000-0000-000003918e09', there_class, there_show, there_trial)) THEN
+  IF NOT pg_temp.refused_plainly(format(enter, '00000000-0000-0000-0000-000003918e09', there_class, there_show, there_trial)) THEN
     RAISE EXCEPTION 'FAIL the founder entered a dog whose right to edit had ended';
   END IF;
+  RESET ROLE;
+
+  -- A deleted dog cannot be entered, even one she added.
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claim.sub', founder::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', founder, 'role', 'authenticated')::text, true);
+  IF NOT pg_temp.refused_plainly(format(enter, '00000000-0000-0000-0000-000003918e10', here_class, here_show, here_trial)) THEN
+    RAISE EXCEPTION 'FAIL the founder entered a deleted dog';
+  END IF;
+  IF NOT pg_temp.refused(format(
+       'SELECT public.record_entry_agreement(gen_random_uuid(), %L, ARRAY[%L]::uuid[], ''paper'', ''I agree'')',
+       here_show, '00000000-0000-0000-0000-000003918e10')) THEN
+    RAISE EXCEPTION 'FAIL the founder recorded a paper agreement for a deleted dog';
+  END IF;
+  -- Moving her own entry to another show with a candidate dog is refused the same way
+  -- whether or not that dog is already at the other show (today by the no-move rule).
+  FOREACH dog IN ARRAY ARRAY[theirs, '00000000-0000-0000-0000-000003918e05'] LOOP
+    BEGIN
+      EXECUTE format(
+        'UPDATE public.entries SET dog_id = %L, show_id = %L, trial_id = %L, class_id = %L '
+        || 'WHERE id = ''00000000-0000-0000-0000-000003918201''',
+        dog, '00000000-0000-0000-0000-000003918d02', '00000000-0000-0000-0000-000003918f02',
+        '00000000-0000-0000-0000-000003918103');
+      RAISE EXCEPTION 'FAIL the founder moved an entry to a show she does not manage';
+    EXCEPTION WHEN OTHERS THEN
+      IF SQLERRM LIKE 'FAIL%' OR SQLERRM LIKE 'You can''t enter this dog%' THEN
+        RAISE EXCEPTION 'FAIL moving an entry to another show: %', SQLERRM;
+      END IF;
+    END;
+  END LOOP;
   RESET ROLE;
 
   -- Direct writes the caller may not make at all are refused by grants or RLS, never by the

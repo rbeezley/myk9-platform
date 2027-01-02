@@ -109,6 +109,30 @@ describe('SignInPauseNotice', () => {
     );
   });
 
+  it('does not announce an opened connection that is still paused for its own wrong codes', async () => {
+    const success = vi.spyOn(notifications, 'success');
+    invoke.mockResolvedValueOnce(
+      reply({ paused: true, retryAfterSeconds: 7200, liftsLeft: 3, brakeOn: true })
+    );
+    invoke.mockResolvedValueOnce(
+      reply({
+        paused: true,
+        retryAfterSeconds: 600,
+        liftsLeft: 2,
+        brakeOn: false,
+        result: 'lifted',
+      })
+    );
+
+    render(<SignInPauseNotice showId="show-1" />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Allow sign-ins on this connection' })
+    );
+
+    expect(await screen.findByText(/sign in again within about 10 minutes/)).toBeInTheDocument();
+    expect(success).not.toHaveBeenCalled();
+  });
+
   it('explains when this connection cannot be allowed during the brake', async () => {
     invoke.mockResolvedValue(
       reply({ paused: true, retryAfterSeconds: 7200, liftsLeft: 0, brakeOn: true })

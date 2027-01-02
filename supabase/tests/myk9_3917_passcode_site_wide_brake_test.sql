@@ -77,6 +77,11 @@ BEGIN
     pg_temp.try_code('a3917', 'net-new-4'), 'blocked:platform');
   PERFORM pg_temp.expect('leading space is the same code',
     pg_temp.try_code(' A3917', 'net-new-7'), 'blocked:platform');
+  -- The same code written in another form is not a way around the brake, and is never checked.
+  PERFORM pg_temp.expect('escaped form, braked letter',
+    pg_temp.try_code('\x6133393137', 'net-new-8'), 'invalid');
+  PERFORM pg_temp.expect('escaped form recorded as wrong',
+    (SELECT (NOT success)::text FROM public.login_attempts WHERE ip_address = 'net-new-8'), 'true');
   PERFORM pg_temp.expect('wrong code, new network',
     pg_temp.try_code('a1111', 'net-new-5'), 'blocked:platform');
   PERFORM pg_temp.expect('refused tries unrecorded',

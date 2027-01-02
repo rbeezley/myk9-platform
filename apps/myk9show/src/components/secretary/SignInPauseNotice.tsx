@@ -67,7 +67,7 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
       }
       const opened = status?.brakeOn === true;
       setStatus(next);
-      if (next.result === 'lifted' && opened && !next.brakeOn) {
+      if (next.result === 'lifted' && opened && !next.brakeOn && !next.paused) {
         notifications.success(
           'Sign-ins are allowed on this connection. Have people join the same Wi-Fi.'
         );

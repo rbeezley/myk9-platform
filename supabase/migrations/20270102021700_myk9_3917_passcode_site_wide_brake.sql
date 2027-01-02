@@ -168,6 +168,7 @@ AS $$
 DECLARE
   v_wait record;
   v_match record;
+  v_code text;
   v_letter text;
   v_brake int;
 BEGIN
@@ -192,8 +193,14 @@ BEGIN
 
   -- MYK9-3917: the site-wide brake. Checked and recorded under one lock per letter, so
   -- simultaneous tries from many networks cannot all slip under the limit.
-  -- Normalized as _hash_passcode normalizes, so the letter is the one the code is checked as.
-  v_letter := pg_catalog.left(pg_catalog.lower(pg_catalog.btrim(p_code)), 1);
+  -- One canonical form for the brake, the check and the record. Codes are letters and digits
+  -- only; anything else (including text _hash_passcode's bytea cast would reinterpret) is
+  -- recorded as a wrong code and never checked.
+  v_code := pg_catalog.lower(pg_catalog.btrim(coalesce(p_code, '')));
+  IF v_code !~ '^[a-z0-9]+$' THEN
+    v_code := NULL;
+  END IF;
+  v_letter := coalesce(pg_catalog.left(v_code, 1), '');
   IF v_letter IN ('a', 'j', 's', 'e') AND NOT public._passcode_network_known(p_network) THEN
     PERFORM pg_catalog.pg_advisory_xact_lock(
       pg_catalog.hashtextextended('passcode_brake:' || v_letter, 0)
@@ -207,7 +214,13 @@ BEGIN
     END IF;
   END IF;
 
-  SELECT * INTO v_match FROM public.validate_passcode(p_code);
+  IF v_code IS NOT NULL THEN
+    SELECT * INTO v_match FROM public.validate_passcode(v_code);
+  ELSE
+    SELECT NULL::uuid AS show_id, NULL::text AS role, NULL::timestamptz AS passcode_generation,
+           NULL::uuid AS person_id
+      INTO v_match;
+  END IF;
 
   -- clock_timestamp, so attempts made in one transaction keep their order.
   INSERT INTO public.login_attempts (
@@ -215,7 +228,7 @@ BEGIN
   ) VALUES (
     p_network,
     v_match.show_id IS NOT NULL,
-    v_letter,
+    nullif(v_letter, ''),
     v_match.show_id,
     p_user_agent,
     p_device_id,

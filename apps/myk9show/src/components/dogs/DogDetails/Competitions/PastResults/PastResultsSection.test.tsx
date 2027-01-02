@@ -1,5 +1,5 @@
 /**
- * MYK9-263/MYK9-805/MYK9-2709: the dog Career → Past Results card withholds an
+ * MYK9-263/MYK9-805/MYK9-2709: the dog Results tab list withholds an
  * unposted class's result and reads "preliminary" from posting until the judge
  * initials: the same rule My Shows enforces via `deriveResultReleaseDisplay`.
  *

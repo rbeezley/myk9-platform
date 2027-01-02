@@ -26,11 +26,11 @@ const StatisticsCard: React.FC<{ dogId: string }> = ({ dogId }) => {
   return (
     <section aria-label="Results">
       <OverviewHeading title="Results" linkLabel="All results" linkTo={href} replace />
-      <dl className="myk9-section-card grid grid-cols-3 gap-2">
+      <dl className="myk9-section-card flex flex-wrap gap-x-8 gap-y-3">
         {numbers.map(({ label, value }) => (
-          <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
+          <div key={label} className="flex flex-col-reverse justify-end">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="break-words text-xl font-bold tabular-nums sm:text-2xl">{value}</dd>
+            <dd className="text-xl font-bold tabular-nums sm:text-2xl">{value}</dd>
           </div>
         ))}
       </dl>

@@ -1,5 +1,5 @@
 /**
- * MYK9-2766: My Dogs → Career → Past Results for a dog with a scored class that is not posted yet.
+ * MYK9-2766: My Dogs → Results for a dog with a scored class that is not posted yet.
  *
  * Since MYK9-2709 the result view returns a scored, unposted row with every result field null.
  * The card passed that null status to `ResultBadge`, which threw on `toUpperCase`, and the whole
@@ -61,8 +61,10 @@ const POSTED = entryRow({
   class_element: 'Container',
 });
 
-test.describe('Career → Past Results with a scored class not posted yet (MYK9-2766)', () => {
+test.describe('Dog Results with a scored class not posted yet (MYK9-2766)', () => {
   test('shows the waiting line, leaks no result, and does not crash', async ({ page }) => {
+    // A phone width, where each run is a card.
+    await page.setViewportSize({ width: 390, height: 844 });
     const pageErrors: string[] = [];
     page.on('pageerror', error => pageErrors.push(error.message));
 
@@ -80,9 +82,9 @@ test.describe('Career → Past Results with a scored class not posted yet (MYK9-
       ]);
     });
 
-    await signInAsExhibitor(page, `/dogs/${FIXTURE_DOG_ID}?section=shows`);
+    await signInAsExhibitor(page, `/dogs/${FIXTURE_DOG_ID}?section=results`);
 
-    await expect(page.getByRole('heading', { name: 'Results', exact: true })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Every result', exact: true })).toBeVisible({
       timeout: 20000,
     });
 

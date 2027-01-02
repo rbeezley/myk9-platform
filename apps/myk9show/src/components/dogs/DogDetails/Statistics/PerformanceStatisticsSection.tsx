@@ -90,23 +90,30 @@ const PerformanceStatisticsSection: React.FC<PerformanceStatisticsSectionProps> 
       <PendingReleaseNote count={unreleasedCount} />
       <StatsSummaryCards summary={stats.summary} overall={stats.overall} />
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <RateBars
-          title="By element"
-          rows={stats.byElement.map(e => ({
-            key: e.element,
-            label: e.element,
-            breakdown: e.breakdown,
-          }))}
-          selected={filter?.kind === 'element' ? filter.value : undefined}
-          onSelect={value => onSelect({ kind: 'element', value })}
-        />
-        <RateBars
-          title="By level"
-          rows={stats.byLevel.map(l => ({ key: l.level, label: l.level, breakdown: l.breakdown }))}
-          selected={filter?.kind === 'level' ? filter.value : undefined}
-          onSelect={value => onSelect({ kind: 'level', value })}
-        />
+      {/* Side by side by the room this column has, not the window's width. */}
+      <div className="[container-type:inline-size]">
+        <div className="grid grid-cols-1 items-start gap-6 [@container(min-width:40rem)]:grid-cols-2">
+          <RateBars
+            title="By element"
+            rows={stats.byElement.map(e => ({
+              key: e.element,
+              label: e.element,
+              breakdown: e.breakdown,
+            }))}
+            selected={filter?.kind === 'element' ? filter.value : undefined}
+            onSelect={value => onSelect({ kind: 'element', value })}
+          />
+          <RateBars
+            title="By level"
+            rows={stats.byLevel.map(l => ({
+              key: l.level,
+              label: l.level,
+              breakdown: l.breakdown,
+            }))}
+            selected={filter?.kind === 'level' ? filter.value : undefined}
+            onSelect={value => onSelect({ kind: 'level', value })}
+          />
+        </div>
       </div>
 
       {(judgeStatus !== 'ready' || stats.byJudge.length > 0) && (

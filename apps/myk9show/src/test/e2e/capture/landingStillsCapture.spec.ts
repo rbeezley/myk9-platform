@@ -273,7 +273,7 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
     });
 
     await stage('Past Results', page, async () => {
-      await page.goto(`/dogs/${WILLOW_ID}?section=shows`);
+      await page.goto(`/dogs/${WILLOW_ID}?section=results`);
       const heading = page.getByRole('heading', { name: 'Results', exact: true });
       await expect(heading).toBeVisible({ timeout: 30_000 });
       const cards = page.locator('.myk9-record-card');

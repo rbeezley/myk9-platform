@@ -2,9 +2,9 @@
 --
 -- Reach (private.caller_may_enter_dog):
 --   * server work: no signed-in caller, or not a client role (service role, cron, the draw job);
---   * otherwise the dog must be live, and either already at the same show (a live entry, an
---     active wait-list place or draw request, in a class still there; each was checked when it
---     was written, so promotions, draw runs, offers and class moves keep working), or the
+--   * otherwise the dog must be live, and either already entered at the same show (a live
+--     entry in a class still there; every entry is checked when it is written and entries
+--     cannot move between shows, so re-entries and class moves keep working), or the
 --     caller a platform/site admin, staff of an approved club (the dog directory), the owner
 --     or co-owner or someone who may write for them (a person the caller typed in, MYK9-3435),
 --     or someone who may edit the dog (dog_edit_allowed, with its MYK9-3764 end dates);
@@ -44,7 +44,8 @@ AS $$
           OR (d.co_owner_id IS NOT NULL AND public.may_write_for_person(d.co_owner_id))
           OR public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by,
                                      d.created_from_show_id, d.created_at, true)
-          -- Already at this show, in a class that is still there.
+          -- Already entered at this show, in a class that is still there. Wait-list places and
+          -- draw requests do not count: their status and class can change without this check.
           OR EXISTS (
             SELECT 1
             FROM public.classes c
@@ -52,21 +53,9 @@ AS $$
             JOIN public.shows s ON s.id = t.show_id AND s.deleted_at IS NULL
             WHERE s.id = p_show_id
               AND c.deleted_at IS NULL
-              AND (
-                EXISTS (
-                  SELECT 1 FROM public.entries e
-                  WHERE e.class_id = c.id AND e.dog_id = d.id AND e.deleted_at IS NULL
-                )
-                OR EXISTS (
-                  SELECT 1 FROM public.waitlist_entries w
-                  WHERE w.class_id = c.id AND w.dog_id = d.id
-                    AND w.status IN ('waiting', 'offered', 'accepted')
-                )
-                OR EXISTS (
-                  SELECT 1 FROM public.entry_draw_requests r
-                  WHERE r.class_id = c.id AND r.dog_id = d.id AND r.show_id = s.id
-                    AND r.status IN ('requested', 'drawn_in', 'waitlisted')
-                )
+              AND EXISTS (
+                SELECT 1 FROM public.entries e
+                WHERE e.class_id = c.id AND e.dog_id = d.id AND e.deleted_at IS NULL
               )
           )
         )

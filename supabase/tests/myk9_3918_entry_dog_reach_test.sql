@@ -248,8 +248,8 @@ BEGIN
 END;
 $$;
 
--- A dog already entered, wait-listed or drawn at a show may be written again at that show
--- (promotions, draw runs and class moves can run as another signed-in user), and only there.
+-- A dog already entered at a show may be entered again at that show; a wait-list place or
+-- draw request there is not enough.
 -- Each row below is written by the server (no signed-in caller), as those paths do.
 SELECT set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
 INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status) VALUES
@@ -293,26 +293,33 @@ BEGIN
     RAISE EXCEPTION 'FAIL founder asked for a draw place for another account holder''s dog';
   END IF;
 
-  -- e05 entered, e06 wait-listed, e07 drawn at her show: e06 and e07 are refused at her other
-  -- show (checked first, before an entry here makes them hers to edit); each may be entered here.
-  FOREACH dog IN ARRAY ARRAY['00000000-0000-0000-0000-000003918e05',
-                             '00000000-0000-0000-0000-000003918e06',
+  -- e05 entered at her show may be entered there again (and, as an entry is also a right to
+  -- edit the dog, at her other show). e06 wait-listed and e07 drawn gain nothing from those
+  -- places: a wait-list place or draw request is not a right to enter the dog, here or there.
+  SET LOCAL ROLE authenticated;
+  IF pg_temp.refused(format(enter, '00000000-0000-0000-0000-000003918e05', here_class, here_show, here_trial)) THEN
+    RAISE EXCEPTION 'FAIL a dog already entered at this show cannot be entered there again';
+  END IF;
+  RESET ROLE;
+  FOREACH dog IN ARRAY ARRAY['00000000-0000-0000-0000-000003918e06',
                              '00000000-0000-0000-0000-000003918e07'] LOOP
     SET LOCAL ROLE authenticated;
-    -- An entry at a show she manages is also a right to edit the dog (dog_edit_allowed), so
-    -- e05 may go to her other show; a wait-list row or draw place alone is not.
-    IF dog <> '00000000-0000-0000-0000-000003918e05'
-       AND NOT pg_temp.refused_plainly(format(enter, dog, there_class, there_show, there_trial)) THEN
-      RAISE EXCEPTION 'FAIL a dog at one show (%) was entered at another', dog;
+    IF NOT pg_temp.refused_plainly(format(enter, dog, here_class, here_show, here_trial)) THEN
+      RAISE EXCEPTION 'FAIL a wait-list or draw place (%) let the founder enter the dog', dog;
     END IF;
-    IF dog <> '00000000-0000-0000-0000-000003918e05' AND NOT pg_temp.refused_reach(format(wait, there_class, dog)) THEN
-      RAISE EXCEPTION 'FAIL a dog at one show (%) was wait-listed at another', dog;
+    IF NOT pg_temp.refused_plainly(format(enter, dog, there_class, there_show, there_trial)) THEN
+      RAISE EXCEPTION 'FAIL a wait-list or draw place (%) let the founder enter the dog elsewhere', dog;
     END IF;
-    IF dog <> '00000000-0000-0000-0000-000003918e05' AND NOT pg_temp.refused_reach(format(draw, there_show, there_class, dog)) THEN
-      RAISE EXCEPTION 'FAIL a dog at one show (%) got a draw place at another', dog;
+    IF NOT pg_temp.refused_reach(format(wait, here_class, dog)) THEN
+      RAISE EXCEPTION 'FAIL a wait-list or draw place (%) let the founder wait-list the dog again', dog;
     END IF;
-    IF pg_temp.refused(format(enter, dog, here_class, here_show, here_trial)) THEN
-      RAISE EXCEPTION 'FAIL a dog already at this show (%) cannot be entered there again', dog;
+    IF NOT pg_temp.refused_reach(format(draw, here_show, here_class, dog)) THEN
+      RAISE EXCEPTION 'FAIL a wait-list or draw place (%) got the dog another draw place', dog;
+    END IF;
+    IF NOT pg_temp.refused(format(
+         'SELECT public.record_entry_agreement(gen_random_uuid(), %L, ARRAY[%L]::uuid[], ''paper'', ''I agree'')',
+         here_show, dog)) THEN
+      RAISE EXCEPTION 'FAIL a wait-list or draw place (%) let the founder record a paper agreement', dog;
     END IF;
     RESET ROLE;
   END LOOP;

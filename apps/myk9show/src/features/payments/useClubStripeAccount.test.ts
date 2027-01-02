@@ -51,8 +51,13 @@ vi.mock('@/lib/queryClient', () => ({
 const useQueryMock = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-query', async importOriginal => {
   const actual = await importOriginal<typeof import('@tanstack/react-query')>();
-  return { ...actual, useQuery: useQueryMock };
+  return { ...actual, useQuery: useQueryMock, useQueryClient: () => ({}) };
 });
+// The hooks are called here as plain functions, outside any component.
+vi.mock('react', async importOriginal => ({
+  ...(await importOriginal<typeof import('react')>()),
+  useCallback: (fn: unknown) => fn,
+}));
 
 import {
   mapConnectOnboardingError,

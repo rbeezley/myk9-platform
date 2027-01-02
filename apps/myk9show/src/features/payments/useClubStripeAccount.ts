@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { clubAuthorizationQueryKey } from '@/features/clubs/refreshClubAuthorization';
 import { supabase } from '@/lib/supabase';
 import { cacheStrategies } from '@/lib/queryClient';
@@ -100,34 +101,42 @@ export async function fetchClubStripeAccount(clubId: string): Promise<ClubStripe
   return fetchClubStripeAccountForLivemode(clubId, livemode);
 }
 
-// Both hooks below fold `useStripeLivemode()`'s value into their query key,
-// but NOT into `enabled` -- gating on it resolving first would turn v5's
-// `isLoading` (isPending && isFetching) false for the whole window before
-// the livemode read lands, which is exactly the window ShowStatusPill's own
-// "Checking the club's payment account" guard exists for. Correctness never
-// depends on the two queries resolving in a particular order: when
-// `livemodeQuery.data` is already resolved (the common case once
-// useStripeLivemode's own cache is warm), the queryFn uses it
-// directly instead of re-reading platform_settings a second time; only the
-// very first cold mount (before livemodeQuery has resolved) falls back to
-// the imperative fetchClubStripeAccount/-Readiness, which reads it itself
-// (MYK9-579 round-3 review, P3-G -- this used to unconditionally re-read
-// livemode on every call, doubling platform_settings reads on every mount,
-// not just the first). Folding the value into the key is still what makes
-// STRIPE_LIVEMODE_QUERY_KEY's invalidation (the MYK9-11 cutover) propagate
-// into these, instead of waiting out cacheStrategies.moderate's own
+// Both hooks below fold `useStripeLivemode()`'s value into their query key and
+// wait for that read to settle (MYK9-3883): asking before it had answered read
+// platform_settings a second time and then asked again under the resolved key.
+// `isLoading` still covers the wait, which ShowStatusPill's "Checking the club's
+// payment account" guard needs. If the livemode read fails, the queryFn reads it
+// itself so the failure surfaces here as an error. Folding the value into the key
+// is what makes STRIPE_LIVEMODE_QUERY_KEY's invalidation (the MYK9-11 cutover)
+// propagate into these, instead of waiting out cacheStrategies.moderate's own
 // staleTime.
 export function useClubStripeAccount(clubId: string | undefined) {
   const livemodeQuery = useStripeLivemode();
-  return useQuery({
+  const query = useQuery({
     queryKey: ['club-stripe-account', clubId, livemodeQuery.data ?? 'pending-livemode'],
     queryFn: () =>
       livemodeQuery.data !== undefined
         ? fetchClubStripeAccountForLivemode(clubId!, livemodeQuery.data)
         : fetchClubStripeAccount(clubId!),
-    enabled: !!clubId,
+    enabled: !!clubId && !livemodeQuery.isPending,
     ...cacheStrategies.moderate,
   });
+  // `refetch` ignores `enabled`, and the return from Stripe calls it at once. Before
+  // livemode has answered, the read about to start on its own is the fresh one.
+  const queryClient = useQueryClient();
+  const { refetch: refetchNow } = query;
+  const refetch = useCallback(
+    async () =>
+      queryClient.getQueryState(STRIPE_LIVEMODE_QUERY_KEY)?.status === 'pending'
+        ? undefined
+        : refetchNow(),
+    [queryClient, refetchNow]
+  );
+  return {
+    ...query,
+    refetch,
+    isLoading: query.isLoading || (!!clubId && livemodeQuery.isLoading),
+  };
 }
 
 async function fetchClubStripePaymentReadinessForLivemode(
@@ -150,16 +159,16 @@ export async function fetchClubStripePaymentReadiness(clubId: string): Promise<b
 
 export function useClubStripePaymentReadiness(clubId: string | undefined) {
   const livemodeQuery = useStripeLivemode();
-  return useQuery({
-    // Same reasoning as useClubStripeAccount's key + queryFn above.
+  const query = useQuery({
     queryKey: ['club-stripe-payment-readiness', clubId, livemodeQuery.data ?? 'pending-livemode'],
     queryFn: () =>
       livemodeQuery.data !== undefined
         ? fetchClubStripePaymentReadinessForLivemode(clubId!, livemodeQuery.data)
         : fetchClubStripePaymentReadiness(clubId!),
-    enabled: !!clubId,
+    enabled: !!clubId && !livemodeQuery.isPending,
     ...cacheStrategies.moderate,
   });
+  return { ...query, isLoading: query.isLoading || (!!clubId && livemodeQuery.isLoading) };
 }
 
 /**

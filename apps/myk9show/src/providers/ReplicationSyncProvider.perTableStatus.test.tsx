@@ -202,4 +202,43 @@ describe('ReplicationSyncProvider per-table sync status (MYK9-2906)', () => {
       await pass;
     });
   });
+
+  it('leaves a table the device already holds to the end of the pass (MYK9-3883)', async () => {
+    let finishArmbands!: () => void;
+    mocks.armbands.sync
+      .mockReset()
+      .mockImplementation(
+        () => new Promise(resolve => (finishArmbands = () => resolve(ok('armbands'))))
+      );
+    mocks.entries.sync
+      .mockReset()
+      .mockImplementation(async () => ({ ...ok('entries'), since: 1_000 }));
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    render(
+      <QueryClientProvider client={client}>
+        <NetworkStatusTestProvider value={{ isOnline: true, quality: null }}>
+          <ReplicationSyncProvider autoSync={false} syncOnReconnect={false}>
+            <Probe />
+          </ReplicationSyncProvider>
+        </NetworkStatusTestProvider>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(latest).not.toBeNull());
+    const entriesKeys = () =>
+      invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === 'entries');
+
+    let pass: Promise<void> | undefined;
+    act(() => {
+      pass = latest!.triggerSync();
+    });
+    await waitFor(() => expect(latest!.status.tablesStatus.entries).toBe('success'));
+    expect(entriesKeys()).toHaveLength(0);
+
+    await act(async () => {
+      finishArmbands();
+      await pass;
+    });
+    expect(entriesKeys()).toHaveLength(1);
+  });
 });

@@ -12,7 +12,12 @@ import {
   useCreateTrainingGoalMutation,
   useUpdateTrainingGoalMutation,
 } from '@/hooks/queries/useTrainingDatabase';
-import type { TrainingJournalEntry, TrainingAssessment, TrainingGoal } from '@/types/training';
+import type {
+  TrainingJournalEntry,
+  TrainingAssessment,
+  TrainingDetails,
+  TrainingGoal,
+} from '@/types/training';
 import { TRAINING_SPORT } from './trainingElements';
 import { formatDateLocal } from '@/utils/dateLocal';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
@@ -43,6 +48,7 @@ interface EnhancedTrainingEntry {
   progress: 'excellent' | 'good' | 'fair' | 'needs_work';
   photos: string[];
   notes?: string;
+  details?: TrainingDetails | null;
 }
 
 const dbToEnhanced = (entry: TrainingJournalEntry): EnhancedTrainingEntry => ({
@@ -62,6 +68,7 @@ const dbToEnhanced = (entry: TrainingJournalEntry): EnhancedTrainingEntry => ({
     : 'good',
   photos: [],
   notes: entry.notes ?? '',
+  details: entry.details ?? null,
 });
 
 interface TrainingSectionProps {
@@ -90,6 +97,7 @@ export default function TrainingSection({ dogId, readOnly = false }: TrainingSec
     skills?: string[];
     duration?: number;
     progress?: string;
+    details?: TrainingDetails | null;
   }) => {
     if (!user) return;
     createMutation.mutate({
@@ -105,6 +113,7 @@ export default function TrainingSection({ dogId, readOnly = false }: TrainingSec
       linked_result_id: null,
       notes: entry.notes ?? null,
       goals: entry.skills ?? [],
+      details: entry.details ?? null,
     });
   };
 
@@ -121,6 +130,10 @@ export default function TrainingSection({ dogId, readOnly = false }: TrainingSec
           ? { assessment: progressToAssessment[entry.progress] ?? null }
           : {}),
         ...(entry.notes !== undefined ? { notes: entry.notes ?? null } : {}),
+        // null only clears details the entry already had.
+        ...(entry.details || enhancedEntries.find(e => e.id === id)?.details
+          ? { details: entry.details ?? null }
+          : {}),
       },
     });
   };

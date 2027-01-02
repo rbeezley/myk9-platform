@@ -2,6 +2,22 @@
 
 export type TrainingAssessment = 'breakthrough' | 'solid' | 'needs_work' | 'regression';
 
+/** One scent search, as the handler recorded it. Other sports will add their own fields. */
+export interface TrainingDetails {
+  /** 0 is a blank search. */
+  hides?: number | undefined;
+  found?: number | undefined;
+  falseAlerts?: number | undefined;
+  odor?: string | undefined;
+  /** How long the hide sat before the search. */
+  hideAge?: string | undefined;
+  weather?: string | undefined;
+  /** The handler did not know where the hides were. */
+  blind?: boolean | undefined;
+  distractions?: string[] | undefined;
+  difficulty?: number | undefined;
+}
+
 export interface TrainingJournalEntry {
   id: string;
   dog_id: string;
@@ -16,6 +32,7 @@ export interface TrainingJournalEntry {
   linked_result_id: string | null;
   notes: string | null;
   goals: string[];
+  details?: TrainingDetails | null;
   created_at: string;
   updated_at: string;
 }

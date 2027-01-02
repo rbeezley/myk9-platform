@@ -71,6 +71,25 @@ $$;
 
 REVOKE ALL ON FUNCTION private.caller_may_enter_dog(uuid, uuid) FROM PUBLIC, anon, authenticated;
 
+-- Notes whether the row is being written directly by a client, not by a SECURITY DEFINER
+-- function on its behalf. SECURITY INVOKER on purpose: current_user is the writer.
+CREATE OR REPLACE FUNCTION private.note_dog_reach_direct_write()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $$
+BEGIN
+  PERFORM pg_catalog.set_config(
+    'myk9.dog_reach_direct_write',
+    CASE WHEN current_user IN ('authenticated', 'anon') THEN 'on' ELSE 'off' END,
+    true
+  );
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.note_dog_reach_direct_write() FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION private.refuse_unreachable_entry_dog()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -79,7 +98,12 @@ SET search_path TO ''
 AS $$
 DECLARE
   v_show_id uuid;
+  v_direct boolean := current_setting('myk9.dog_reach_direct_write', true) = 'on';
 BEGIN
+  IF NEW.dog_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
   -- Each table is read in its own branch: plpgsql resolves every NEW field an expression
   -- names, so one table's column may not appear in a shared condition.
   IF TG_TABLE_NAME = 'waitlist_entries' THEN
@@ -99,20 +123,14 @@ BEGIN
     v_show_id := NEW.show_id;
   END IF;
 
-  IF NEW.dog_id IS NULL THEN
+  -- A direct client write the caller may not make at all is refused by grants or RLS, which
+  -- run after BEFORE triggers. Leave that refusal to them, so the answer says nothing about the
+  -- dog. Clients never write wait-list rows or draw requests directly; a direct entry write
+  -- needs a show the caller manages (entries_insert). An UPDATE needs no such step: RLS hides
+  -- the row from a non-manager before it is read.
+  IF v_direct AND TG_OP = 'INSERT'
+     AND (TG_TABLE_NAME <> 'entries' OR NOT public.can_manage_show(v_show_id)) THEN
     RETURN NEW;
-  END IF;
-
-  IF TG_TABLE_NAME = 'entries' THEN
-    -- A direct write by someone who cannot manage the show is refused by RLS (entries_insert /
-    -- entries_update), which runs after BEFORE triggers; leave that refusal to it. This function
-    -- runs as its owner, so the caller's role comes from trg_entries_00_direct_write_gate, which
-    -- fires just before this trigger for every row.
-    -- (An UPDATE needs no such step: RLS hides the row from a non-manager before it is read.)
-    IF TG_OP = 'INSERT' AND current_setting('myk9.entries_direct_write', true) = 'on'
-       AND NOT public.can_manage_show(v_show_id) THEN
-      RETURN NEW;
-    END IF;
   END IF;
 
   -- BEFORE INSERT also fires for an upsert of an existing entry (an offline resend), which
@@ -137,22 +155,28 @@ $$;
 
 REVOKE ALL ON FUNCTION private.refuse_unreachable_entry_dog() FROM PUBLIC, anon, authenticated;
 
--- On entries this sorts right after trg_entries_00_direct_write_gate (BEFORE triggers fire in
--- name order), which it reads.
-DROP TRIGGER IF EXISTS trg_entries_01_refuse_unreachable_dog ON public.entries;
-CREATE TRIGGER trg_entries_01_refuse_unreachable_dog
-  BEFORE INSERT OR UPDATE OF dog_id, show_id ON public.entries
-  FOR EACH ROW EXECUTE FUNCTION private.refuse_unreachable_entry_dog();
-
-DROP TRIGGER IF EXISTS a_01_refuse_unreachable_entry_dog ON public.waitlist_entries;
-CREATE TRIGGER a_01_refuse_unreachable_entry_dog
-  BEFORE INSERT OR UPDATE OF dog_id, class_id ON public.waitlist_entries
-  FOR EACH ROW EXECUTE FUNCTION private.refuse_unreachable_entry_dog();
-
-DROP TRIGGER IF EXISTS a_01_refuse_unreachable_entry_dog ON public.entry_draw_requests;
-CREATE TRIGGER a_01_refuse_unreachable_entry_dog
-  BEFORE INSERT OR UPDATE OF dog_id, show_id ON public.entry_draw_requests
-  FOR EACH ROW EXECUTE FUNCTION private.refuse_unreachable_entry_dog();
+-- BEFORE triggers fire in name order: a_01 notes the writer, a_02 reads it. Both sort right
+-- after a_00_map_merged_person and before any trigger with side effects.
+DO $$
+DECLARE
+  t record;
+BEGIN
+  FOR t IN SELECT * FROM (VALUES
+    ('entries', 'dog_id, show_id'),
+    ('waitlist_entries', 'dog_id, class_id'),
+    ('entry_draw_requests', 'dog_id, show_id')
+  ) AS v(tbl, cols) LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS a_01_note_dog_reach_direct_write ON public.%I', t.tbl);
+    EXECUTE format('CREATE TRIGGER a_01_note_dog_reach_direct_write BEFORE INSERT OR UPDATE OF %s '
+                   'ON public.%I FOR EACH ROW EXECUTE FUNCTION private.note_dog_reach_direct_write()',
+                   t.cols, t.tbl);
+    EXECUTE format('DROP TRIGGER IF EXISTS a_02_refuse_unreachable_dog ON public.%I', t.tbl);
+    EXECUTE format('CREATE TRIGGER a_02_refuse_unreachable_dog BEFORE INSERT OR UPDATE OF %s '
+                   'ON public.%I FOR EACH ROW EXECUTE FUNCTION private.refuse_unreachable_entry_dog()',
+                   t.cols, t.tbl);
+  END LOOP;
+END;
+$$;
 
 -- record_entry_agreement: a paper form may be recorded only for a dog the staff member can
 -- enter at this show. Unchanged otherwise (20261231021300_myk9_3832).

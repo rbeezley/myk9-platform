@@ -125,6 +125,20 @@ EXCEPTION WHEN insufficient_privilege THEN
 END;
 $$;
 
+-- Refused, but not by the reach rule: a caller who may not write the row at all learns nothing
+-- about the dog from the refusal.
+CREATE FUNCTION pg_temp.refused_plainly(p_sql text) RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE p_sql;
+  RETURN false;
+EXCEPTION WHEN insufficient_privilege THEN
+  IF SQLERRM LIKE 'You can''t enter this dog%' THEN
+    RAISE EXCEPTION 'FAIL the reach rule answered a caller who may not write the row';
+  END IF;
+  RETURN true;
+END;
+$$;
+
 -- Runs a statement the way a SECURITY DEFINER RPC does for a signed-in client: as the table
 -- owner, with the session still on the authenticated role.
 CREATE FUNCTION pg_temp.as_rpc(p_sql text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER AS $$
@@ -205,6 +219,11 @@ BEGIN
   IF pg_temp.refused(
        'UPDATE public.entries SET class_id = ''' || novice_i || ''' WHERE id = ''00000000-0000-0000-0000-000003918202''') THEN
     RAISE EXCEPTION 'FAIL founder cannot move her own entry to another class';
+  END IF;
+  -- The move must have changed the row, not quietly touched none.
+  IF NOT EXISTS (SELECT 1 FROM public.entries
+                 WHERE id = '00000000-0000-0000-0000-000003918202' AND class_id = novice_i::uuid) THEN
+    RAISE EXCEPTION 'FAIL founder''s class move changed nothing';
   END IF;
 
   ------------------------------------------------------------------ approved club
@@ -297,6 +316,22 @@ BEGIN
   END IF;
   IF NOT pg_temp.refused_reach(format(enter, '00000000-0000-0000-0000-000003918e09', there_class, there_show, there_trial)) THEN
     RAISE EXCEPTION 'FAIL the founder entered a dog whose right to edit had ended';
+  END IF;
+  RESET ROLE;
+
+  -- Direct writes the caller may not make at all are refused by grants or RLS, never by the
+  -- reach rule, so the answer says nothing about the dog. The founder may not write wait-list
+  -- rows directly; an exhibitor may not write entries directly at a show she does not manage.
+  SET LOCAL ROLE authenticated;
+  IF NOT pg_temp.refused_plainly(format(
+       'INSERT INTO public.waitlist_entries (class_id, dog_id, position, joined_via) VALUES (%L, %L, 9, ''mail_in'')',
+       here_class, theirs)) THEN
+    RAISE EXCEPTION 'FAIL a direct wait-list write was accepted';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003918a03', true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', '00000000-0000-0000-0000-000003918a03', 'role', 'authenticated')::text, true);
+  IF NOT pg_temp.refused_plainly(format(enter, '00000000-0000-0000-0000-000003918e04', here_class, here_show, here_trial)) THEN
+    RAISE EXCEPTION 'FAIL an exhibitor entered a dog directly at a show she does not manage';
   END IF;
   RESET ROLE;
 

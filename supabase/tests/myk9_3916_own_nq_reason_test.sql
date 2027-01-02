@@ -1,5 +1,5 @@
--- MYK9-3916: a posted NQ reason reaches the dog's own people and show staff through both
--- result views. Another exhibitor never reads it, and nothing shows before posting.
+-- MYK9-3916: a posted NQ reason reaches the dog's owner, co-owner, handler and show staff
+-- through both result views. Another exhibitor never reads it, even on public results, and nothing shows before posting.
 begin;
 
 insert into public.clubs (id, name)
@@ -14,12 +14,14 @@ insert into public.classes (id, trial_id, name, status)
 values ('00000000-0000-0000-0000-000000391604', '00000000-0000-0000-0000-000000391603',
   'Container Novice', 'upcoming');
 
--- An exhibitor (owner of the dogs) and a club-scoped secretary.
+-- An owner of the dogs, a club-scoped secretary, another exhibitor, a co-owner and a handler.
 insert into public.people (id, first_name, last_name, email, auth_user_id)
 values
   ('00000000-0000-0000-0000-000000391611', 'MYK9-3916', 'Owner', 'myk9-3916-owner@example.test', null),
   ('00000000-0000-0000-0000-000000391612', 'MYK9-3916', 'Secretary', 'myk9-3916-secretary@example.test', null),
-  ('00000000-0000-0000-0000-000000391613', 'MYK9-3916', 'Fellow', 'myk9-3916-fellow@example.test', null);
+  ('00000000-0000-0000-0000-000000391613', 'MYK9-3916', 'Fellow', 'myk9-3916-fellow@example.test', null),
+  ('00000000-0000-0000-0000-000000391614', 'MYK9-3916', 'CoOwner', 'myk9-3916-coowner@example.test', null),
+  ('00000000-0000-0000-0000-000000391615', 'MYK9-3916', 'Handler', 'myk9-3916-handler@example.test', null);
 insert into auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
@@ -31,12 +33,18 @@ values
   ('00000000-0000-0000-0000-000000391692', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', 'myk9-3916-secretary@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000000391693', '00000000-0000-0000-0000-000000000000',
-   'authenticated', 'authenticated', 'myk9-3916-fellow@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
+   'authenticated', 'authenticated', 'myk9-3916-fellow@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-000000391694', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-3916-coowner@example.test', '', now(), now(), now(), '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-000000391695', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-3916-handler@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
 update public.people
    set auth_user_id = case email
      when 'myk9-3916-owner@example.test' then '00000000-0000-0000-0000-000000391691'::uuid
      when 'myk9-3916-secretary@example.test' then '00000000-0000-0000-0000-000000391692'::uuid
      when 'myk9-3916-fellow@example.test' then '00000000-0000-0000-0000-000000391693'::uuid
+     when 'myk9-3916-coowner@example.test' then '00000000-0000-0000-0000-000000391694'::uuid
+     when 'myk9-3916-handler@example.test' then '00000000-0000-0000-0000-000000391695'::uuid
    end
  where email like 'myk9-3916-%@example.test';
 insert into public.user_roles (user_id, role_id, is_active, granted_by, auth_user_id, club_id)
@@ -83,12 +91,14 @@ begin
 end;
 $$;
 
--- Entry 1 is the owner's NQ, entry 2 another exhibitor's, entry 3 the owner's excusal.
+-- Entry 1 is the owner's NQ, entry 2 another exhibitor's, entry 3 the owner's excusal,
+-- entry 4 an NQ whose owner, co-owner and handler are three different people.
 do $$
 declare
   v_own uuid := pg_temp.new_entry(1, 'confirmed');
   v_other uuid;
   v_excused uuid := pg_temp.new_entry(3, 'confirmed');
+  v_shared uuid;
 begin
   update public.dogs set owner_id = '00000000-0000-0000-0000-000000391613'
    where id = pg_temp.dog_id(2);
@@ -98,6 +108,13 @@ begin
   update public.entries
      set is_scored = true, result_status = 'nq', disqualification_reason = 'Incorrect Call'
    where id in (v_own, v_other);
+  update public.dogs set co_owner_id = '00000000-0000-0000-0000-000000391614'
+   where id = pg_temp.dog_id(4);
+  v_shared := pg_temp.new_entry(4, 'confirmed');
+  update public.entries
+     set handler_id = '00000000-0000-0000-0000-000000391615',
+         is_scored = true, result_status = 'nq', disqualification_reason = 'Handler Error'
+   where id = v_shared;
   update public.entries
      set is_scored = true, result_status = 'excused', disqualification_reason = 'Dog left ring'
    where id = v_excused;
@@ -122,11 +139,35 @@ begin
 end;
 $$;
 
+-- A public result: the other exhibitor reads the NQ itself, through both views, never why.
+create function pg_temp.expect_nq_without_reason(p_label text, p_auth text, p_entry integer)
+returns void language plpgsql as $$
+declare
+  v_seen bigint;
+begin
+  perform pg_temp.act_as(p_auth);
+  select count(*) into v_seen from (
+    select result_status, disqualification_reason, results_private
+      from public.view_authenticated_entry_results where id = pg_temp.entry_id(p_entry)
+    union all
+    select result_status, disqualification_reason, results_private
+      from public.view_authenticated_entry_results_replication where id = pg_temp.entry_id(p_entry)
+  ) v
+  where v.result_status = 'nq' and v.disqualification_reason is null and v.results_private is false;
+  reset role;
+  if v_seen <> 2 then
+    raise exception 'FAIL %: % of 2 views show a public NQ with no reason', p_label, v_seen;
+  end if;
+end;
+$$;
+
 do $$
 declare
   v_owner text := '00000000-0000-0000-0000-000000391691';
   v_secretary text := '00000000-0000-0000-0000-000000391692';
   v_fellow text := '00000000-0000-0000-0000-000000391693';
+  v_coowner text := '00000000-0000-0000-0000-000000391694';
+  v_handler text := '00000000-0000-0000-0000-000000391695';
 begin
   perform pg_temp.expect_reason('owner before posting', v_owner, 1, null);
   perform pg_temp.expect_reason('secretary before posting', v_secretary, 1, 'Incorrect Call');
@@ -139,6 +180,14 @@ begin
   perform pg_temp.expect_reason('fellow exhibitor', v_fellow, 1, null);
   perform pg_temp.expect_reason('owner, excusal', v_owner, 3, null);
   perform pg_temp.expect_reason('secretary, excusal', v_secretary, 3, 'Dog left ring');
+  perform pg_temp.expect_reason('co-owner', v_coowner, 4, 'Handler Error');
+  perform pg_temp.expect_reason('handler', v_handler, 4, 'Handler Error');
+  perform pg_temp.expect_reason('owner of the shared dog', v_owner, 4, 'Handler Error');
+
+  -- Results go public only when every tied person has opted in.
+  update public.exhibitor_profiles set results_public = true
+   where auth_user_id = v_fellow::uuid;
+  perform pg_temp.expect_nq_without_reason('another exhibitor, public result', v_owner, 2);
 
   raise notice 'PASS the NQ reason reaches staff and the dog''s own people only';
 end;

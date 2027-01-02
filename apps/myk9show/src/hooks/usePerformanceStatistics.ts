@@ -58,7 +58,7 @@ export function usePerformanceStatistics(
     isLoading,
     isError,
     refetch,
-    judgesFailed: judges.isError,
+    judgeStatus: judges.status,
     retryJudges: () => void judges.refetch(),
   };
 }

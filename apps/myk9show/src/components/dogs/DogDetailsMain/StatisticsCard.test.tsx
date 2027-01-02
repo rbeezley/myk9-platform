@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { computePerformanceStats } from '@/services/performanceStatsEngine';
 import type { PostedExhibitorResult } from '@/hooks/queries/releasedExhibitorResults';
+import { judgeLabel } from '@/components/dogs/DogDetails/Statistics/charts';
 import StatisticsCard from './StatisticsCard';
 
 const mockStats = vi.hoisted(() => vi.fn());
@@ -68,7 +69,9 @@ describe('judge breakdown (MYK9-3910)', () => {
     );
     expect(stats.byJudge.map(j => [j.judge, j.breakdown.total])).toEqual([
       ['Pat Donovan', 1],
-      ['Pat Donovan (2)', 1],
+      ['Pat Donovan', 1],
     ]);
+    const labels = stats.byJudge.map(j => judgeLabel('Patricia Donovan-Smith', j.namesake));
+    expect(new Set(labels).size).toBe(2);
   });
 });

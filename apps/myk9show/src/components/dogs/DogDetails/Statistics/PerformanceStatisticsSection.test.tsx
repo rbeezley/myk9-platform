@@ -19,7 +19,7 @@ function mockStats(overrides: Partial<ReturnType<typeof usePerformanceStatistics
     isError: false,
     unreleasedCount: 0,
     refetch: vi.fn(),
-    judgesFailed: false,
+    judgeStatus: 'ready',
     retryJudges: vi.fn(),
     ...overrides,
   });
@@ -66,12 +66,21 @@ function makeStats(overrides: Partial<PerformanceStats> = {}): PerformanceStats 
 describe('PerformanceStatisticsSection', () => {
   it('says so, with a retry, when judge names could not be read (MYK9-3910)', () => {
     const retryJudges = vi.fn();
-    mockStats({ stats: makeStats(), judgesFailed: true, retryJudges });
+    mockStats({ stats: makeStats(), judgeStatus: 'unavailable', retryJudges });
     render(<PerformanceStatisticsSection dogId="dog-1" />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(/couldn.?t load judge names/i);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retryJudges).toHaveBeenCalled();
+  });
+
+  it('holds the chart by judge back while names are loading', () => {
+    const stats = makeStats({
+      byJudge: [{ judge: 'Hand Added', namesake: 1, breakdown: emptyOverall }],
+    });
+    mockStats({ stats, judgeStatus: 'loading' });
+    render(<PerformanceStatisticsSection dogId="dog-1" />);
+    expect(screen.queryByText('Q Rate by Judge')).not.toBeInTheDocument();
   });
 
   it('shows a loading state', () => {

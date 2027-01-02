@@ -5,14 +5,20 @@ import { cacheStrategies } from '@/lib/queryClient';
 import type { ResultJudge } from '@/services/performanceStatsEngine';
 
 /**
+ * `ready` is the only state whose judges may be charted: anything less would
+ * show part of the runs as all of them. `unavailable` is a failed or offline read.
+ */
+export type ResultJudgesStatus = 'ready' | 'loading' | 'unavailable';
+
+/**
  * Confirmed judge by class id for the shows given, through the public
  * `get_show_judges` path (the result view names no judge). A class with no
  * confirmed judge is absent. A show that could not be read is an error, never
- * "no judge": a partial answer would chart part of the runs as all of them.
+ * "no judge".
  */
 export function useResultJudgeNames(showIds: readonly string[]) {
   const key = useMemo(() => [...new Set(showIds)].sort(), [showIds]);
-  const { data, isError, refetch } = useQuery({
+  const { data, isError, fetchStatus, refetch } = useQuery({
     queryKey: ['result-judges', key],
     queryFn: async () => {
       const byShow = await fetchShowsJudgeNameParts(key);
@@ -31,6 +37,12 @@ export function useResultJudgeNames(showIds: readonly string[]) {
     ...cacheStrategies.moderate,
   });
   const judgeByClass = useMemo(() => (data ? new Map(data) : undefined), [data]);
-  // A failed refresh keeps the names already read.
-  return { judgeByClass, isError: isError && !data, refetch };
+  // Names already read stay good through a failed or paused refresh.
+  const status: ResultJudgesStatus =
+    data || key.length === 0
+      ? 'ready'
+      : isError || fetchStatus === 'paused'
+        ? 'unavailable'
+        : 'loading';
+  return { judgeByClass, status, refetch };
 }

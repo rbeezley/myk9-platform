@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 import { useResultJudgeNames } from './useResultJudgeNames';
 
@@ -33,13 +33,23 @@ describe('useResultJudgeNames (MYK9-3910)', () => {
     await waitFor(() =>
       expect(result.current.judgeByClass?.get('c1')).toEqual({ id: 'p1', name: 'Pat Donovan' })
     );
-    expect(result.current.isError).toBe(false);
+    expect(result.current.status).toBe('ready');
   });
 
   it('is an error, not a partial answer, when a show could not be read', async () => {
     read.mockResolvedValue(new Map([['s1', judged]]));
     const { result } = hook();
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.status).toBe('loading');
+    await waitFor(() => expect(result.current.status).toBe('unavailable'));
     expect(result.current.judgeByClass).toBeUndefined();
+  });
+
+  it('is unavailable, not loading, while the read is paused offline', () => {
+    onlineManager.setOnline(false);
+    try {
+      expect(hook().result.current.status).toBe('unavailable');
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

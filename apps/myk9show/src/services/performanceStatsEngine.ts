@@ -59,6 +59,8 @@ export interface LevelStats {
 
 export interface JudgeStats {
   judge: string;
+  /** 1 for the first judge of this name, 2 for a namesake, and so on. */
+  namesake: number;
   breakdown: StatusBreakdown;
 }
 
@@ -203,7 +205,8 @@ function computeByJudge(results: NormalizedResult[]): JudgeStats[] {
       const nth = (seen.get(group.name) ?? 0) + 1;
       seen.set(group.name, nth);
       return {
-        judge: nth === 1 ? group.name : `${group.name} (${nth})`,
+        judge: group.name,
+        namesake: nth,
         breakdown: computeBreakdown(group.results),
       };
     });

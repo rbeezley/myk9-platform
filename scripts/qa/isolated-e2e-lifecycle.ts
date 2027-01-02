@@ -35,7 +35,8 @@ SELECT
   (SELECT count(*) FROM public.classes c JOIN public.trials t ON t.id = c.trial_id WHERE t.show_id = '${DEMO_SHOW_ID}'),
   (SELECT count(*) FROM public.judge_assignments ja JOIN public.classes c ON c.id = ja.class_id JOIN public.trials t ON t.id = c.trial_id WHERE t.show_id = '${DEMO_SHOW_ID}'),
   (SELECT count(*) FROM public.user_roles ur JOIN public.roles r ON r.id = ur.role_id WHERE ur.is_active AND r.name IN ('secretary', 'club_admin', 'judge', 'steward', 'chairman')),
-  (SELECT count(*) FROM public.entries WHERE show_id = '${DEMO_SHOW_ID}');
+  (SELECT count(*) FROM public.entries WHERE show_id = '${DEMO_SHOW_ID}'),
+  (SELECT count(*) FROM public.dogs d JOIN public.people p ON p.id = d.owner_id WHERE d.id::text LIKE 'a1090000-%' AND lower(p.email) = 'exhibitor@myk9t.com');
 `;
 
 // MYK9-1331: the seeds must leave nothing cron-waitlist-expiration can turn into
@@ -280,14 +281,20 @@ export function seedsLoadFixture(env: NodeJS.ProcessEnv): boolean {
   return env.MYK9_E2E_LOAD_FIXTURE !== 'false';
 }
 
-/** Whether the post-seed counts ("show|classes|assignments|roles|entries") are the fixture's. */
+/**
+ * Whether the post-seed counts ("show|classes|assignments|roles|entries|demo-owned load dogs")
+ * are the fixture's.
+ */
 export function postSeedCountsOk(output: string, withLoadFixture: boolean): boolean {
-  const [showCount, classCount, assignmentCount, roleGrantCount, entryCount] = output.split('|');
+  const [showCount, classCount, assignmentCount, roleGrantCount, entryCount, demoOwnedLoadDogs] =
+    output.split('|');
   if (
     showCount !== '1' ||
     Number(classCount) <= 0 ||
     Number(assignmentCount) <= 0 ||
-    Number(roleGrantCount) <= 0
+    Number(roleGrantCount) <= 0 ||
+    // MYK9-3922: the demo exhibitor owns no load dog.
+    demoOwnedLoadDogs !== '0'
   ) {
     return false;
   }
@@ -315,7 +322,7 @@ function runPostSeedAssertions(local: LocalSupabaseEnvironment, env: NodeJS.Proc
       ? `${LOAD_SHOW_ENTRY_COUNT} entries`
       : `the demo seed's own entries (fewer than ${LOAD_SHOW_ENTRY_COUNT})`;
     throw new Error(
-      `Post-seed fixture verification failed for MYK9-109: expected show/classes/assignments/roles and ${entries}; received ${output}`
+      `Post-seed fixture verification failed for MYK9-109: expected show/classes/assignments/roles and ${entries}, and no load dog owned by the demo exhibitor; received ${output}`
     );
   }
 }
@@ -373,6 +380,12 @@ export function resetAndSeed(
   // stays lean. This local, throwaway database keeps the full fixture the
   // isolated suite has always run against (asserted below).
   if (seedsLoadFixture(jobEnv)) {
+    runCommand(
+      'Load dog owner seed',
+      'psql',
+      [local.dbUrl, '-v', 'ON_ERROR_STOP=1', '-f', 'supabase/seed-isolated-e2e-load-owners.sql'],
+      jobEnv
+    );
     runCommand(
       'Load fixture seed',
       'psql',

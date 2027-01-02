@@ -5,6 +5,9 @@ import { RichTextEditor } from './RichTextEditor';
 import type { TrainingEntry } from './EnhancedTrainingJournal';
 import { progressLabels } from './TrainingJournal.constants';
 import { TRAINING_ELEMENTS } from './trainingElements';
+import { cleanDetails, toggled } from './trainingDetails';
+import { ToggleChips } from './ToggleChips';
+import { TrainingSearchDetailsFields } from './TrainingSearchDetailsFields';
 import { formatDateLocal, getTodayLocal, parseLocalDateString } from '@/utils/dateLocal';
 
 interface TrainingEntryFormProps {
@@ -30,25 +33,18 @@ export function TrainingEntryForm({
     progress: entry?.progress || 'good',
     photos: entry?.photos || [],
     notes: entry?.notes || '',
+    details: entry?.details ?? {},
   });
 
   // Keep any element an older entry carries that is not in the list, so editing never drops it.
   const elementChoices = [...new Set([...TRAINING_ELEMENTS, ...(entry?.skills ?? []), 'Other'])];
-
-  const toggleElement = (element: string) =>
-    setFormData(prev => ({
-      ...prev,
-      skills: prev.skills.includes(element)
-        ? prev.skills.filter(skill => skill !== element)
-        : [...prev.skills, element],
-    }));
 
   // The button submits outside a <form>, so the date input's `max` is not enforced for typed dates.
   const isFutureDate = formatDateLocal(formData.date) > getTodayLocal();
 
   const handleSubmit = () => {
     if (isFutureDate) return;
-    onSubmit(formData as Omit<TrainingEntry, 'id'>);
+    onSubmit({ ...formData, details: cleanDetails(formData.details) } as Omit<TrainingEntry, 'id'>);
     onCancel();
   };
 
@@ -56,20 +52,13 @@ export function TrainingEntryForm({
     <div className="space-y-6">
       <fieldset>
         <legend className="block text-sm font-medium mb-2">What did you work on?</legend>
-        <div className="flex flex-wrap gap-2">
-          {elementChoices.map(element => (
-            <Button
-              key={element}
-              type="button"
-              variant={formData.skills.includes(element) ? 'default' : 'outline'}
-              aria-pressed={formData.skills.includes(element)}
-              onClick={() => toggleElement(element)}
-              className="min-h-11 rounded-full"
-            >
-              {element}
-            </Button>
-          ))}
-        </div>
+        <ToggleChips
+          choices={elementChoices}
+          selected={formData.skills}
+          onToggle={element =>
+            setFormData(prev => ({ ...prev, skills: toggled(prev.skills, element) }))
+          }
+        />
       </fieldset>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -153,6 +142,11 @@ export function TrainingEntryForm({
           </select>
         </div>
       </div>
+
+      <TrainingSearchDetailsFields
+        value={formData.details}
+        onChange={details => setFormData(prev => ({ ...prev, details }))}
+      />
 
       <div>
         <label className="block text-sm font-medium mb-2">Training Notes</label>

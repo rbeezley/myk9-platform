@@ -11736,6 +11736,7 @@ export type Database = {
           content: string | null
           created_at: string
           date: string
+          details: Json | null
           dog_id: string
           duration_minutes: number | null
           goals: string[] | null
@@ -11754,6 +11755,7 @@ export type Database = {
           content?: string | null
           created_at?: string
           date?: string
+          details?: Json | null
           dog_id: string
           duration_minutes?: number | null
           goals?: string[] | null
@@ -11771,6 +11773,7 @@ export type Database = {
           content?: string | null
           created_at?: string
           date?: string
+          details?: Json | null
           dog_id?: string
           duration_minutes?: number | null
           goals?: string[] | null

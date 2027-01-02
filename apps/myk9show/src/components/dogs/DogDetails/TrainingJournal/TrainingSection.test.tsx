@@ -133,3 +133,39 @@ describe('TrainingSection suggestions', () => {
     suggestionsMock.mockReturnValue([]);
   });
 });
+
+describe('TrainingSection search details', () => {
+  const open = () => {
+    render(<TrainingSection dogId="dog-1" />);
+    fireEvent.click(screen.getByRole('button', { name: /new training session/i }));
+    fireEvent.change(screen.getByLabelText(/session title/i), { target: { value: 'Blank' } });
+  };
+
+  it('saves only the details filled in, keeping a zero', () => {
+    open();
+    fireEvent.change(screen.getByLabelText('Hides (0 = blank)'), { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('False alerts'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Food' }));
+    fireEvent.click(screen.getByRole('button', { name: /add entry/i }));
+
+    expect(createMock.mock.calls[0]![0].details).toEqual({
+      hides: 0,
+      falseAlerts: 1,
+      distractions: ['Food'],
+    });
+  });
+
+  it('saves no details for a plain session', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /add entry/i }));
+
+    expect(createMock.mock.calls[0]![0].details).toBeNull();
+  });
+
+  it('shows saved details on the entry', () => {
+    entriesRef.current = [{ ...saved, details: { hides: 2, blind: true } }];
+    render(<TrainingSection dogId="dog-1" />);
+
+    expect(screen.getByText('2 hides · Blind')).toBeInTheDocument();
+  });
+});

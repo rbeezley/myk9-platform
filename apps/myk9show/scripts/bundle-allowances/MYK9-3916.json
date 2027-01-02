@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3916",
+  "kb": 4,
+  "reason": "Showing the judge's non-qualifying reason in past results and suggestions is new code; the local build measured 0.6 KB over the ceiling."
+}

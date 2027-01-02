@@ -159,6 +159,34 @@ describe('SignInPauseNotice', () => {
     );
   });
 
+  it('does not claim sign-ins are back after a partial lift while the brake is on', async () => {
+    const info = vi.spyOn(notifications, 'info');
+    invoke.mockResolvedValueOnce(
+      reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 2, brakeActive: true })
+    );
+    invoke.mockResolvedValueOnce(
+      reply({
+        paused: true,
+        retryAfterSeconds: 300,
+        liftsLeft: 1,
+        brakeActive: true,
+        result: 'lifted',
+      })
+    );
+
+    render(<SignInPauseNotice showId="show-1" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Allow sign-ins again' }));
+
+    await waitFor(() =>
+      expect(info).toHaveBeenCalledWith(
+        'That pause is lifted. Some codes still work only on connections your show staff have already used.'
+      )
+    );
+    expect(info).not.toHaveBeenCalledWith(
+      'Some sign-ins are allowed again. The rest end their wait on their own.'
+    );
+  });
+
   it('offers no button when no lifts are available', async () => {
     invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 0 }));
 

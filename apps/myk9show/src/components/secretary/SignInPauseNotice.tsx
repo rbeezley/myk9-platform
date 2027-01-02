@@ -72,13 +72,13 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
         return;
       }
       setStatus(next);
-      if (next.result === 'lifted' && next.paused) {
-        notifications.info(
-          'Some sign-ins are allowed again. The rest end their wait on their own.'
-        );
-      } else if (next.result === 'lifted' && (next.brakeOn || next.brakeActive)) {
+      if (next.result === 'lifted' && (next.brakeOn || next.brakeActive)) {
         notifications.info(
           'That pause is lifted. Some codes still work only on connections your show staff have already used.'
+        );
+      } else if (next.result === 'lifted' && next.paused) {
+        notifications.info(
+          'Some sign-ins are allowed again. The rest end their wait on their own.'
         );
       } else if (next.result === 'lifted') {
         notifications.success(

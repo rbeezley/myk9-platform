@@ -135,65 +135,103 @@ BEGIN
 END
 $$;
 
--- The secretary sees the brake and can open their own network for the show.
+-- The secretary sees the brake and can open their own network for the show. The MYK9-3439
+-- pause status and lift are separate and unchanged.
 DO $$
 DECLARE
   v_show constant uuid := '00000000-0000-0000-0000-000000391731';
   v_user constant uuid := '00000000-0000-0000-0000-000000391721';
-  v_status record;
+  v_brake record;
+  v_pause record;
 BEGIN
   PERFORM pg_temp.spread('a', 300, interval '2 hours');
 
-  SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'net-sec');
-  IF NOT v_status.paused OR NOT v_status.brake_on OR v_status.lifts_left <> 3 THEN
-    RAISE EXCEPTION 'FAIL MYK9-3917: secretary should see the brake with 3 lifts, got %', v_status;
+  SELECT * INTO v_brake FROM public.passcode_brake_status(v_show, 'net-sec');
+  IF NOT v_brake.brake_on OR NOT v_brake.can_open OR v_brake.retry_after_seconds < 3600 THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: secretary should see the brake and be able to open, got %',
+      v_brake;
   END IF;
+  SELECT * INTO v_pause FROM public.passcode_pause_status(v_show, 'net-sec');
+  IF v_pause.paused OR v_pause.lifts_left <> 3 THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: the brake is not a network pause, got %', v_pause;
+  END IF;
+  PERFORM pg_temp.expect('lift does not open',
+    public.lift_passcode_pause(v_show, 'net-sec', v_user), 'not_paused');
   PERFORM pg_temp.expect('before opening', pg_temp.try_code('a3917', 'net-sec'), 'blocked:platform');
 
-  PERFORM pg_temp.expect('open', public.lift_passcode_pause(v_show, 'net-sec', v_user), 'lifted');
+  PERFORM pg_temp.expect('open', public.open_passcode_connection(v_show, 'net-sec', v_user),
+    'opened');
   PERFORM pg_temp.expect('opened network', pg_temp.try_code('a3917', 'net-sec'), 'ok');
-  SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'net-sec');
-  IF v_status.paused OR v_status.brake_on OR v_status.lifts_left <> 2 THEN
-    RAISE EXCEPTION 'FAIL MYK9-3917: opening should use one lift and clear the pause, got %',
-      v_status;
+  SELECT * INTO v_brake FROM public.passcode_brake_status(v_show, 'net-sec');
+  IF v_brake.brake_on THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: an opened network is not braked, got %', v_brake;
+  END IF;
+  SELECT * INTO v_pause FROM public.passcode_pause_status(v_show, 'net-sec');
+  IF v_pause.lifts_left <> 2 THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: an opening uses one of the show''s lifts, got %', v_pause;
   END IF;
   PERFORM pg_temp.expect('nothing to open',
-    public.lift_passcode_pause(v_show, 'net-sec', v_user), 'not_paused');
+    public.open_passcode_connection(v_show, 'net-sec', v_user), 'not_needed');
   PERFORM pg_temp.expect('other networks still braked',
     pg_temp.try_code('a3917', 'net-other'), 'blocked:platform');
-  -- A network that cannot be opened is not offered, and the lift is not spent, even when
-  -- another of the show's networks is paused and liftable.
+
+  -- An opening never forgives anything, even with another of the show's networks paused.
   INSERT INTO public.login_attempts (ip_address, success, passcode_prefix, created_at)
   SELECT 'net-early-1', false, 'n', now() FROM generate_series(1, 30);
-  SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'unknown');
-  IF NOT v_status.brake_on OR v_status.lifts_left <> 0 THEN
-    RAISE EXCEPTION 'FAIL MYK9-3917: no address offers no opening, got %', v_status;
+  SELECT * INTO v_brake FROM public.passcode_brake_status(v_show, 'unknown');
+  IF NOT v_brake.brake_on OR v_brake.can_open THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: no address cannot be opened, got %', v_brake;
   END IF;
   PERFORM pg_temp.expect('no address cannot be opened',
-    public.lift_passcode_pause(v_show, 'unknown', v_user), 'limit_reached');
+    public.open_passcode_connection(v_show, 'unknown', v_user), 'limit_reached');
   PERFORM pg_temp.expect('other network untouched',
     (SELECT count(*)::text FROM public.login_attempts
       WHERE ip_address = 'net-early-1' AND cleared_at IS NOT NULL), '0');
+
+  -- A network with 3 lifts today cannot be opened.
   INSERT INTO public.login_attempts (ip_address, success, created_at, cleared_at)
   SELECT 'net-lifted', false, now() - interval '1 hour', now() - g * interval '1 minute'
     FROM generate_series(1, 3) AS g;
-  SELECT * INTO v_status FROM public.passcode_pause_status(v_show, 'net-lifted');
-  IF v_status.lifts_left <> 0 THEN
-    RAISE EXCEPTION 'FAIL MYK9-3917: a network with 3 lifts today cannot be opened, got %',
-      v_status;
-  END IF;
+  PERFORM pg_temp.expect('network out of lifts',
+    public.open_passcode_connection(v_show, 'net-lifted', v_user), 'limit_reached');
 
-  -- Opening a known network that ran out of wrong codes starts its count again, and forgives
-  -- nothing it would not have forgiven before.
+  -- Opening a network that ran out of wrong codes starts its count again, forgiving nothing.
   PERFORM pg_temp.expect('venue still braked', pg_temp.try_code('a3917', 'net-venue'),
     'blocked:platform');
-  PERFORM pg_temp.expect('open venue', public.lift_passcode_pause(v_show, 'net-venue', v_user),
-    'lifted');
+  PERFORM pg_temp.expect('open venue', public.open_passcode_connection(v_show, 'net-venue', v_user),
+    'opened');
   PERFORM pg_temp.expect('venue open again', pg_temp.try_code('a3917', 'net-venue'), 'ok');
   PERFORM pg_temp.expect('venue failures kept',
     (SELECT count(*)::text FROM public.login_attempts
       WHERE ip_address = 'net-venue' AND NOT success AND cleared_at IS NOT NULL), '0');
+
+  -- The show's third lift of the day is its last: no opening after it.
+  PERFORM pg_temp.expect('show lifts used up',
+    public.open_passcode_connection(v_show, 'net-third', v_user), 'opened');
+  PERFORM pg_temp.expect('fourth',
+    public.open_passcode_connection(v_show, 'net-fourth', v_user), 'limit_reached');
 END
 $$;
+
+-- Clients cannot call the new functions.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000000391721","role":"authenticated"}', true);
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.open_passcode_connection('00000000-0000-0000-0000-000000391731', 'net-x',
+      '00000000-0000-0000-0000-000000391721');
+    RAISE EXCEPTION 'FAIL MYK9-3917: clients must not call open_passcode_connection';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.passcode_brake_status('00000000-0000-0000-0000-000000391731', 'net-x');
+    RAISE EXCEPTION 'FAIL MYK9-3917: clients must not call passcode_brake_status';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$$;
+RESET ROLE;
 
 ROLLBACK;

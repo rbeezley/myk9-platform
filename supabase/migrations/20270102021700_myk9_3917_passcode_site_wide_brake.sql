@@ -9,9 +9,9 @@
 --   first 10 networks where an admin, judge or steward code was entered correctly, or a network
 --   the show's secretary opened with "Allow sign-ins on this connection"; and fewer than 20
 --   unforgiven wrong codes of its own in 24 hours, counted from its latest opening.
--- * Opening a network is a lift: it counts against the show's 3 a day and the network's 3 a day.
--- * The secretary's status and lift (MYK9-3439) now also cover the brake: while it is on and
---   their own connection is not known, the one action is opening that connection.
+-- * Opening a network counts as a lift: against the show's 3 a day and the network's 3 a day.
+-- * The secretary sees the brake beside the MYK9-3439 pause (whose status and lift are
+--   unchanged) and has a separate action that only opens their own connection.
 
 BEGIN;
 
@@ -102,7 +102,7 @@ AS $$
           AND s.success
           AND s.created_at > pg_catalog.now() - interval '48 hours'
           AND (
-            -- Opened by the show's secretary (lift_passcode_pause).
+            -- Opened by the show's secretary (open_passcode_connection).
             (s.passcode_prefix IS NULL AND s.cleared_by IS NOT NULL
                AND s.cleared_show_id = s.license_key)
             OR (
@@ -259,61 +259,41 @@ REVOKE ALL ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text) TO service_role;
 
--- Two modes. While the brake is on and the secretary's own network is not known, the status
--- is about opening that network: lifts_left counts only what an opening may use, 0 when it
--- cannot be opened (not identified, or 3 lifts on it today). Otherwise it is the MYK9-3439
--- status unchanged, with brake_on false.
-DROP FUNCTION IF EXISTS public.passcode_pause_status(uuid, text);
-
-CREATE FUNCTION public.passcode_pause_status(p_show_id uuid, p_network text)
-RETURNS TABLE (paused boolean, retry_after_seconds int, lifts_left int, brake_on boolean)
+-- The secretary's view of the brake, separate from the MYK9-3439 pause status and lift, which are
+-- unchanged. brake_on: the brake is on and this network is not known. can_open: an opening of
+-- this network would be allowed now (identified, fewer than 3 lifts on it and on the show today).
+CREATE OR REPLACE FUNCTION public.passcode_brake_status(p_show_id uuid, p_network text)
+RETURNS TABLE (brake_on boolean, retry_after_seconds int, can_open boolean)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  WITH used AS (
-    SELECT pg_catalog.count(DISTINCT a.cleared_at)::int AS lifts
-      FROM public.login_attempts a
-     WHERE a.cleared_show_id = p_show_id
-       AND a.cleared_at > pg_catalog.now() - interval '24 hours'
-  ), brake AS (
+  WITH brake AS (
     SELECT CASE
              WHEN public._passcode_network_known(p_network) THEN 0
              ELSE public._passcode_any_brake_wait()
            END AS seconds
-  ), p AS (
-    SELECT * FROM public._passcode_paused(p_show_id, p_network)
-     WHERE (SELECT seconds FROM brake) = 0
   )
-  SELECT true,
+  SELECT brake.seconds > 0,
          brake.seconds,
-         CASE WHEN public._passcode_can_open(p_network) THEN greatest(3 - used.lifts, 0) ELSE 0 END,
-         true
-    FROM used, brake
-   WHERE brake.seconds > 0
-  UNION ALL
-  SELECT pg_catalog.count(p.network) > 0,
-         coalesce(pg_catalog.max(p.seconds), 0),
-         CASE
-           WHEN pg_catalog.count(p.network) > 0 AND NOT pg_catalog.bool_or(p.liftable) THEN 0
-           ELSE greatest(3 - used.lifts, 0)
-         END,
-         false
-    FROM used
-    CROSS JOIN brake
-    LEFT JOIN p ON true
-   WHERE brake.seconds = 0
-   GROUP BY used.lifts
+         brake.seconds > 0
+           AND public._passcode_can_open(p_network)
+           AND (SELECT pg_catalog.count(DISTINCT a.cleared_at)
+                  FROM public.login_attempts a
+                 WHERE a.cleared_show_id = p_show_id
+                   AND a.cleared_at > pg_catalog.now() - interval '24 hours') < 3
+    FROM brake
 $$;
 
-REVOKE ALL ON FUNCTION public.passcode_pause_status(uuid, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.passcode_pause_status(uuid, text) TO service_role;
+REVOKE ALL ON FUNCTION public.passcode_brake_status(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.passcode_brake_status(uuid, text) TO service_role;
 
--- Returns 'lifted', 'not_paused' or 'limit_reached'. The caller must have passed
--- can_manage_passcode_pause (checked by the edge function with the user's token).
--- While the brake is on, a lift also opens the secretary's own network for this show.
-CREATE OR REPLACE FUNCTION public.lift_passcode_pause(
+-- Opens the secretary's own network for this show while the brake is on. Returns 'opened',
+-- 'not_needed' (no brake here, or the network is already known) or 'limit_reached'. Spends one
+-- of the show's and the network's 3 daily lifts, and does nothing else. The caller must have
+-- passed can_manage_passcode_pause (checked by the edge function with the user's token).
+CREATE OR REPLACE FUNCTION public.open_passcode_connection(
   p_show_id uuid,
   p_network text,
   p_user_id uuid
@@ -328,61 +308,35 @@ DECLARE
   v_status record;
   v_at timestamptz;
 BEGIN
-  -- One lift at a time, so the daily limit holds across shows sharing a network.
+  -- The lift lock, so the daily limits hold across lifts and openings.
   PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('passcode_lift', 0)
   );
 
-  SELECT * INTO v_status FROM public.passcode_pause_status(p_show_id, p_network);
-  IF NOT v_status.paused THEN
-    RETURN 'not_paused';
+  SELECT * INTO v_status FROM public.passcode_brake_status(p_show_id, p_network);
+  IF NOT v_status.brake_on THEN
+    RETURN 'not_needed';
   END IF;
-  IF v_status.lifts_left <= 0 THEN
+  IF NOT v_status.can_open THEN
     RETURN 'limit_reached';
   END IF;
+
+  -- The opening: a success row with no code letter, naming who opened it. The network's own
+  -- count of wrong codes starts again from here (_passcode_network_known).
   v_at := pg_catalog.clock_timestamp();
-
-  IF v_status.brake_on THEN
-    -- Opening mode: lifts_left > 0 means this network can be opened (passcode_pause_status).
-    -- The opening is a success row with no code letter, naming who opened it; the network's
-    -- own count of wrong codes starts again from here (_passcode_network_known).
-    INSERT INTO public.login_attempts (
-      ip_address, success, passcode_prefix, license_key, user_agent, created_at,
-      cleared_at, cleared_by, cleared_show_id
-    ) VALUES (
-      p_network, true, NULL, p_show_id, 'opened by show manager', v_at,
-      v_at, p_user_id, p_show_id
-    );
-    RETURN 'lifted';
-  END IF;
-
-  -- MYK9-3439 mode: only paused networks, and only their newest 30 wrong codes.
-  WITH forgiven AS (
-    SELECT recent.id
-      FROM public._passcode_paused(p_show_id, p_network) p
-     CROSS JOIN LATERAL (
-       SELECT a.id
-         FROM public.login_attempts a
-        WHERE a.ip_address = p.network
-          AND NOT a.success
-          AND a.cleared_at IS NULL
-          AND a.created_at > v_at - interval '24 hours'
-        ORDER BY a.created_at DESC
-        LIMIT 30
-     ) recent
-     WHERE p.liftable
-  )
-  UPDATE public.login_attempts a
-     SET cleared_at = v_at, cleared_by = p_user_id, cleared_show_id = p_show_id
-    FROM forgiven f
-   WHERE a.id = f.id;
-
-  RETURN 'lifted';
+  INSERT INTO public.login_attempts (
+    ip_address, success, passcode_prefix, license_key, user_agent, created_at,
+    cleared_at, cleared_by, cleared_show_id
+  ) VALUES (
+    p_network, true, NULL, p_show_id, 'opened by show manager', v_at,
+    v_at, p_user_id, p_show_id
+  );
+  RETURN 'opened';
 END
 $$;
 
-REVOKE ALL ON FUNCTION public.lift_passcode_pause(uuid, text, uuid)
+REVOKE ALL ON FUNCTION public.open_passcode_connection(uuid, text, uuid)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.lift_passcode_pause(uuid, text, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.open_passcode_connection(uuid, text, uuid) TO service_role;
 
 COMMIT;

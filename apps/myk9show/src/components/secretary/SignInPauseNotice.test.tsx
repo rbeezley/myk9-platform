@@ -82,13 +82,19 @@ describe('SignInPauseNotice', () => {
     expect(await screen.findByText(/about 2 hours 1 minute\b/)).toBeInTheDocument();
   });
 
-  it('offers to open this connection while the site-wide brake is on', async () => {
+  it('opens this connection while the site-wide brake is on, as its own action', async () => {
     const success = vi.spyOn(notifications, 'success');
     invoke.mockResolvedValueOnce(
-      reply({ paused: true, retryAfterSeconds: 7200, liftsLeft: 3, brakeOn: true })
+      reply({
+        paused: false,
+        retryAfterSeconds: 0,
+        liftsLeft: 3,
+        brakeOn: true,
+        brakeCanOpen: true,
+      })
     );
     invoke.mockResolvedValueOnce(
-      reply({ paused: false, retryAfterSeconds: 0, liftsLeft: 2, brakeOn: false, result: 'lifted' })
+      reply({ paused: false, retryAfterSeconds: 0, liftsLeft: 2, brakeOn: false, result: 'opened' })
     );
 
     render(<SignInPauseNotice showId="show-1" />);
@@ -100,7 +106,7 @@ describe('SignInPauseNotice', () => {
     );
 
     expect(invoke).toHaveBeenLastCalledWith('validate-passcode', {
-      body: { action: 'lift-pause', showId: 'show-1' },
+      body: { action: 'open-connection', showId: 'show-1' },
     });
     await waitFor(() =>
       expect(success).toHaveBeenCalledWith(
@@ -109,10 +115,16 @@ describe('SignInPauseNotice', () => {
     );
   });
 
-  it('does not announce an opened connection that is still paused for its own wrong codes', async () => {
+  it('says an opened connection is still paused for its own wrong codes', async () => {
     const success = vi.spyOn(notifications, 'success');
     invoke.mockResolvedValueOnce(
-      reply({ paused: true, retryAfterSeconds: 7200, liftsLeft: 3, brakeOn: true })
+      reply({
+        paused: false,
+        retryAfterSeconds: 0,
+        liftsLeft: 3,
+        brakeOn: true,
+        brakeCanOpen: true,
+      })
     );
     invoke.mockResolvedValueOnce(
       reply({
@@ -120,7 +132,7 @@ describe('SignInPauseNotice', () => {
         retryAfterSeconds: 600,
         liftsLeft: 2,
         brakeOn: false,
-        result: 'lifted',
+        result: 'opened',
       })
     );
 
@@ -129,13 +141,23 @@ describe('SignInPauseNotice', () => {
       await screen.findByRole('button', { name: 'Allow sign-ins on this connection' })
     );
 
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith(
+        'This connection is allowed, but it is still paused for too many wrong codes on it.'
+      )
+    );
     expect(await screen.findByText(/sign in again within about 10 minutes/)).toBeInTheDocument();
-    expect(success).not.toHaveBeenCalled();
   });
 
-  it('explains when this connection cannot be allowed during the brake', async () => {
+  it('offers no opening when this connection cannot be opened', async () => {
     invoke.mockResolvedValue(
-      reply({ paused: true, retryAfterSeconds: 7200, liftsLeft: 0, brakeOn: true })
+      reply({
+        paused: false,
+        retryAfterSeconds: 0,
+        liftsLeft: 0,
+        brakeOn: true,
+        brakeCanOpen: false,
+      })
     );
 
     render(<SignInPauseNotice showId="show-1" />);

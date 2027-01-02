@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { handlePauseAction, type PauseActionArgs } from './pauseActions';
 
-const status = { paused: true, retry_after_seconds: 600, lifts_left: 2, brake_on: true };
+const status = { paused: true, retry_after_seconds: 600, lifts_left: 2 };
+const brake = { brake_on: true, retry_after_seconds: 7200, can_open: true };
 
 function args(overrides: Partial<PauseActionArgs> = {}): PauseActionArgs {
   return {
@@ -11,11 +12,12 @@ function args(overrides: Partial<PauseActionArgs> = {}): PauseActionArgs {
     network: '203.0.113.10',
     getUserId: async () => 'user-1',
     canManage: async () => ({ data: true, error: null }),
-    serviceRpc: vi.fn(async (name: string) =>
-      name === 'lift_passcode_pause'
-        ? { data: 'lifted', error: null }
-        : { data: [status], error: null }
-    ),
+    serviceRpc: vi.fn(async (name: string) => {
+      if (name === 'lift_passcode_pause') return { data: 'lifted', error: null };
+      if (name === 'open_passcode_connection') return { data: 'opened', error: null };
+      if (name === 'passcode_brake_status') return { data: [brake], error: null };
+      return { data: [status], error: null };
+    }),
     logError: vi.fn(),
     ...overrides,
   };
@@ -39,6 +41,7 @@ describe('handlePauseAction', () => {
         retryAfterSeconds: 600,
         liftsLeft: 2,
         brakeOn: true,
+        brakeCanOpen: true,
         result: 'lifted',
       },
     });
@@ -49,11 +52,42 @@ describe('handlePauseAction', () => {
 
     await handlePauseAction(input);
 
-    expect(input.serviceRpc).toHaveBeenCalledTimes(1);
+    expect(input.serviceRpc).toHaveBeenCalledTimes(2);
     expect(input.serviceRpc).toHaveBeenCalledWith('passcode_pause_status', {
       p_show_id: 'show-1',
       p_network: '203.0.113.10',
     });
+    expect(input.serviceRpc).toHaveBeenCalledWith('passcode_brake_status', {
+      p_show_id: 'show-1',
+      p_network: '203.0.113.10',
+    });
+  });
+
+  it('opens only the caller connection and never lifts for it', async () => {
+    const input = args({ action: 'open-connection' });
+
+    const response = await handlePauseAction(input);
+
+    expect(input.serviceRpc).toHaveBeenCalledWith('open_passcode_connection', {
+      p_show_id: 'show-1',
+      p_network: '203.0.113.10',
+      p_user_id: 'user-1',
+    });
+    expect(input.serviceRpc).not.toHaveBeenCalledWith('lift_passcode_pause', expect.anything());
+    expect(response.body).toMatchObject({ result: 'opened' });
+  });
+
+  it('fails closed when the brake status cannot be read', async () => {
+    const input = args({
+      action: 'pause-status',
+      serviceRpc: vi.fn(async (name: string) =>
+        name === 'passcode_brake_status'
+          ? { data: null, error: { message: 'down' } }
+          : { data: [status], error: null }
+      ),
+    });
+
+    expect((await handlePauseAction(input)).status).toBe(500);
   });
 
   it.each([

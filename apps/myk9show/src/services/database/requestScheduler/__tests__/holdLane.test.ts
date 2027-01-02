@@ -54,4 +54,19 @@ describe('holdLane (MYK9-3883)', () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(held).toHaveBeenCalledTimes(1);
   });
+
+  it('releasing one hold leaves the other one holding', async () => {
+    vi.useFakeTimers();
+    const scheduler = make();
+    const first = scheduler.holdLane('background', 5_000);
+    const second = scheduler.holdLane('background', 5_000);
+    const held = vi.fn(async () => undefined);
+    void scheduler.run('background', held);
+    first();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(held).not.toHaveBeenCalled();
+    second();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held).toHaveBeenCalledTimes(1);
+  });
 });

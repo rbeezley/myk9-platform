@@ -100,9 +100,11 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
       setStatus(next);
       if (next.result === 'opened') {
         notifications.success(
-          next.paused
-            ? 'This connection is allowed, but it is still paused for too many wrong codes on it.'
-            : 'Sign-ins are allowed on this connection. Have people join the same Wi-Fi.'
+          'Sign-ins are allowed on this connection. Have people join the same Wi-Fi.'
+        );
+      } else if (next.result === 'opened_paused') {
+        notifications.info(
+          'This connection is allowed, but it is still paused for too many wrong codes on it.'
         );
       } else if (next.result === 'limit_reached') {
         notifications.error("This connection can't be allowed right now.");

@@ -116,7 +116,7 @@ describe('SignInPauseNotice', () => {
   });
 
   it('says an opened connection is still paused for its own wrong codes', async () => {
-    const success = vi.spyOn(notifications, 'success');
+    const info = vi.spyOn(notifications, 'info');
     invoke.mockResolvedValueOnce(
       reply({
         paused: false,
@@ -132,7 +132,7 @@ describe('SignInPauseNotice', () => {
         retryAfterSeconds: 600,
         liftsLeft: 2,
         brakeOn: false,
-        result: 'opened',
+        result: 'opened_paused',
       })
     );
 
@@ -142,7 +142,7 @@ describe('SignInPauseNotice', () => {
     );
 
     await waitFor(() =>
-      expect(success).toHaveBeenCalledWith(
+      expect(info).toHaveBeenCalledWith(
         'This connection is allowed, but it is still paused for too many wrong codes on it.'
       )
     );

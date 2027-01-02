@@ -259,6 +259,28 @@ REVOKE ALL ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text) TO service_role;
 
+-- MYK9-3439's networks a lift reaches, unchanged except that an opening (a success row with a
+-- cleared_by, written only by open_passcode_connection) is not a sign-in to the show.
+CREATE OR REPLACE FUNCTION public._passcode_show_networks(p_show_id uuid, p_network text)
+RETURNS SETOF text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT p_network WHERE nullif(p_network, '') IS NOT NULL
+  UNION
+  SELECT a.ip_address
+    FROM public.login_attempts a
+   WHERE a.license_key = p_show_id
+     AND a.success
+     AND a.cleared_by IS NULL
+     AND a.created_at > pg_catalog.now() - interval '48 hours'
+$$;
+
+REVOKE ALL ON FUNCTION public._passcode_show_networks(uuid, text)
+  FROM PUBLIC, anon, authenticated;
+
 -- The secretary's view of the brake, separate from the MYK9-3439 pause status and lift, which are
 -- unchanged. brake_on: the brake is on and this network is not known. can_open: an opening of
 -- this network would be allowed now (identified, fewer than 3 lifts on it and on the show today).
@@ -290,6 +312,7 @@ REVOKE ALL ON FUNCTION public.passcode_brake_status(uuid, text) FROM PUBLIC, ano
 GRANT EXECUTE ON FUNCTION public.passcode_brake_status(uuid, text) TO service_role;
 
 -- Opens the secretary's own network for this show while the brake is on. Returns 'opened',
+-- 'opened_paused' (opened, but the network is still paused for its own wrong codes, MYK9-3439),
 -- 'not_needed' (no brake here, or the network is already known) or 'limit_reached'. Spends one
 -- of the show's and the network's 3 daily lifts, and does nothing else. The caller must have
 -- passed can_manage_passcode_pause (checked by the edge function with the user's token).
@@ -331,6 +354,9 @@ BEGIN
     p_network, true, NULL, p_show_id, 'opened by show manager', v_at,
     v_at, p_user_id, p_show_id
   );
+  IF (SELECT w.network_seconds FROM public._passcode_wait(p_network, NULL) w) > 0 THEN
+    RETURN 'opened_paused';
+  END IF;
   RETURN 'opened';
 END
 $$;

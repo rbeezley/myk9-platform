@@ -206,8 +206,15 @@ BEGIN
       WHERE ip_address = 'net-venue' AND NOT success AND cleared_at IS NOT NULL), '0');
 
   -- The show's third lift of the day is its last: no opening after it.
-  PERFORM pg_temp.expect('show lifts used up',
-    public.open_passcode_connection(v_show, 'net-third', v_user), 'opened');
+  -- An opened network still paused for its own wrong codes says so.
+  INSERT INTO public.login_attempts (ip_address, success, passcode_prefix, created_at)
+  SELECT 'net-third', false, 'n', now() FROM generate_series(1, 30);
+  PERFORM pg_temp.expect('opened but paused',
+    public.open_passcode_connection(v_show, 'net-third', v_user), 'opened_paused');
+  IF EXISTS (SELECT 1 FROM public._passcode_show_networks(v_show, NULL) n
+              WHERE n = 'net-third') THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: an opening is not a sign-in, so a later lift cannot reach it';
+  END IF;
   PERFORM pg_temp.expect('fourth',
     public.open_passcode_connection(v_show, 'net-fourth', v_user), 'limit_reached');
 END

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3883",
+  "kb": 3,
+  "reason": "The entry form no longer reads show figures and club payment status twice when it opens; the guards for that add a little code."
+}

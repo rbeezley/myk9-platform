@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, ArrowRight, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { SlowLoadingNotice } from './SlowLoadingNotice';
 
 interface WizardNavigationProps {
   currentStep: number;
@@ -12,6 +13,8 @@ interface WizardNavigationProps {
   onNext: () => void;
   onSaveDraft?: (() => void) | undefined;
   isLoading?: boolean | undefined;
+  /** Shown above the buttons once `isLoading` has lasted a few seconds. */
+  slowLoadingMessage?: string | undefined;
   nextLabel?: string | undefined;
   /**
    * Id of the element explaining why Next is blocked. When set, Next becomes
@@ -46,6 +49,7 @@ export const WizardNavigation: React.FC<WizardNavigationProps> = ({
   onNext,
   onSaveDraft,
   isLoading = false,
+  slowLoadingMessage,
   nextLabel,
   backLabel,
   blockedReasonId,
@@ -63,6 +67,10 @@ export const WizardNavigation: React.FC<WizardNavigationProps> = ({
         className
       )}
     >
+      {isLoading && slowLoadingMessage && (
+        <SlowLoadingNotice message={slowLoadingMessage} className="w-full" />
+      )}
+
       {/* Left side - Back/Cancel button */}
       <Button
         variant="outline"

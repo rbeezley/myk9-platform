@@ -9,17 +9,24 @@ import { formatDateLocal, getTodayLocal, parseLocalDateString } from '@/utils/da
 
 interface TrainingEntryFormProps {
   entry?: TrainingEntry;
+  /** Element already picked for a new entry. */
+  initialElement?: string | null;
   onSubmit: (data: Omit<TrainingEntry, 'id'>) => void;
   onCancel: () => void;
 }
 
-export function TrainingEntryForm({ entry, onSubmit, onCancel }: TrainingEntryFormProps) {
+export function TrainingEntryForm({
+  entry,
+  initialElement,
+  onSubmit,
+  onCancel,
+}: TrainingEntryFormProps) {
   const [formData, setFormData] = useState({
     title: entry?.title || '',
     content: entry?.content || '',
     date: entry?.date || new Date(),
     duration: entry?.duration || 30,
-    skills: entry?.skills || [],
+    skills: entry?.skills || (initialElement ? [initialElement] : []),
     progress: entry?.progress || 'good',
     photos: entry?.photos || [],
     notes: entry?.notes || '',

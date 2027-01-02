@@ -82,6 +82,33 @@ describe('SignInPauseNotice', () => {
     expect(await screen.findByText(/about 2 hours 1 minute\b/)).toBeInTheDocument();
   });
 
+  it('offers to open this connection while the site-wide brake is on', async () => {
+    const success = vi.spyOn(notifications, 'success');
+    invoke.mockResolvedValueOnce(
+      reply({ paused: true, retryAfterSeconds: 7200, liftsLeft: 3, brakeOn: true })
+    );
+    invoke.mockResolvedValueOnce(
+      reply({ paused: false, retryAfterSeconds: 0, liftsLeft: 2, brakeOn: false, result: 'lifted' })
+    );
+
+    render(<SignInPauseNotice showId="show-1" />);
+    expect(
+      await screen.findByText('Access code sign-in is paused on new connections')
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Allow sign-ins on this connection' })
+    );
+
+    expect(invoke).toHaveBeenLastCalledWith('validate-passcode', {
+      body: { action: 'lift-pause', showId: 'show-1' },
+    });
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith(
+        'Sign-ins are allowed on this connection. Have people join the same Wi-Fi.'
+      )
+    );
+  });
+
   it('offers no button when no lifts are available', async () => {
     invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 0 }));
 

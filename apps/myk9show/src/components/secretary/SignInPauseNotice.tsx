@@ -12,6 +12,8 @@ interface PauseStatus {
   paused: boolean;
   retryAfterSeconds: number;
   liftsLeft: number;
+  /** MYK9-3917: the site-wide brake is on and this device's connection is not yet allowed. */
+  brakeOn?: boolean;
   result?: string;
 }
 
@@ -63,8 +65,13 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
         notifications.error(LIFT_FAILED);
         return;
       }
+      const opened = status?.brakeOn === true;
       setStatus(next);
-      if (next.result === 'lifted' && next.paused) {
+      if (next.result === 'lifted' && opened && !next.brakeOn) {
+        notifications.success(
+          'Sign-ins are allowed on this connection. Have people join the same Wi-Fi.'
+        );
+      } else if (next.result === 'lifted' && next.paused) {
         notifications.info(
           'Some sign-ins are allowed again. The rest end their wait on their own.'
         );
@@ -81,6 +88,29 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
   }
 
   if (!status?.paused) return null;
+
+  if (status.brakeOn) {
+    return (
+      <Alert className="mb-3">
+        <PauseCircle className="h-4 w-4" />
+        <AlertTitle>Access code sign-in is paused on new connections</AlertTitle>
+        <AlertDescription className="space-y-2">
+          <p>
+            Many wrong codes were entered across myK9, so codes now work only on connections your
+            show staff have already used. People already signed in are not affected. Allow sign-ins
+            on the connection this device is using, then have people join the same Wi-Fi.
+          </p>
+          {status.liftsLeft > 0 ? (
+            <Button size="touch" onClick={lift} disabled={lifting}>
+              {lifting ? 'Allowing…' : 'Allow sign-ins on this connection'}
+            </Button>
+          ) : (
+            <p>No lifts are available right now. The pause ends on its own.</p>
+          )}
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Alert className="mb-3">

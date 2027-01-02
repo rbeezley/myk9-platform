@@ -3,11 +3,12 @@
  * then computes performance statistics.
  */
 import { useMemo } from 'react';
-import { useExhibitorResults } from '@/hooks/queries/useExhibitorResults';
+import { useDogResultSources } from '@/hooks/useDogResultSources';
 import { countUnreleased, onlyReleasedResults } from '@/hooks/queries/releasedExhibitorResults';
-import { useManualResultsQuery } from '@/hooks/queries/useManualResultsDatabase';
-import { useResultJudgeNames } from '@/hooks/queries/useResultJudgeNames';
+import type { ManualResult } from '@/types/manual-result-types';
 import { computePerformanceStats, type PerformanceStats } from '@/services/performanceStatsEngine';
+
+const NO_MANUAL_RESULTS: ManualResult[] = [];
 
 export function usePerformanceStatistics(
   dogId: string,
@@ -15,36 +16,17 @@ export function usePerformanceStatistics(
   { withJudges = false }: { withJudges?: boolean } = {}
 ) {
   const {
-    data: allExhibitorResults = [],
-    isLoading: loadingResults,
-    isError: errorResults,
-    refetch: refetchResults,
-  } = useExhibitorResults(dogId, { refreshWhileOpen: withJudges });
-  const {
-    data: manualResults = [],
-    isLoading: loadingManual,
-    isError: errorManual,
-    refetch: refetchManual,
-  } = useManualResultsQuery(dogId);
+    platformResults,
+    manualResults = NO_MANUAL_RESULTS,
+    isLoading,
+    isError,
+    retry: refetch,
+    judges,
+  } = useDogResultSources(dogId, { withJudges, refreshWhileOpen: withJudges });
 
-  const isLoading = loadingResults || loadingManual;
-  const isError = errorResults || errorManual;
+  const unreleasedCount = useMemo(() => countUnreleased(platformResults), [platformResults]);
 
-  const refetch = () => {
-    void refetchResults();
-    void refetchManual();
-  };
-
-  const unreleasedCount = useMemo(
-    () => countUnreleased(allExhibitorResults.filter(r => r.dogId === dogId)),
-    [allExhibitorResults, dogId]
-  );
-
-  const dogResults = useMemo(
-    () => onlyReleasedResults(allExhibitorResults).filter(r => r.dogId === dogId),
-    [allExhibitorResults, dogId]
-  );
-  const judges = useResultJudgeNames(withJudges ? dogResults.map(r => r.showId) : []);
+  const dogResults = useMemo(() => onlyReleasedResults(platformResults), [platformResults]);
   const { judgeByClass } = judges;
 
   const stats = useMemo<PerformanceStats | null>(() => {

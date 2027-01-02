@@ -1,6 +1,4 @@
 import React from 'react';
-import { BarChart3, Award, Clock, TrendingUp } from 'lucide-react';
-import { StatCard, StatsGrid } from '@myk9/ui';
 import type { PerformanceSummary, StatusBreakdown } from '@/services/performanceStatsEngine';
 
 interface StatsSummaryCardsProps {
@@ -8,37 +6,38 @@ interface StatsSummaryCardsProps {
   overall: StatusBreakdown;
 }
 
+/** Runs that did not qualify, named by how they ended. */
+function missedRuns(overall: StatusBreakdown): string {
+  const parts = [
+    overall.nq > 0 && `${overall.nq} NQ`,
+    overall.excused > 0 && `${overall.excused} excused`,
+    overall.disqualified > 0 && `${overall.disqualified} DQ`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : 'All qualified';
+}
+
 const StatsSummaryCards: React.FC<StatsSummaryCardsProps> = ({ summary, overall }) => {
+  const cards = [
+    {
+      label: 'Qualifying rate',
+      value: `${overall.qRate}%`,
+      detail: `${overall.qualified} of ${overall.total}`,
+    },
+    { label: 'Runs', value: overall.total, detail: missedRuns(overall) },
+    { label: 'Shows', value: summary.showCount, detail: 'All time' },
+  ];
+
+  // Not `myk9-section-card`: its fixed padding leaves no room for three across a phone.
   return (
-    <StatsGrid columns={4}>
-      <StatCard
-        icon={BarChart3}
-        title="Scored Entries"
-        value={summary.totalCompetitions}
-        color="blue"
-      />
-      <StatCard
-        icon={Award}
-        title="Q Rate"
-        value={`${overall.qRate}%`}
-        subtitle={`${overall.qualified} of ${overall.total}`}
-        color="emerald"
-      />
-      <StatCard
-        icon={Clock}
-        title="Fastest Time"
-        value={summary.fastestTime ? `${summary.fastestTime.seconds.toFixed(2)}s` : '\u2014'}
-        {...(summary.fastestTime?.className ? { subtitle: summary.fastestTime.className } : {})}
-        color="amber"
-      />
-      <StatCard
-        icon={TrendingUp}
-        title="Avg Time"
-        value={summary.avgTime ? `${summary.avgTime.toFixed(2)}s` : '\u2014'}
-        subtitle="Qualified runs"
-        color="purple"
-      />
-    </StatsGrid>
+    <dl className="grid grid-cols-3 gap-2 sm:gap-4">
+      {cards.map(card => (
+        <div key={card.label} className="min-w-0 rounded-xl border bg-card p-2 sm:p-5">
+          <dt className="text-sm text-muted-foreground">{card.label}</dt>
+          <dd className="text-xl font-bold tabular-nums sm:text-2xl">{card.value}</dd>
+          <dd className="text-sm text-muted-foreground">{card.detail}</dd>
+        </div>
+      ))}
+    </dl>
   );
 };
 

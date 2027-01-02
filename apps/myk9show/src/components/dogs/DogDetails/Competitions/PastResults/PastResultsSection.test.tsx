@@ -1,5 +1,5 @@
 /**
- * MYK9-263/MYK9-805/MYK9-2709: the dog Career → Past Results card withholds an
+ * MYK9-263/MYK9-805/MYK9-2709: the dog Results tab list withholds an
  * unposted class's result and reads "preliminary" from posting until the judge
  * initials: the same rule My Shows enforces via `deriveResultReleaseDisplay`.
  *
@@ -19,11 +19,24 @@ const { mockExhibitorResults } = vi.hoisted(() => ({
 vi.mock('@/hooks/queries/useExhibitorResults', () => ({
   useExhibitorResults: mockExhibitorResults,
 }));
+const { mockManualResults, mockJudges, mockRefetchJudges, mockManualState } = vi.hoisted(() => ({
+  mockRefetchJudges: vi.fn(),
+  mockManualState: vi.fn((): Record<string, unknown> => ({})),
+  mockManualResults: vi.fn((): unknown[] => []),
+  mockJudges: vi.fn((): string => 'ready'),
+}));
 vi.mock('@/hooks/queries/useManualResultsDatabase', () => ({
-  useManualResultsQuery: () => ({ data: [] }),
+  useManualResultsQuery: () => ({ data: mockManualResults(), ...mockManualState() }),
   useCreateManualResultMutation: () => ({ mutate: vi.fn() }),
   useUpdateManualResultMutation: () => ({ mutate: vi.fn() }),
   useDeleteManualResultMutation: () => ({ mutate: vi.fn() }),
+}));
+vi.mock('@/hooks/queries/useResultJudgeNames', () => ({
+  useResultJudgeNames: () => ({
+    judgeByClass: new Map([['class-1', { id: 'judge-1', name: 'Pat Donovan' }]]),
+    status: mockJudges(),
+    refetch: mockRefetchJudges,
+  }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { id: 'user-1' } }),
@@ -203,5 +216,105 @@ describe('PastResultsSection — time and faults (MYK9-3910)', () => {
   it('shows neither for a class not posted yet', () => {
     renderSection([unpostedResult()]);
     expect(screen.queryByText(/^Time |fault/)).not.toBeInTheDocument();
+  });
+});
+
+describe('PastResultsSection — judge (MYK9-3910)', () => {
+  it('names the class judge on a myK9 run', () => {
+    renderSection([platformResult()]);
+    expect(screen.getByText(/Judge: Pat Donovan/)).toBeInTheDocument();
+  });
+});
+
+describe('PastResultsSection — narrowed from the charts (MYK9-3910)', () => {
+  it('lists only the runs of the picked level', () => {
+    mockExhibitorResults.mockReturnValue({
+      data: [
+        platformResult(),
+        platformResult({ id: 'result-2', classLevel: 'Novice', className: 'Interior Novice' }),
+      ],
+    });
+    render(
+      <PastResultsSection
+        dogId="dog-willow"
+        isPremium={false}
+        addDialogOpen={false}
+        setAddDialogOpen={vi.fn()}
+        filter={{ kind: 'level', value: 'Novice' }}
+      />
+    );
+    expect(screen.getByText(/Interior Novice/)).toBeInTheDocument();
+    expect(screen.queryByText(/Interior Advanced/)).not.toBeInTheDocument();
+  });
+});
+
+describe('PastResultsSection — same rows as the charts (MYK9-3910)', () => {
+  it('lists hand-added results for a viewer who cannot edit them', () => {
+    mockManualResults.mockReturnValueOnce([
+      {
+        id: 'm1',
+        show_name: 'Outside Trial',
+        trial_date: '2026-02-01',
+        element: 'Container',
+        level: 'Novice',
+        result_status: 'qualified',
+        search_time_seconds: 30,
+        placement: null,
+        points_earned: 0,
+        judge: null,
+      },
+    ]);
+    renderSection([]);
+    expect(screen.getByText('Outside Trial')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /actions|menu/i })).not.toBeInTheDocument();
+  });
+
+  it('says so, with a retry, when judge names could not be read', () => {
+    mockJudges.mockReturnValueOnce('unavailable');
+    renderSection([platformResult()]);
+    expect(screen.getByText(/Judge names could not be loaded/)).toBeInTheDocument();
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect(mockRefetchJudges).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call the list empty while hand-added results are still loading', () => {
+    mockManualState.mockReturnValueOnce({ data: undefined, isLoading: true });
+    renderSection([]);
+    expect(screen.getByText('Loading results…')).toBeInTheDocument();
+    expect(screen.queryByText(/No results yet/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['failed', { isError: true }],
+    ['paused offline', { isPending: true, fetchStatus: 'paused' }],
+  ])('offers a retry when the hand-added read %s', (_, state) => {
+    const refetch = vi.fn();
+    mockManualState.mockReturnValueOnce({ data: undefined, refetch, ...state });
+    mockExhibitorResults.mockReturnValue({ data: [], retry: vi.fn() });
+    render(
+      <PastResultsSection
+        dogId="dog-willow"
+        isPremium={false}
+        addDialogOpen={false}
+        setAddDialogOpen={vi.fn()}
+      />
+    );
+    expect(screen.queryByText(/No results yet/)).not.toBeInTheDocument();
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a picked level has no runs left instead of going blank', () => {
+    mockExhibitorResults.mockReturnValue({ data: [platformResult()] });
+    render(
+      <PastResultsSection
+        dogId="dog-willow"
+        isPremium={false}
+        addDialogOpen={false}
+        setAddDialogOpen={vi.fn()}
+        filter={{ kind: 'level', value: 'Master' }}
+      />
+    );
+    expect(screen.getByText('No Master results.')).toBeInTheDocument();
   });
 });

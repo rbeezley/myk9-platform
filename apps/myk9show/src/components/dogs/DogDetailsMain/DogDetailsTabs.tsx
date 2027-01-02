@@ -2,7 +2,6 @@ import React from 'react';
 import RegistrationsSection from '@/components/dogs/DogDetails/Registrations/RegistrationsSection';
 import TitleProgressSection from './TitleProgressSection';
 import StatisticsCard from './StatisticsCard';
-import { features } from '@/config/features';
 import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { getDogDisplayName } from '@/types/dog-types';
@@ -15,7 +14,8 @@ import { TopLevelSectionNav } from './DogDetailsSectionNav';
 import ShowsSection from './ShowsSection';
 import TitlesSection from './TitlesSection';
 import RecordsSection from './RecordsSection';
-import type { RecordsView, TitlesView } from './dogDetailsSections';
+import StatisticsSection from './StatisticsSection';
+import type { RecordsView } from './dogDetailsSections';
 
 const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
   dog,
@@ -37,7 +37,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
   const locked = !isLoading && !isPremium;
 
   // The secretary role keeps its narrow surface, Registrations plus read-only
-  // vaccinations, not the exhibitor four tabs this file otherwise implements.
+  // vaccinations, not the exhibitor tabs this file otherwise implements.
   if (isSecretary) {
     return (
       <div className="pt-6 space-y-8">
@@ -63,7 +63,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
             coOwner={coOwner}
             welcomeActions={welcomeActions}
           >
-            {features.statisticsTab && isPremium && <StatisticsCard dogId={dog.id} />}
+            {isPremium && <StatisticsCard dogId={dog.id} />}
             {isPremium && <TitleProgressSection dogId={dog.id} />}
           </ActivityTab>
         </div>
@@ -85,11 +85,15 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
           <TitlesSection
             dogId={dog.id}
             ownerId={user?.id ?? ''}
-            view={(state.view as TitlesView) ?? 'progress'}
-            onViewChange={setView}
             isPremium={canAuthorizePremium}
             locked={locked}
           />
+        </div>
+      )}
+
+      {state.section === 'results' && (
+        <div className="pt-6">
+          <StatisticsSection dogId={dog.id} isPremium={canAuthorizePremium} locked={locked} />
         </div>
       )}
 

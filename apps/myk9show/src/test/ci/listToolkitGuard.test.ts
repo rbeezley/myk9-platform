@@ -137,6 +137,11 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'time window of the active-users chart (MYK9-3351), not a list filter',
   },
+  'components/dogs/DogDetails/Statistics/RateBars.tsx': {
+    count: 1,
+    reason:
+      'picks which element or level bar narrows the dog results below (MYK9-3910), not a list toolbar pill',
+  },
   'components/dogs/DogDetails/TitleTracking/TitleTrail.tsx': {
     count: 1,
     reason: 'picks which title on a trail shows its qualifying runs (MYK9-3363), not a filter',

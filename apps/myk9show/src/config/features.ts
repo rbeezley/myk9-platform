@@ -13,9 +13,6 @@
  * still see "coming soon" for flagged features.
  */
 export const features = {
-  // The Statistics button on the dog page's Titles tab
-  statisticsTab: true,
-
   // Show management — coming soon for exhibitors
   showRegistration: true,
   myEntries: true,

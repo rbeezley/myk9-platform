@@ -33,6 +33,15 @@ describe('BlurGate', () => {
     expect(screen.getByText('premium content')).toBeInTheDocument();
   });
 
+  it('keeps the keyboard out of locked content (MYK9-3910)', () => {
+    render(
+      <BlurGate locked={true} title="Title Progress" description="Track your titles">
+        <button type="button">hidden control</button>
+      </BlurGate>
+    );
+    expect(screen.getByText('hidden control').closest('[inert]')).not.toBeNull();
+  });
+
   it('shows overlay with title and description when locked', () => {
     render(
       <BlurGate locked={true} title="Title Progress" description="Track your titles">

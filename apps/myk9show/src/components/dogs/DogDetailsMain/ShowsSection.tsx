@@ -5,9 +5,6 @@ import SectionCardHeader from './SectionCardHeader';
 const UpcomingShowsSection = lazy(
   () => import('@/components/dogs/DogDetails/Competitions/UpcomingShows/UpcomingShowsSection')
 );
-const PastResultsSection = lazy(
-  () => import('@/components/dogs/DogDetails/Competitions/PastResults/PastResultsSection')
-);
 
 interface ShowsSectionProps {
   dogId: string;
@@ -21,10 +18,9 @@ interface ShowsSectionProps {
   coOwner: boolean;
 }
 
-/** The Shows tab: what this dog is entered in, then what it has run. */
+/** The Shows tab: what this dog is entered in. What it has run is on Statistics. */
 const ShowsSection: React.FC<ShowsSectionProps> = ({ dogId, isPremium, viewer, coOwner }) => {
   const [addShowOpen, setAddShowOpen] = useState(false);
-  const [addResultOpen, setAddResultOpen] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -41,21 +37,6 @@ const ShowsSection: React.FC<ShowsSectionProps> = ({ dogId, isPremium, viewer, c
             coOwner={coOwner}
             showAddDialog={addShowOpen}
             onAddDialogClose={() => setAddShowOpen(false)}
-          />
-        </Suspense>
-      </section>
-      <section className="myk9-section-card" aria-label="Results">
-        <SectionCardHeader
-          title="Results"
-          addLabel="Add external result"
-          onAdd={isPremium ? () => setAddResultOpen(true) : undefined}
-        />
-        <Suspense fallback={<TabContentSkeleton />}>
-          <PastResultsSection
-            dogId={dogId}
-            isPremium={isPremium}
-            addDialogOpen={addResultOpen}
-            setAddDialogOpen={setAddResultOpen}
           />
         </Suspense>
       </section>

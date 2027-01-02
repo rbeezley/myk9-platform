@@ -40,7 +40,7 @@ const STOPS: ReadonlyArray<{ path: string; landsOn?: RegExp }> = [
   { path: `/dogs/${SEED_DOG_ID}?section=records&view=training` },
   { path: `/dogs/${SEED_DOG_ID}?section=records&view=pedigree` },
   { path: `/dogs/${SEED_DOG_ID}?section=titles` },
-  { path: `/dogs/${SEED_DOG_ID}?section=titles&view=statistics` },
+  { path: `/dogs/${SEED_DOG_ID}?section=results` },
   { path: '/exhibitor/payments' },
   { path: '/subscription' },
   { path: '/pricing-page', landsOn: /\/fees(?:[?#]|$)/ },

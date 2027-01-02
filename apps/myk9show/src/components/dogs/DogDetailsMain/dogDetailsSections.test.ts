@@ -3,7 +3,6 @@ import {
   parseDogDetailsState,
   applyDogDetailsState,
   LEGACY_TAB_TO_SECTION_VIEW,
-  isTitlesView,
   isRecordsView,
 } from './dogDetailsSections';
 
@@ -17,9 +16,16 @@ describe('parseDogDetailsState', () => {
   });
 
   it('reads a valid section/view pair', () => {
+    expect(parseDogDetailsState(params('section=records&view=training'))).toEqual({
+      section: 'records',
+      view: 'training',
+    });
+  });
+
+  it('lands the old Titles statistics view on Results', () => {
     expect(parseDogDetailsState(params('section=titles&view=statistics'))).toEqual({
-      section: 'titles',
-      view: 'statistics',
+      section: 'results',
+      view: null,
     });
   });
 
@@ -28,12 +34,12 @@ describe('parseDogDetailsState', () => {
     ['section=career', { section: 'shows', view: null }],
     ['section=career&view=competitions', { section: 'shows', view: null }],
     ['section=career&view=health', { section: 'shows', view: null }],
-    ['section=career&view=titles', { section: 'titles', view: 'progress' }],
-    ['section=career&view=statistics', { section: 'titles', view: 'statistics' }],
-    ['view=titles&section=career&tab=pedigree', { section: 'titles', view: 'progress' }],
+    ['section=career&view=titles', { section: 'titles', view: null }],
+    ['section=career&view=statistics', { section: 'results', view: null }],
+    ['view=titles&section=career&tab=pedigree', { section: 'titles', view: null }],
     ['tab=competitions', { section: 'shows', view: null }],
-    ['tab=title-progress', { section: 'titles', view: 'progress' }],
-    ['tab=statistics', { section: 'titles', view: 'statistics' }],
+    ['tab=title-progress', { section: 'titles', view: null }],
+    ['tab=statistics', { section: 'results', view: null }],
   ])('keeps the old link ?%s landing on %j', (query, expected) => {
     expect(parseDogDetailsState(params(query))).toEqual(expected);
   });
@@ -48,7 +54,14 @@ describe('parseDogDetailsState', () => {
   it('falls back to the section default view when view does not belong to the section', () => {
     expect(parseDogDetailsState(params('section=titles&view=health'))).toEqual({
       section: 'titles',
-      view: 'progress',
+      view: null,
+    });
+  });
+
+  it('rejects a Records view that does not exist', () => {
+    expect(parseDogDetailsState(params('section=records&view=progress'))).toEqual({
+      section: 'records',
+      view: 'health',
     });
   });
 
@@ -74,9 +87,9 @@ describe('parseDogDetailsState', () => {
   });
 
   it('prefers section/view over a stale legacy tab param', () => {
-    expect(parseDogDetailsState(params('tab=pedigree&section=titles&view=statistics'))).toEqual({
+    expect(parseDogDetailsState(params('tab=pedigree&section=titles'))).toEqual({
       section: 'titles',
-      view: 'statistics',
+      view: null,
     });
   });
 });
@@ -94,15 +107,15 @@ describe('applyDogDetailsState', () => {
   });
 
   it('sets section only when the view is the section default', () => {
-    const result = applyDogDetailsState(params(''), { section: 'titles', view: 'progress' });
+    const result = applyDogDetailsState(params(''), { section: 'titles', view: null });
     expect(result.get('section')).toBe('titles');
     expect(result.get('view')).toBeNull();
   });
 
   it('sets section and view when the view is non-default', () => {
-    const result = applyDogDetailsState(params(''), { section: 'titles', view: 'statistics' });
-    expect(result.get('section')).toBe('titles');
-    expect(result.get('view')).toBe('statistics');
+    const result = applyDogDetailsState(params(''), { section: 'records', view: 'training' });
+    expect(result.get('section')).toBe('records');
+    expect(result.get('view')).toBe('training');
   });
 
   it('strips a legacy tab param when applying new state', () => {
@@ -121,16 +134,9 @@ describe('applyDogDetailsState', () => {
   });
 });
 
-describe('isTitlesView / isRecordsView', () => {
-  it('classifies titles views', () => {
-    expect(isTitlesView('statistics')).toBe(true);
-    expect(isTitlesView('health')).toBe(false);
-    expect(isTitlesView(null)).toBe(false);
-  });
-
+describe('isRecordsView', () => {
   it('classifies records views', () => {
     expect(isRecordsView('health')).toBe(true);
-    expect(isRecordsView('progress')).toBe(false);
     expect(isRecordsView(null)).toBe(false);
   });
 });

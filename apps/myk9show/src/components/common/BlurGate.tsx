@@ -44,7 +44,8 @@ export function BlurGate({
 
   return (
     <div className={cn('relative overflow-hidden min-h-[240px]', className)}>
-      <div className="blur-[4px] pointer-events-none select-none" aria-hidden="true">
+      {/* inert: the keyboard must not reach controls the pointer cannot (MYK9-3910). */}
+      <div className="blur-[4px] pointer-events-none select-none" aria-hidden="true" inert>
         {children}
       </div>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/65 text-center px-6">

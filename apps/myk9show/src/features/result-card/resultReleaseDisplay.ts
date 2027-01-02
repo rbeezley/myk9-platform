@@ -4,7 +4,7 @@
  * the judge has initialled (`judge_signed_off_at`), as the printed sheet does.
  *
  * `MyShowClassRow` had this check inline and correct. `PastResultsSection`
- * (dog Career → Past Results) and the show page's "My run schedule" restated
+ * (the dog Results tab) and the show page's "My run schedule" restated
  * it themselves — one dropped the release check entirely, the other omitted
  * it — and each surface drifted from the rule in its own way (MYK9-805). All
  * three now read from this one gate.

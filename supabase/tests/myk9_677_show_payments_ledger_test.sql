@@ -57,8 +57,6 @@ INSERT INTO public.clubs (id, name)
 VALUES
   ('00000000-0000-0000-0000-000000677001', 'MYK9-677 Club A'),
   ('00000000-0000-0000-0000-000000677002', 'MYK9-677 Club B');
--- MYK9-3918: these clubs are approved, so their staff may enter any dog.
-UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id)
 VALUES ('00000000-0000-0000-0000-000000677011', 'MYK9-677 Show', 'AKC',
@@ -713,8 +711,6 @@ RESET ROLE;
 -- MYK9-1008: every show belongs to a club (shows.club_id NOT NULL); each
 -- fixture show gets its own fixture club, reusing the show's id.
 INSERT INTO public.clubs (id, name) VALUES ('dededede-0000-0000-0000-000000000010', 'MYK9-1008 fixture club ' || 'dededede-0000-0000-0000-000000000010');
--- MYK9-3918: these clubs are approved, so their staff may enter any dog.
-UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id)
 VALUES ('dededede-0000-0000-0000-000000000010', 'MYK9-677 demo show', 'AKC',
         current_date, current_date, 'dededede-0000-0000-0000-000000000010');

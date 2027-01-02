@@ -158,15 +158,10 @@ END;
 $$;
 
 -- The third seat: dog 8 in class 5.
--- MYK9-3918: fixture rows are written as the server, not as the signed-in exhibitor.
-SELECT set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
 INSERT INTO public.entries (id, show_id, trial_id, class_id, dog_id, handler_id, entry_status,
                             payment_status, entry_fee)
 VALUES (pg_temp.uid(8, 5), pg_temp.uid(1, 1), pg_temp.uid(2, 1), pg_temp.uid(5, 1),
         pg_temp.uid(93, 8), pg_temp.uid(91, 2), 'confirmed', 'pending', 30);
-SELECT set_config('request.jwt.claim.sub', pg_temp.uid(92, 1)::text, true);
-SELECT set_config('request.jwt.claims',
-  jsonb_build_object('sub', pg_temp.uid(92, 1), 'role', 'authenticated')::text, true);
 
 -- ---------------------------------------------------------------------------
 -- 2 + 3 + 4 + 5. At the total
@@ -303,15 +298,10 @@ $$;
 -- ---------------------------------------------------------------------------
 -- State after 7: class 5 deleted; dog 9 holds classes 3 and 4. Dog 1 (the caller's) takes class 4
 -- too, so the show holds 3 of 3.
--- MYK9-3918: fixture rows are written as the server, not as the signed-in exhibitor.
-SELECT set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
 INSERT INTO public.entries (id, show_id, trial_id, class_id, dog_id, handler_id, entry_status,
                             payment_status, entry_fee)
 VALUES (pg_temp.uid(8, 6), pg_temp.uid(1, 1), pg_temp.uid(2, 1), pg_temp.uid(4, 1),
         pg_temp.uid(93, 1), pg_temp.uid(91, 1), 'confirmed', 'pending', 30);
-SELECT set_config('request.jwt.claim.sub', pg_temp.uid(92, 1)::text, true);
-SELECT set_config('request.jwt.claims',
-  jsonb_build_object('sub', pg_temp.uid(92, 1), 'role', 'authenticated')::text, true);
 
 DO $$
 DECLARE

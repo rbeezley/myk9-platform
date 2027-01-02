@@ -65,8 +65,6 @@ ON CONFLICT (name) DO NOTHING;
 INSERT INTO public.clubs (id, name)
 VALUES ('00000000-0000-0000-0000-000002710001', 'MYK9-2710 Club'),
        ('00000000-0000-0000-0000-000002710002', 'MYK9-2710 Other Club');
--- MYK9-3918: these clubs are approved, so their staff may enter any dog.
-UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id)
 VALUES ('00000000-0000-0000-0000-000002710011', 'MYK9-2710 Show', 'AKC',

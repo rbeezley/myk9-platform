@@ -1,12 +1,13 @@
 -- MYK9-3918: staff may enter, wait-list or draw only a dog they can already reach.
 --
 -- Reach (private.caller_may_enter_dog):
---   * no signed-in caller (service-role work: payment settlement, cron, the draw job);
+--   * server work: no signed-in caller, or not a client role (service role, cron, the draw job);
 --   * a platform/site admin, or staff of an approved club (the dog directory);
 --   * the dog's owner or co-owner, or someone who may write for them (a person the caller
 --     typed in, MYK9-3435);
---   * the person who added the dog, or staff of the show it was added from;
---   * the dog already has an entry, wait-list row or draw request for the same show. Each of
+--   * whoever may edit the dog (dog_edit_allowed, with its MYK9-3764 end dates): the person who
+--     added it, staff of the show it was added from or entered in;
+--   * the dog already has a live entry, wait-list row or draw request for the same show. Each of
 --     those was checked when it was written, so promotions, draw runs, offers and class moves
 --     (which may run as another signed-in user) keep working.
 --
@@ -23,6 +24,10 @@ SET search_path TO ''
 AS $$
   SELECT coalesce(
     (SELECT auth.uid()) IS NULL
+    -- Only client sessions are checked. PostgREST switches every request to its JWT role and
+    -- SECURITY DEFINER keeps that setting, so anything else (service role, cron, migrations)
+    -- is server work.
+    OR coalesce(current_setting('role', true), 'none') NOT IN ('authenticated', 'anon')
     OR (SELECT public.is_platform_admin())
     OR (SELECT public.can_read_dog_directory())
     OR EXISTS (
@@ -30,26 +35,33 @@ AS $$
       FROM public.dogs d
       WHERE d.id = p_dog_id
         AND (
-          (d.created_by IS NOT NULL AND d.created_by = (SELECT auth.uid()))
-          OR (d.owner_id IS NOT NULL AND public.may_write_for_person(d.owner_id))
+          (d.owner_id IS NOT NULL AND public.may_write_for_person(d.owner_id))
           OR (d.co_owner_id IS NOT NULL AND public.may_write_for_person(d.co_owner_id))
-          OR (d.created_from_show_id IS NOT NULL AND public.can_manage_show(d.created_from_show_id))
+          -- Owner, admin, or staff who added the dog or entered it before, with the same end
+          -- dates as editing it (MYK9-3764), so entering cannot renew an expired right.
+          OR public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by,
+                                     d.created_from_show_id, d.created_at, true)
         )
     )
     OR (
       p_show_id IS NOT NULL
       AND (
-        EXISTS (SELECT 1 FROM public.entries e WHERE e.dog_id = p_dog_id AND e.show_id = p_show_id)
+        EXISTS (
+          SELECT 1 FROM public.entries e
+          WHERE e.dog_id = p_dog_id AND e.show_id = p_show_id AND e.deleted_at IS NULL
+        )
         OR EXISTS (
           SELECT 1
           FROM public.waitlist_entries w
           JOIN public.classes c ON c.id = w.class_id
           JOIN public.trials t ON t.id = c.trial_id
           WHERE w.dog_id = p_dog_id AND t.show_id = p_show_id
+            AND w.status IN ('waiting', 'offered', 'accepted')
         )
         OR EXISTS (
           SELECT 1 FROM public.entry_draw_requests r
           WHERE r.dog_id = p_dog_id AND r.show_id = p_show_id
+            AND r.status IN ('requested', 'drawn_in', 'waitlisted')
         )
       )
     ),

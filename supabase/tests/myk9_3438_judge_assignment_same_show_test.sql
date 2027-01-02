@@ -20,8 +20,6 @@ insert into public.people (id, first_name, last_name, auth_user_id) values
 insert into public.clubs (id, name) values
   ('00000000-0000-0000-0000-000003438021', 'MYK9-3438 Club A'),
   ('00000000-0000-0000-0000-000003438022', 'MYK9-3438 Club B');
--- MYK9-3918: these clubs are approved, so their staff may enter any dog.
-UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 insert into public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
 select '00000000-0000-0000-0000-000003438011', r.id, '00000000-0000-0000-0000-000003438021',
        true, '00000000-0000-0000-0000-000003438101'
@@ -363,8 +361,6 @@ insert into public.people (id, first_name, last_name) values
   ('00000000-0000-0000-0000-000003481011', 'Lock', 'Judge');
 insert into public.clubs (id, name) values
   ('00000000-0000-0000-0000-000003481021', 'MYK9-3481 Club');
--- MYK9-3918: these clubs are approved, so their staff may enter any dog.
-UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 insert into public.shows (id, name, organization, start_date, end_date, club_id, status) values
   ('00000000-0000-0000-0000-000003481031', 'MYK9-3481 Show', 'AKC', current_date, current_date,
    '00000000-0000-0000-0000-000003481021', 'published'),

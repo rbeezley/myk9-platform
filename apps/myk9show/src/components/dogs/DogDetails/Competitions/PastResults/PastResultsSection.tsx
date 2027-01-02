@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import ThreeDotMenu from '@/components/ui/ThreeDotMenu';
 import PastResultViewDialog from './PastResultViewDialog';
 import PastResultEditDialog from './PastResultEditDialog';
@@ -7,15 +7,13 @@ import StandardDialog from '@/components/common/StandardDialog';
 import type { PastResult } from '@/types/results-types';
 import { Eye, Edit, Trash2 } from 'lucide-react';
 import {
-  useManualResultsQuery,
   useUpdateManualResultMutation,
   useDeleteManualResultMutation,
 } from '@/hooks/queries/useManualResultsDatabase';
-import { useExhibitorResults } from '@/hooks/queries/useExhibitorResults';
+import { useDogResultSources } from '@/hooks/useDogResultSources';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import type { ManualResult } from '@/types/manual-result-types';
 import { deriveResultReleaseDisplay } from '@/features/result-card';
-import { useResultJudgeNames } from '@/hooks/queries/useResultJudgeNames';
 import ResultRows, { type ResultRow } from './ResultRows';
 import type { ResultFilter } from '../../Statistics/resultFilter';
 
@@ -62,23 +60,17 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
 
   const { user } = useAuthContext();
 
-  // Manual/external results — premium only
-  const { data: manualResults = [] } = useManualResultsQuery(isPremium ? dogId : '');
   const updateMutation = useUpdateManualResultMutation();
   const deleteMutation = useDeleteManualResultMutation();
 
-  // Platform-scored results
-  const {
-    data: exhibitorResults = [],
-    isError: resultsError,
-    isLoading: resultsLoading,
-    retry: retryResults,
-  } = useExhibitorResults(dogId);
-  const platformResults = useMemo(
-    () => exhibitorResults.filter(r => r.dogId === dogId),
-    [exhibitorResults, dogId]
-  );
-  const { judgeByClass } = useResultJudgeNames(platformResults.map(r => r.showId));
+  // The same rows the charts count. Premium gates adding and editing, never reading.
+  const { platform, manual, platformResults, judges } = useDogResultSources(dogId, {
+    withJudges: true,
+    refreshWhileOpen: false,
+  });
+  const { data: manualResults = [] } = manual;
+  const { isError: resultsError, isLoading: resultsLoading, retry: retryResults } = platform;
+  const { judgeByClass } = judges;
 
   const handleView = (result: PastResult) => {
     setSelectedResult(result);
@@ -193,7 +185,18 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
 
   return (
     <div className="myk9-section-content">
+      {judges.status === 'unavailable' && (
+        <div className="text-sm text-muted-foreground mb-3">
+          Judge names could not be loaded.{' '}
+          <button type="button" className="underline" onClick={() => void judges.refetch()}>
+            Try again
+          </button>
+        </div>
+      )}
       <ResultRows rows={rows} />
+      {filter && rows.length === 0 && !resultsLoading && !resultsError && (
+        <div className="text-center text-muted-foreground py-8">No {filter.value} results.</div>
+      )}
 
       {resultsError && (
         <div className="text-center text-muted-foreground py-8">

@@ -295,3 +295,17 @@ describe('spelled-out non-qualifying runs', () => {
     expect(stats.overall).toMatchObject({ nq: 1, total: 1 });
   });
 });
+
+describe('show count', () => {
+  it('tells two same-named outside shows apart, and keeps a weekend as one', () => {
+    const stats = computePerformanceStats(
+      [],
+      [
+        makeManualResult({ id: 'a', show_name: 'Spring Trial', trial_date: '2026-03-07' }),
+        makeManualResult({ id: 'b', show_name: 'Spring Trial', trial_date: '2026-03-08' }),
+        makeManualResult({ id: 'c', show_name: 'Spring Trial', trial_date: '2026-05-02' }),
+      ]
+    );
+    expect(stats.summary.showCount).toBe(2);
+  });
+});

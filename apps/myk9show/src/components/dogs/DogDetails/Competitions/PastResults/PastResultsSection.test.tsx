@@ -19,8 +19,12 @@ const { mockExhibitorResults } = vi.hoisted(() => ({
 vi.mock('@/hooks/queries/useExhibitorResults', () => ({
   useExhibitorResults: mockExhibitorResults,
 }));
+const { mockManualResults, mockJudges } = vi.hoisted(() => ({
+  mockManualResults: vi.fn((): unknown[] => []),
+  mockJudges: vi.fn((): string => 'ready'),
+}));
 vi.mock('@/hooks/queries/useManualResultsDatabase', () => ({
-  useManualResultsQuery: () => ({ data: [] }),
+  useManualResultsQuery: () => ({ data: mockManualResults() }),
   useCreateManualResultMutation: () => ({ mutate: vi.fn() }),
   useUpdateManualResultMutation: () => ({ mutate: vi.fn() }),
   useDeleteManualResultMutation: () => ({ mutate: vi.fn() }),
@@ -28,7 +32,8 @@ vi.mock('@/hooks/queries/useManualResultsDatabase', () => ({
 vi.mock('@/hooks/queries/useResultJudgeNames', () => ({
   useResultJudgeNames: () => ({
     judgeByClass: new Map([['class-1', { id: 'judge-1', name: 'Pat Donovan' }]]),
-    status: 'ready',
+    status: mockJudges(),
+    refetch: vi.fn(),
   }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -238,5 +243,47 @@ describe('PastResultsSection — narrowed from the charts (MYK9-3910)', () => {
     );
     expect(screen.getByText(/Interior Novice/)).toBeInTheDocument();
     expect(screen.queryByText(/Interior Advanced/)).not.toBeInTheDocument();
+  });
+});
+
+describe('PastResultsSection — same rows as the charts (MYK9-3910)', () => {
+  it('lists hand-added results for a viewer who cannot edit them', () => {
+    mockManualResults.mockReturnValueOnce([
+      {
+        id: 'm1',
+        show_name: 'Outside Trial',
+        trial_date: '2026-02-01',
+        element: 'Container',
+        level: 'Novice',
+        result_status: 'qualified',
+        search_time_seconds: 30,
+        placement: null,
+        points_earned: 0,
+        judge: null,
+      },
+    ]);
+    renderSection([]);
+    expect(screen.getByText('Outside Trial')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /actions|menu/i })).not.toBeInTheDocument();
+  });
+
+  it('says so, with a retry, when judge names could not be read', () => {
+    mockJudges.mockReturnValueOnce('unavailable');
+    renderSection([platformResult()]);
+    expect(screen.getByText(/Judge names could not be loaded/)).toBeInTheDocument();
+  });
+
+  it('says a picked level has no runs left instead of going blank', () => {
+    mockExhibitorResults.mockReturnValue({ data: [platformResult()] });
+    render(
+      <PastResultsSection
+        dogId="dog-willow"
+        isPremium={false}
+        addDialogOpen={false}
+        setAddDialogOpen={vi.fn()}
+        filter={{ kind: 'level', value: 'Master' }}
+      />
+    );
+    expect(screen.getByText('No Master results.')).toBeInTheDocument();
   });
 });

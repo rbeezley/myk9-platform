@@ -135,7 +135,7 @@ export function normalizeManualResult(r: ManualResult): NormalizedResult {
     source: 'manual',
     date: r.trial_date,
     showName: r.show_name,
-    showKey: `${r.show_name}|${r.trial_date.slice(0, 4)}`,
+    showKey: r.show_name,
     element: r.element,
     level: r.level,
     judge: r.judge,
@@ -223,6 +223,34 @@ function computeByJudge(results: NormalizedResult[]): JudgeStats[] {
         breakdown: computeBreakdown(group.results),
       };
     });
+}
+
+/** A show's days are consecutive; a longer gap means the name was used again. */
+const SAME_SHOW_GAP_DAYS = 3;
+
+/**
+ * Shows among these runs. Hand-added results carry only a show's name, so two
+ * dates under one name are one show only when they sit close together.
+ */
+function countShows(results: NormalizedResult[]): number {
+  const datesByShow = new Map<string, number[]>();
+  for (const r of results) {
+    const time = Date.parse(r.date);
+    const dates = datesByShow.get(r.showKey) ?? [];
+    // A myK9 show is one show whatever its dates; an undated run adds no second one.
+    if (r.source === 'manual' && !Number.isNaN(time)) dates.push(time);
+    datesByShow.set(r.showKey, dates);
+  }
+
+  let count = 0;
+  for (const dates of datesByShow.values()) {
+    dates.sort((a, b) => a - b);
+    const gaps = dates.filter(
+      (t, i) => i > 0 && t - dates[i - 1]! > SAME_SHOW_GAP_DAYS * 86_400_000
+    );
+    count += 1 + gaps.length;
+  }
+  return count;
 }
 
 /** Fewest runs before an element can be called the strongest. */
@@ -334,7 +362,7 @@ export function computePerformanceStats(
 
   const summary: PerformanceSummary = {
     totalCompetitions: started.length,
-    showCount: new Set(started.map(r => r.showKey)).size,
+    showCount: countShows(started),
     fastestTime,
     avgTime,
     firstDate: dates[0] || null,

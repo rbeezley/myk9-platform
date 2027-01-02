@@ -41,7 +41,7 @@ retired to [`archive/`](archive/) (kept for history, not maintained).
 
 | Doc                                                                                                              | Status    | Title                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------- |
-| [plan-training-journal.md](plan-training-journal.md) | 🟡 Active | Training journal: fixes, suggestions, search details, NQ reasons (MYK9-3912). |
+| [plan-training-journal.md](plan-training-journal.md)                                                             | 🟡 Active | Training journal: fixes, suggestions, search details, NQ reasons (MYK9-3912).                   |
 | [DEFERRED-WORK.md](DEFERRED-WORK.md)                                                                             | Reference | Deferred Work Items                                                                             |
 | [INTENT.md](INTENT.md)                                                                                           | Reference | myK9 Platform Intent Document                                                                   |
 | [admin-mcp-local-setup.md](admin-mcp-local-setup.md)                                                             | Reference | Site-Admin MCP — local setup (read-only diagnostics)                                            |

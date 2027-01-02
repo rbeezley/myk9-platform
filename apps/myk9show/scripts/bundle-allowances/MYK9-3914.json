@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3914",
+  "kb": 8,
+  "reason": "The What to work on card and its rules are new code in the training journal; CI measured the build 3.1 KB over the ceiling."
+}

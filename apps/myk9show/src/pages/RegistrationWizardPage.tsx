@@ -59,6 +59,7 @@ import {
 
 /** Stable id so the Next button can point at the blocked-reason text. */
 const PROCEED_BLOCKED_ID = 'registration-wizard-blocked-reason';
+const SLOW_SUBMIT_MESSAGE = "Still working on your entry. Please don't refresh or press Back.";
 
 function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => void }) {
   const wiz = useRegistrationWizard();
@@ -224,6 +225,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         nextLabel={currentStepId === 'payment' ? paymentSubmitLabel : 'Next'}
         backLabel={currentStep === 0 ? 'Cancel' : 'Back'}
         isLoading={isSubmitting}
+        slowLoadingMessage={isPaymentStep && !isStaff ? SLOW_SUBMIT_MESSAGE : undefined}
         {...(className ? { className } : {})}
         {...(showBlockedReason ? { blockedReasonId: PROCEED_BLOCKED_ID } : {})}
       />

@@ -279,3 +279,7 @@ BEGIN
   RETURN v_count;
 END;
 $function$;
+REVOKE ALL ON FUNCTION public.record_entry_agreement(uuid, uuid, uuid[], text, text, timestamp with time zone)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_entry_agreement(uuid, uuid, uuid[], text, text, timestamp with time zone)
+  TO authenticated, service_role;

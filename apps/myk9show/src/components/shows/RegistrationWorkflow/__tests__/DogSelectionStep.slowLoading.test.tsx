@@ -23,7 +23,7 @@ describe('DogSelectionStep slow loading (MYK9-3919)', () => {
 
     expect(
       screen.getByText(
-        "Lots of people are entering right now. Your dogs are still loading, so please don't refresh."
+        "This is taking longer than usual. Your dogs are still loading, so please don't refresh."
       )
     ).toBeInTheDocument();
   });

@@ -168,7 +168,7 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
     if (isLoading) {
       return (
         <div role="status" aria-label="Loading your dogs" className="space-y-4 py-2">
-          <SlowLoadingNotice message="Lots of people are entering right now. Your dogs are still loading, so please don't refresh." />
+          <SlowLoadingNotice message="This is taking longer than usual. Your dogs are still loading, so please don't refresh." />
           <div className="space-y-2">
             <Skeleton className="h-6 w-56" />
             <Skeleton className="h-4 w-80 max-w-full" />

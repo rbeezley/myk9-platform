@@ -54,6 +54,9 @@ export function TrainingProgressReportDialog({
             <section>
               <h3 className="mb-2 font-semibold">Sessions by Element</h3>
               <div className="space-y-2">
+                {report.bySkill.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No elements recorded yet.</p>
+                )}
                 {report.bySkill.map(row => (
                   <div
                     key={row.skill}

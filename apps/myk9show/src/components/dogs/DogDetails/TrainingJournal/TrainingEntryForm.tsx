@@ -36,7 +36,11 @@ export function TrainingEntryForm({ entry, onSubmit, onCancel }: TrainingEntryFo
         : [...prev.skills, element],
     }));
 
+  // The button submits outside a <form>, so the date input's `max` is not enforced for typed dates.
+  const isFutureDate = formatDateLocal(formData.date) > getTodayLocal();
+
   const handleSubmit = () => {
+    if (isFutureDate) return;
     onSubmit(formData as Omit<TrainingEntry, 'id'>);
     onCancel();
   };
@@ -89,8 +93,19 @@ export function TrainingEntryForm({ entry, onSubmit, onCancel }: TrainingEntryFo
               const date = parseLocalDateString(e.target.value);
               if (date) setFormData(prev => ({ ...prev, date }));
             }}
+            aria-invalid={isFutureDate}
+            aria-describedby={isFutureDate ? 'training-entry-date-error' : undefined}
             className="min-h-11"
           />
+          {isFutureDate && (
+            <p
+              id="training-entry-date-error"
+              role="alert"
+              className="mt-1 text-sm text-destructive"
+            >
+              The date can't be in the future.
+            </p>
+          )}
         </div>
 
         <div>
@@ -145,7 +160,11 @@ export function TrainingEntryForm({ entry, onSubmit, onCancel }: TrainingEntryFo
         <Button variant="outline" onClick={onCancel} className="min-h-11">
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={!formData.title.trim()} className="min-h-11">
+        <Button
+          onClick={handleSubmit}
+          disabled={!formData.title.trim() || isFutureDate}
+          className="min-h-11"
+        >
           {entry ? 'Update' : 'Add'} Entry
         </Button>
       </div>

@@ -70,6 +70,17 @@ describe('TrainingSection saving', () => {
     );
   });
 
+  it('does not save a session dated in the future', () => {
+    render(<TrainingSection dogId="dog-1" />);
+    fireEvent.click(screen.getByRole('button', { name: /new training session/i }));
+    fireEvent.change(screen.getByLabelText(/session title/i), { target: { value: 'Garage' } });
+    fireEvent.change(screen.getByLabelText(/^date$/i), { target: { value: '2099-01-01' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/future/i);
+    fireEvent.click(screen.getByRole('button', { name: /add entry/i }));
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
   it('keeps the saved date and elements when an entry is edited', () => {
     entriesRef.current = [saved];
     render(<TrainingSection dogId="dog-1" />);

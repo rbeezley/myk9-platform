@@ -159,13 +159,14 @@ describe('PastResultsSection — platform results release gate', () => {
   });
 
   // MYK9-263/MYK9-805: staff read through the posting mask, so the row carries a Q and a placement.
-  it('withholds the placement of a readable result and labels it preliminary before posting', () => {
+  it('withholds the placement of a readable result and labels it not counted before posting', () => {
     renderSection([
       unpostedResult({ resultStatus: 'qualified', resultText: 'Q', finalPlacement: 1 }),
     ]);
 
     expect(screen.getByText('Q')).toBeInTheDocument();
-    expect(screen.getByText('preliminary')).toBeInTheDocument();
+    expect(screen.getByText('not posted, not counted yet')).toBeInTheDocument();
+    expect(screen.queryByText('preliminary')).not.toBeInTheDocument();
     expect(screen.queryByText('#1')).not.toBeInTheDocument();
     expect(screen.queryByText('Results not posted yet')).not.toBeInTheDocument();
   });

@@ -25,6 +25,8 @@ export interface ResultRow {
   status: string | null;
   placement: number | null;
   preliminary: boolean;
+  /** A result staff can read before its class is posted: the figures above the list skip it. */
+  notCounted?: boolean;
   seconds: number | null;
   faults: number | null;
   /** The judge's words; the view sends them only to staff and the dog's own people. */
@@ -58,7 +60,11 @@ function Outcome({ row }: { row: ResultRow }) {
     <div className="flex gap-2 flex-wrap">
       <ResultBadge resultStatus={row.status} softNq />
       {row.placement != null && <span className={CHIP}>#{row.placement}</span>}
-      {row.preliminary && <span className={CHIP}>preliminary</span>}
+      {(row.notCounted || row.preliminary) && (
+        <span className={CHIP}>
+          {row.notCounted ? 'not posted, not counted yet' : 'preliminary'}
+        </span>
+      )}
       {row.points != null && <span className={CHIP}>{row.points} pts</span>}
     </div>
   );
@@ -84,11 +90,15 @@ function ResultTable({ rows }: { rows: ResultRow[] }) {
       <tbody>
         {rows.map(row => (
           <tr key={row.key} className="border-b border-border align-top last:border-0">
-            <td className="px-1.5 py-3">{dateLabel(row.date)}</td>
+            <td className="px-1.5 py-3">
+              {dateLabel(row.date)}
+              <div>
+                <ShowSourceBadge source={row.source} />
+              </div>
+            </td>
             <td className="px-1.5 py-3">
               <ShowName row={row} />
               <div className="text-muted-foreground">{row.className}</div>
-              <ShowSourceBadge source={row.source} />
             </td>
             <td className="px-1.5 py-3">{row.judge}</td>
             <td className="px-1.5 py-3">
@@ -117,10 +127,7 @@ function ResultCards({ rows }: { rows: ResultRow[] }) {
       {rows.map(row => (
         <li key={row.key} className="myk9-record-card">
           <div className="myk9-record-header">
-            <div className="flex items-center gap-2">
-              <ShowSourceBadge source={row.source} />
-              <ShowName row={row} />
-            </div>
+            <ShowName row={row} />
             {row.actions}
           </div>
           <div className="myk9-record-content">
@@ -134,7 +141,8 @@ function ResultCards({ rows }: { rows: ResultRow[] }) {
             {row.status != null && (
               <RunDetail seconds={row.seconds} faults={row.faults} reason={row.reason} />
             )}
-            <div className="myk9-record-meta">{dateLabel(row.date)}</div>
+            <div className="myk9-record-meta mb-1">{dateLabel(row.date)}</div>
+            <ShowSourceBadge source={row.source} />
           </div>
         </li>
       ))}

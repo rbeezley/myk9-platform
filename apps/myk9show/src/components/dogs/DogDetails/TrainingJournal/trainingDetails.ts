@@ -25,7 +25,9 @@ export function detailTags(details: TrainingDetails | null | undefined): string[
     hideAge && `Hide sat ${hideAge}`,
     weather,
     blind === true && 'Blind',
-    ...(distractions ?? []),
+    blind === false && 'Knew the hides',
+    // The column accepts any JSON object, so the stored shape is not guaranteed.
+    ...(Array.isArray(distractions) ? distractions : []),
     difficulty && `Difficulty ${difficulty} of 5`,
   ].filter((tag): tag is string => typeof tag === 'string' && tag !== '');
 }

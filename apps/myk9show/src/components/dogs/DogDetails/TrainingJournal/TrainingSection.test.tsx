@@ -168,4 +168,37 @@ describe('TrainingSection search details', () => {
 
     expect(screen.getByText('2 hides · Blind')).toBeInTheDocument();
   });
+
+  it('says so when the handler knew where the hides were', () => {
+    entriesRef.current = [{ ...saved, details: { blind: false } }];
+    render(<TrainingSection dogId="dog-1" />);
+
+    expect(screen.getByText('Knew the hides')).toBeInTheDocument();
+  });
+
+  it('still renders an entry whose stored distractions are not a list', () => {
+    entriesRef.current = [{ ...saved, details: { hides: 1, distractions: 5 } }];
+    render(<TrainingSection dogId="dog-1" />);
+
+    expect(screen.getByText('1 hide')).toBeInTheDocument();
+  });
+
+  it('keeps the saved details when an entry is edited', () => {
+    entriesRef.current = [{ ...saved, details: { hides: 2, odor: 'Birch' } }];
+    render(<TrainingSection dogId="dog-1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Old drill' }));
+    fireEvent.click(screen.getByRole('button', { name: /update entry/i }));
+
+    expect(updateMock.mock.calls[0]![0].updates.details).toEqual({ hides: 2, odor: 'Birch' });
+  });
+
+  it('clears the saved details when the last one is removed', () => {
+    entriesRef.current = [{ ...saved, details: { odor: 'Birch' } }];
+    render(<TrainingSection dogId="dog-1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Old drill' }));
+    fireEvent.change(screen.getByLabelText('Odor'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /update entry/i }));
+
+    expect(updateMock.mock.calls[0]![0].updates.details).toBeNull();
+  });
 });

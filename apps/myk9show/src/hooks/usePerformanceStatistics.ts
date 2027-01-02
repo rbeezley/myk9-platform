@@ -15,25 +15,14 @@ export function usePerformanceStatistics(
   /** Reads judge names for the by-judge chart; a summary does not need them. */
   { withJudges = false }: { withJudges?: boolean } = {}
 ) {
-  const { platform, manual, platformResults, judges } = useDogResultSources(dogId, {
-    withJudges,
-    refreshWhileOpen: withJudges,
-  });
-  const { isLoading: loadingResults, isError: errorResults, refetch: refetchResults } = platform;
   const {
-    data: manualResults = NO_MANUAL_RESULTS,
-    isLoading: loadingManual,
-    isError: errorManual,
-    refetch: refetchManual,
-  } = manual;
-
-  const isLoading = loadingResults || loadingManual;
-  const isError = errorResults || errorManual;
-
-  const refetch = () => {
-    void refetchResults();
-    void refetchManual();
-  };
+    platformResults,
+    manualResults = NO_MANUAL_RESULTS,
+    isLoading,
+    isError,
+    retry: refetch,
+    judges,
+  } = useDogResultSources(dogId, { withJudges, refreshWhileOpen: withJudges });
 
   const unreleasedCount = useMemo(() => countUnreleased(platformResults), [platformResults]);
 

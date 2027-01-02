@@ -28,5 +28,15 @@ export function useDogResultSources(
   );
   const judges = useResultJudgeNames(withJudges ? platformResults.map(r => r.showId) : []);
 
-  return { platform, manual, platformResults, judges };
+  // One verdict on whether the two reads are in, so no reader can call a half-read dog empty.
+  // A hand-added read paused offline with nothing cached has not answered either.
+  const manualUnavailable = manual.isPending && manual.fetchStatus === 'paused';
+  const isError = platform.isError || manual.isError || manualUnavailable;
+  const isLoading = !isError && (platform.isLoading || manual.isLoading);
+  const retry = () => {
+    void platform.retry();
+    void manual.refetch();
+  };
+
+  return { platformResults, manualResults: manual.data, isLoading, isError, retry, judges };
 }

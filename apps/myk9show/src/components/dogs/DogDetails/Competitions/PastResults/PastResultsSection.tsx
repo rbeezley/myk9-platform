@@ -64,12 +64,14 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
   const deleteMutation = useDeleteManualResultMutation();
 
   // The same rows the charts count. Premium gates adding and editing, never reading.
-  const { platform, manual, platformResults, judges } = useDogResultSources(dogId, {
-    withJudges: true,
-    refreshWhileOpen: false,
-  });
-  const { data: manualResults = [] } = manual;
-  const { isError: resultsError, isLoading: resultsLoading, retry: retryResults } = platform;
+  const {
+    platformResults,
+    manualResults = [],
+    isLoading,
+    isError,
+    retry,
+    judges,
+  } = useDogResultSources(dogId, { withJudges: true, refreshWhileOpen: false });
   const { judgeByClass } = judges;
 
   const handleView = (result: PastResult) => {
@@ -194,31 +196,25 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
         </div>
       )}
       <ResultRows rows={rows} />
-      {filter && rows.length === 0 && !resultsLoading && !resultsError && (
-        <div className="text-center text-muted-foreground py-8">No {filter.value} results.</div>
-      )}
-
-      {resultsError && (
+      {/* One message at most: failed, still reading, or empty. */}
+      {isError ? (
         <div className="text-center text-muted-foreground py-8">
           Results could not be loaded right now.{' '}
-          <button type="button" className="underline" onClick={() => void retryResults()}>
+          <button type="button" className="underline" onClick={retry}>
             Try again
           </button>
         </div>
-      )}
-      {resultsLoading && (
+      ) : isLoading ? (
         <div className="text-center text-muted-foreground py-8">Loading results…</div>
-      )}
-      {!resultsError &&
-        !resultsLoading &&
-        platformResults.length === 0 &&
-        manualResults.length === 0 && (
-          <div className="text-center text-muted-foreground py-8">
-            {isPremium
+      ) : rows.length === 0 ? (
+        <div className="text-center text-muted-foreground py-8">
+          {filter && platformRows.length + manualRows.length > 0
+            ? `No ${filter.value} results.`
+            : isPremium
               ? 'No results yet. Add an external result or enter shows through the platform.'
               : 'No results yet. Results from shows run on myK9Show will appear here automatically.'}
-          </div>
-        )}
+        </div>
+      ) : null}
 
       <PastResultViewDialog
         open={viewDialogOpen}

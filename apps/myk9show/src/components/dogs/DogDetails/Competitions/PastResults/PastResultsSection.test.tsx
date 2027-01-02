@@ -19,12 +19,14 @@ const { mockExhibitorResults } = vi.hoisted(() => ({
 vi.mock('@/hooks/queries/useExhibitorResults', () => ({
   useExhibitorResults: mockExhibitorResults,
 }));
-const { mockManualResults, mockJudges } = vi.hoisted(() => ({
+const { mockManualResults, mockJudges, mockRefetchJudges, mockManualState } = vi.hoisted(() => ({
+  mockRefetchJudges: vi.fn(),
+  mockManualState: vi.fn((): Record<string, unknown> => ({})),
   mockManualResults: vi.fn((): unknown[] => []),
   mockJudges: vi.fn((): string => 'ready'),
 }));
 vi.mock('@/hooks/queries/useManualResultsDatabase', () => ({
-  useManualResultsQuery: () => ({ data: mockManualResults() }),
+  useManualResultsQuery: () => ({ data: mockManualResults(), ...mockManualState() }),
   useCreateManualResultMutation: () => ({ mutate: vi.fn() }),
   useUpdateManualResultMutation: () => ({ mutate: vi.fn() }),
   useDeleteManualResultMutation: () => ({ mutate: vi.fn() }),
@@ -33,7 +35,7 @@ vi.mock('@/hooks/queries/useResultJudgeNames', () => ({
   useResultJudgeNames: () => ({
     judgeByClass: new Map([['class-1', { id: 'judge-1', name: 'Pat Donovan' }]]),
     status: mockJudges(),
-    refetch: vi.fn(),
+    refetch: mockRefetchJudges,
   }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -271,6 +273,35 @@ describe('PastResultsSection — same rows as the charts (MYK9-3910)', () => {
     mockJudges.mockReturnValueOnce('unavailable');
     renderSection([platformResult()]);
     expect(screen.getByText(/Judge names could not be loaded/)).toBeInTheDocument();
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect(mockRefetchJudges).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call the list empty while hand-added results are still loading', () => {
+    mockManualState.mockReturnValueOnce({ data: undefined, isLoading: true });
+    renderSection([]);
+    expect(screen.getByText('Loading results…')).toBeInTheDocument();
+    expect(screen.queryByText(/No results yet/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['failed', { isError: true }],
+    ['paused offline', { isPending: true, fetchStatus: 'paused' }],
+  ])('offers a retry when the hand-added read %s', (_, state) => {
+    const refetch = vi.fn();
+    mockManualState.mockReturnValueOnce({ data: undefined, refetch, ...state });
+    mockExhibitorResults.mockReturnValue({ data: [], retry: vi.fn() });
+    render(
+      <PastResultsSection
+        dogId="dog-willow"
+        isPremium={false}
+        addDialogOpen={false}
+        setAddDialogOpen={vi.fn()}
+      />
+    );
+    expect(screen.queryByText(/No results yet/)).not.toBeInTheDocument();
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it('says a picked level has no runs left instead of going blank', () => {

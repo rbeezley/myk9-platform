@@ -9,17 +9,7 @@ import { ListFilterBar, ListResultLine } from '@/components/list-toolkit';
 import TrainingDeleteConfirmDialog from './TrainingDeleteConfirmDialog';
 import { TrainingEntryForm } from './TrainingEntryForm';
 import { progressLabels } from './TrainingJournal.constants';
-import {
-  BookOpen,
-  Plus,
-  Calendar,
-  Clock,
-  Star,
-  Image,
-  TrendingUp,
-  Award,
-  Trash2,
-} from 'lucide-react';
+import { BookOpen, Plus, Calendar, Clock, Image, TrendingUp, Award, Trash2 } from 'lucide-react';
 import { SafeHTML } from '@/utils/sanitization';
 import { TrainingProgressReportDialog } from './TrainingProgressReportDialog';
 import { TrainingGoalsDialog } from './TrainingGoalsDialog';
@@ -32,11 +22,9 @@ export interface TrainingEntry {
   date: Date;
   duration: number; // minutes
   skills: string[];
-  difficulty: 1 | 2 | 3 | 4 | 5;
   progress: 'excellent' | 'good' | 'fair' | 'needs_work';
   photos: string[];
   notes?: string;
-  goals?: string[];
 }
 
 interface EnhancedTrainingJournalProps {
@@ -217,11 +205,6 @@ export function EnhancedTrainingJournal({
                     </div>
                     <div className="flex items-center gap-2">
                       <div className={`w-3 h-3 rounded-full ${progressColors[entry.progress]}`} />
-                      <div className="flex">
-                        {Array.from({ length: entry.difficulty }, (_, i) => (
-                          <Star key={i} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                        ))}
-                      </div>
                     </div>
                   </div>
                 </CardHeader>

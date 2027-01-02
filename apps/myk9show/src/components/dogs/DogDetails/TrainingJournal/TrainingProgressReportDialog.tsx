@@ -32,7 +32,7 @@ export function TrainingProgressReportDialog({
         </DialogHeader>
         {entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Add a training session to see progress by skill, assessment, and time.
+            Add a training session to see progress by element, assessment, and time.
           </p>
         ) : (
           <div className="space-y-6">
@@ -47,12 +47,12 @@ export function TrainingProgressReportDialog({
               </div>
               <div className="rounded-md border p-3">
                 <p className="text-2xl font-bold">{report.bySkill.length}</p>
-                <p className="text-sm text-muted-foreground">Skills</p>
+                <p className="text-sm text-muted-foreground">Elements</p>
               </div>
             </div>
 
             <section>
-              <h3 className="mb-2 font-semibold">Sessions by Skill</h3>
+              <h3 className="mb-2 font-semibold">Sessions by Element</h3>
               <div className="space-y-2">
                 {report.bySkill.map(row => (
                   <div

@@ -25,7 +25,6 @@ const entry: TrainingEntry = {
   date: new Date('2026-05-01T12:00:00Z'),
   duration: 30,
   skills: ['Containers'],
-  difficulty: 3,
   progress: 'excellent',
   photos: [],
 };
@@ -102,7 +101,7 @@ describe('EnhancedTrainingJournal accessibility', () => {
 
     expect(screen.getByLabelText(/session title/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/duration \(minutes\)/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^difficulty$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^date$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^progress$/i)).toBeInTheDocument();
   });
 

@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { RichTextEditor } from './RichTextEditor';
 import type { TrainingEntry } from './EnhancedTrainingJournal';
 import { progressLabels } from './TrainingJournal.constants';
+import { TRAINING_ELEMENTS } from './trainingElements';
+import { formatDateLocal, getTodayLocal, parseLocalDateString } from '@/utils/dateLocal';
 
 interface TrainingEntryFormProps {
   entry?: TrainingEntry;
@@ -18,12 +20,21 @@ export function TrainingEntryForm({ entry, onSubmit, onCancel }: TrainingEntryFo
     date: entry?.date || new Date(),
     duration: entry?.duration || 30,
     skills: entry?.skills || [],
-    difficulty: entry?.difficulty || 3,
     progress: entry?.progress || 'good',
     photos: entry?.photos || [],
     notes: entry?.notes || '',
-    goals: entry?.goals || [],
   });
+
+  // Keep any element an older entry carries that is not in the list, so editing never drops it.
+  const elementChoices = [...new Set([...TRAINING_ELEMENTS, ...(entry?.skills ?? []), 'Other'])];
+
+  const toggleElement = (element: string) =>
+    setFormData(prev => ({
+      ...prev,
+      skills: prev.skills.includes(element)
+        ? prev.skills.filter(skill => skill !== element)
+        : [...prev.skills, element],
+    }));
 
   const handleSubmit = () => {
     onSubmit(formData as Omit<TrainingEntry, 'id'>);
@@ -32,7 +43,25 @@ export function TrainingEntryForm({ entry, onSubmit, onCancel }: TrainingEntryFo
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <fieldset>
+        <legend className="block text-sm font-medium mb-2">What did you work on?</legend>
+        <div className="flex flex-wrap gap-2">
+          {elementChoices.map(element => (
+            <Button
+              key={element}
+              type="button"
+              variant={formData.skills.includes(element) ? 'default' : 'outline'}
+              aria-pressed={formData.skills.includes(element)}
+              onClick={() => toggleElement(element)}
+              className="min-h-11 rounded-full"
+            >
+              {element}
+            </Button>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label htmlFor="training-entry-title" className="block text-sm font-medium mb-2">
             Session Title <span aria-hidden="true">*</span>
@@ -43,6 +72,23 @@ export function TrainingEntryForm({ entry, onSubmit, onCancel }: TrainingEntryFo
             value={formData.title}
             onChange={e => setFormData(prev => ({ ...prev, title: e.target.value }))}
             placeholder="e.g., Basic obedience training"
+            className="min-h-11"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="training-entry-date" className="block text-sm font-medium mb-2">
+            Date
+          </label>
+          <Input
+            id="training-entry-date"
+            type="date"
+            max={getTodayLocal()}
+            value={formatDateLocal(formData.date)}
+            onChange={e => {
+              const date = parseLocalDateString(e.target.value);
+              if (date) setFormData(prev => ({ ...prev, date }));
+            }}
             className="min-h-11"
           />
         </div>
@@ -60,29 +106,6 @@ export function TrainingEntryForm({ entry, onSubmit, onCancel }: TrainingEntryFo
             }
             className="min-h-11"
           />
-        </div>
-
-        <div>
-          <label htmlFor="training-entry-difficulty" className="block text-sm font-medium mb-2">
-            Difficulty
-          </label>
-          <select
-            id="training-entry-difficulty"
-            value={formData.difficulty}
-            onChange={e =>
-              setFormData(prev => ({
-                ...prev,
-                difficulty: parseInt(e.target.value) as 1 | 2 | 3 | 4 | 5,
-              }))
-            }
-            className="w-full px-3 py-2 border rounded-md min-h-11"
-          >
-            {[1, 2, 3, 4, 5].map(level => (
-              <option key={level} value={level}>
-                {'★'.repeat(level)} {level === 1 ? 'Very Easy' : level === 5 ? 'Very Hard' : ''}
-              </option>
-            ))}
-          </select>
         </div>
 
         <div>

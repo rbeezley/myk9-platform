@@ -116,17 +116,24 @@ BEGIN
   PERFORM pg_temp.try_code('n0000', 'net-venue');
   PERFORM pg_temp.expect('venue at 20', pg_temp.try_code('a3917', 'net-venue'), 'blocked:platform');
 
-  -- Staff sign-ins make at most 10 known networks per show.
+  -- Staff sign-ins make at most 10 known networks per show: the first 10 by their first staff
+  -- sign-in. net-early-1..10 come first, one minute apart; net-late is the eleventh, before the
+  -- venue's sign-in above, which becomes the twelfth.
   FOR i IN 1..10 LOOP
     INSERT INTO public.login_attempts (ip_address, success, passcode_prefix, license_key, created_at)
-    VALUES ('net-early-' || i, true, 'j', v_show, now() - interval '50 minutes');
+    VALUES ('net-early-' || i, true, 'j', v_show, now() - interval '60 minutes' + i * interval '1 minute');
   END LOOP;
+  INSERT INTO public.login_attempts (ip_address, success, passcode_prefix, license_key, created_at)
+  VALUES ('net-late', true, 's', v_show, now() - interval '40 minutes');
   PERFORM pg_temp.expect('tenth staff network',
     pg_temp.try_code('a3917', 'net-early-10'), 'ok');
-  PERFORM pg_temp.expect('eleventh staff network',
-    pg_temp.try_code('s3917', 'net-late'), 'ok');
   PERFORM pg_temp.expect('eleventh is not known',
     pg_temp.try_code('a3917', 'net-late'), 'blocked:platform');
+  PERFORM pg_temp.expect('twelfth is not known',
+    pg_temp.try_code('a3917', 'net-venue'), 'blocked:platform');
+  DELETE FROM public.login_attempts WHERE ip_address = 'net-early-10';
+  PERFORM pg_temp.expect('eleventh moves up to tenth',
+    pg_temp.try_code('a3917', 'net-late'), 'ok');
 
   -- The brake lets go once the counted codes are a day old.
   UPDATE public.login_attempts SET created_at = created_at - interval '24 hours'

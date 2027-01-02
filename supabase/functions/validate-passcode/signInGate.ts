@@ -57,7 +57,7 @@ export type BlockedScope = 'device' | 'network' | 'platform';
 export function blockedMessage(scope: BlockedScope, seconds: number): string {
   if (scope === 'platform') {
     // MYK9-3917: waiting is rarely the answer here, so lead with what works now.
-    return 'Sign-in with this code is paused on new connections. Join the Wi-Fi the show staff use, or try again later.';
+    return 'Sign-in with this code is paused on new connections. Try the Wi-Fi the show staff use. If that does not work, try again later.';
   }
   const wait = describeWait(seconds);
   return scope === 'device'

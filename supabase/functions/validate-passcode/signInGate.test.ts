@@ -154,7 +154,7 @@ describe('blockedMessage', () => {
 
   it('tells a braked phone what to do instead of a wait', () => {
     const message = blockedMessage('platform', 7200);
-    expect(message).toContain('Join the Wi-Fi the show staff use');
+    expect(message).toContain('Try the Wi-Fi the show staff use');
     expect(message).not.toContain('secretary');
     expect(message).not.toMatch(/hour|minute/);
   });

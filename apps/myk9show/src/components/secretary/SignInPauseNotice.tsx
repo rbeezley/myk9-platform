@@ -121,7 +121,8 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
         {status.brakeOn || (status.paused && status.brakeActive) ? (
           <p>
             Many wrong codes were entered across myK9, so some access codes work only on connections
-            your show staff have already used. Have people join the Wi-Fi your staff use.{' '}
+            your show staff have already used. Have people try the Wi-Fi your staff use; if that
+            does not work either, wait.{' '}
             {status.paused ? '' : 'People already signed in are not affected. '}This ends on its
             own.
           </p>

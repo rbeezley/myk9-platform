@@ -21,6 +21,8 @@
 
 /** STABLE reads: deadlined. A POST rpc is never retried here (only GET and HEAD are). */
 export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
+  // STABLE; read as a PostgREST computed column (select=*,added_by_me), never through rpc().
+  'added_by_me',
   'admin_club_readiness',
   'audit_cron_vault_secrets',
   'can_accept_online_entry_payment',

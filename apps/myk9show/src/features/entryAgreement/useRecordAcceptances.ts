@@ -8,6 +8,7 @@ import {
   recordEntryAgreement,
   type AgreementAcceptance,
 } from './entryAgreementRecord';
+import { rememberRecordedAgreement } from './agreementCarryOver';
 
 interface Args {
   showId: string | undefined;
@@ -20,6 +21,8 @@ interface Args {
   /** This entry can be saved on the device, so its record can wait there too. */
   canFileOffline: boolean;
   recordWaivers: () => Promise<PaperWaiverFiling | undefined>;
+  /** The signed-in account, so /cart reuses her recorded agreement only for her (MYK9-3920). */
+  userId?: string | undefined;
 }
 
 /**
@@ -34,6 +37,7 @@ export function useRecordAcceptances({
   staff,
   canFileOffline,
   recordWaivers,
+  userId,
 }: Args): () => Promise<PaperWaiverFiling | undefined> {
   return useCallback(async () => {
     const waivers = await recordWaivers();
@@ -67,6 +71,10 @@ export function useRecordAcceptances({
       if (canFileOffline && error instanceof AgreementUnreachableError) return queued();
       throw error;
     }
+    // MYK9-3920: her own online agreement, now on the server, stands on /cart too.
+    if (!staff && userId) {
+      rememberRecordedAgreement({ ...signed, userId, showId, dogIds, recordedAtMs: Date.now() });
+    }
     return waivers;
-  }, [showId, dogIds, acceptance, staff, canFileOffline, recordWaivers]);
+  }, [showId, dogIds, acceptance, staff, canFileOffline, recordWaivers, userId]);
 }

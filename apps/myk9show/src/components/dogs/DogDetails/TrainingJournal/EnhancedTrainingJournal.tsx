@@ -13,7 +13,8 @@ import { BookOpen, Plus, Calendar, Clock, Image, TrendingUp, Award, Trash2 } fro
 import { SafeHTML } from '@/utils/sanitization';
 import { TrainingProgressReportDialog } from './TrainingProgressReportDialog';
 import { TrainingGoalsDialog } from './TrainingGoalsDialog';
-import type { TrainingGoal } from '@/types/training';
+import { detailTags } from './trainingDetails';
+import type { TrainingDetails, TrainingGoal } from '@/types/training';
 
 export interface TrainingEntry {
   id: string;
@@ -25,6 +26,7 @@ export interface TrainingEntry {
   progress: 'excellent' | 'good' | 'fair' | 'needs_work';
   photos: string[];
   notes?: string;
+  details?: TrainingDetails | null;
 }
 
 interface EnhancedTrainingJournalProps {
@@ -246,6 +248,12 @@ export function EnhancedTrainingJournal({
                         </Badge>
                       )}
                     </div>
+                  )}
+
+                  {detailTags(entry.details).length > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      {detailTags(entry.details).join(' · ')}
+                    </p>
                   )}
 
                   {entry.photos.length > 0 && (

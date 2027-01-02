@@ -137,6 +137,7 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
       preliminary: release.isPreliminary,
       seconds: result.searchTimeSeconds,
       faults: result.totalFaults,
+      reason: result.disqualificationReason,
       points: null,
     };
   });

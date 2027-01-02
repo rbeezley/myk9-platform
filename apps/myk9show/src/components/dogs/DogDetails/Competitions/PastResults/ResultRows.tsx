@@ -27,6 +27,8 @@ export interface ResultRow {
   preliminary: boolean;
   seconds: number | null;
   faults: number | null;
+  /** The judge's words; the view sends them only to staff and the dog's own people. */
+  reason?: string | null | undefined;
   points: number | null;
   actions?: React.ReactNode;
 }
@@ -91,6 +93,11 @@ function ResultTable({ rows }: { rows: ResultRow[] }) {
             <td className="px-1.5 py-3">{row.judge}</td>
             <td className="px-1.5 py-3">
               <Outcome row={row} />
+              {row.status != null && row.reason && (
+                <div className="mt-1 break-words text-muted-foreground">
+                  Judge’s reason: {row.reason}
+                </div>
+              )}
             </td>
             <td className="px-1.5 py-3 tabular-nums">
               {row.status != null && row.seconds != null && formatSecondsAsMSSCC(row.seconds)}
@@ -124,7 +131,9 @@ function ResultCards({ rows }: { rows: ResultRow[] }) {
             <div className="mb-2">
               <Outcome row={row} />
             </div>
-            {row.status != null && <RunDetail seconds={row.seconds} faults={row.faults} />}
+            {row.status != null && (
+              <RunDetail seconds={row.seconds} faults={row.faults} reason={row.reason} />
+            )}
             <div className="myk9-record-meta">{dateLabel(row.date)}</div>
           </div>
         </li>

@@ -56,6 +56,8 @@ ALTER TABLE public.shows ALTER COLUMN online_entries_enabled SET DEFAULT true;
 
 INSERT INTO public.clubs (id, name)
 VALUES ('00000000-0000-0000-0000-000000642010', 'MYK9-642 Test Club');
+-- MYK9-3918: these clubs are approved, so their staff may enter any dog.
+UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 
 -- Fees are the reproduction's: pre-entry 30.00, day-of 35.00. `start_date` and
 -- `entry_close_date` are timestamptz stored at midnight UTC, which is how the

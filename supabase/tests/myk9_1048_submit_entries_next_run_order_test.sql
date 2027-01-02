@@ -49,6 +49,8 @@ ALTER TABLE public.shows ALTER COLUMN online_entries_enabled SET DEFAULT true;
 
 INSERT INTO public.clubs (id, name)
 VALUES ('00000000-0000-0000-0000-000001048010', 'MYK9-1048 Test Club');
+-- MYK9-3918: these clubs are approved, so their staff may enter any dog.
+UPDATE public.clubs SET authorized_at = now() WHERE authorized_at IS NULL;
 
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status,
                           entry_open_date, entry_close_date,

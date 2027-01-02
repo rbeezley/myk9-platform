@@ -11736,6 +11736,7 @@ export type Database = {
           content: string | null
           created_at: string
           date: string
+          details: Json | null
           dog_id: string
           duration_minutes: number | null
           goals: string[] | null
@@ -11754,6 +11755,7 @@ export type Database = {
           content?: string | null
           created_at?: string
           date?: string
+          details?: Json | null
           dog_id: string
           duration_minutes?: number | null
           goals?: string[] | null
@@ -11771,6 +11773,7 @@ export type Database = {
           content?: string | null
           created_at?: string
           date?: string
+          details?: Json | null
           dog_id?: string
           duration_minutes?: number | null
           goals?: string[] | null
@@ -15270,6 +15273,10 @@ export type Database = {
       }
       can_change_dog_owner: { Args: { p_dog_id: string }; Returns: boolean }
       can_edit_dog: { Args: { p_dog_id: string }; Returns: boolean }
+      can_enter_dog_at_show: {
+        Args: { p_dog_id: string; p_entry_id: string; p_show_id: string }
+        Returns: boolean
+      }
       can_edit_person: { Args: { p_person_id: string }; Returns: boolean }
       can_manage_passcode_pause: {
         Args: { p_show_id: string }

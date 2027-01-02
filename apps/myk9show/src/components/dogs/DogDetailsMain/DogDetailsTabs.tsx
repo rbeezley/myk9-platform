@@ -63,7 +63,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
             coOwner={coOwner}
             welcomeActions={welcomeActions}
           >
-            {features.statisticsTab && <StatisticsCard dogId={dog.id} />}
+            {features.statisticsTab && isPremium && <StatisticsCard dogId={dog.id} />}
             {isPremium && <TitleProgressSection dogId={dog.id} />}
           </ActivityTab>
         </div>

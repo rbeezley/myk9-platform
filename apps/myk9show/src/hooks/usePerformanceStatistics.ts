@@ -44,12 +44,21 @@ export function usePerformanceStatistics(
     () => onlyReleasedResults(allExhibitorResults).filter(r => r.dogId === dogId),
     [allExhibitorResults, dogId]
   );
-  const judgeByClass = useResultJudgeNames(withJudges ? dogResults.map(r => r.showId) : []);
+  const judges = useResultJudgeNames(withJudges ? dogResults.map(r => r.showId) : []);
+  const { judgeByClass } = judges;
 
   const stats = useMemo<PerformanceStats | null>(() => {
     if (isLoading || isError) return null;
     return computePerformanceStats(dogResults, manualResults, judgeByClass);
   }, [isLoading, isError, dogResults, manualResults, judgeByClass]);
 
-  return { stats, unreleasedCount, isLoading, isError, refetch };
+  return {
+    stats,
+    unreleasedCount,
+    isLoading,
+    isError,
+    refetch,
+    judgesFailed: judges.isError,
+    retryJudges: () => void judges.refetch(),
+  };
 }

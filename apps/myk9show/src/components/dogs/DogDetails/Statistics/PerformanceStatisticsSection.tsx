@@ -19,9 +19,8 @@ interface PerformanceStatisticsSectionProps {
 }
 
 const PerformanceStatisticsSection: React.FC<PerformanceStatisticsSectionProps> = ({ dogId }) => {
-  const { stats, unreleasedCount, isLoading, isError, refetch } = usePerformanceStatistics(dogId, {
-    withJudges: true,
-  });
+  const { stats, unreleasedCount, isLoading, isError, refetch, judgesFailed, retryJudges } =
+    usePerformanceStatistics(dogId, { withJudges: true });
   const resultsHref = useDogSectionHref('shows');
 
   if (isLoading) {
@@ -93,7 +92,18 @@ const PerformanceStatisticsSection: React.FC<PerformanceStatisticsSectionProps> 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ResultsDistributionChart overall={stats.overall} />
         <ElementBreakdownChart byElement={stats.byElement} />
-        <JudgePerformanceChart byJudge={stats.byJudge} />
+        {judgesFailed ? (
+          <div role="alert" className="border rounded-xl p-4 space-y-3">
+            <p className="text-sm text-muted-foreground">
+              We couldn&rsquo;t load judge names, so the chart by judge is not shown.
+            </p>
+            <Button variant="outline" className="h-11" onClick={retryJudges}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <JudgePerformanceChart byJudge={stats.byJudge} />
+        )}
         <ProgressTimelineChart timeline={stats.timeline} />
       </div>
 

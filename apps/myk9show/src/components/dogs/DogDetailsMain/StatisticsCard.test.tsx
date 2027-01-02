@@ -47,13 +47,28 @@ describe('judge breakdown (MYK9-3910)', () => {
     const stats = computePerformanceStats(
       [run('a', 'qualified'), run('b', 'nq')],
       [],
-      new Map([['a', 'Pat Donovan']])
+      new Map([['a', { id: 'p1', name: 'Pat Donovan' }]])
     );
     expect(stats.byJudge).toEqual([
       expect.objectContaining({
         judge: 'Pat Donovan',
         breakdown: expect.objectContaining({ qualified: 1, total: 1 }),
       }),
+    ]);
+  });
+
+  it('keeps two judges who share a name apart', () => {
+    const stats = computePerformanceStats(
+      [run('a', 'qualified'), run('b', 'nq')],
+      [],
+      new Map([
+        ['a', { id: 'p1', name: 'Pat Donovan' }],
+        ['b', { id: 'p2', name: 'Pat Donovan' }],
+      ])
+    );
+    expect(stats.byJudge.map(j => [j.judge, j.breakdown.total])).toEqual([
+      ['Pat Donovan', 1],
+      ['Pat Donovan (2)', 1],
     ]);
   });
 });

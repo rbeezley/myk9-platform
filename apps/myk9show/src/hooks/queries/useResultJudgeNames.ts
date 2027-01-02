@@ -2,24 +2,26 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchShowsJudgeNameParts } from '@/services/database/_shared/judgeNamesByClass';
 import { cacheStrategies } from '@/lib/queryClient';
+import type { ResultJudge } from '@/services/performanceStatsEngine';
 
 /**
- * Confirmed judge name by class id for the shows given, through the public
+ * Confirmed judge by class id for the shows given, through the public
  * `get_show_judges` path (the result view names no judge). A class with no
- * confirmed judge, or a show that could not be read, is simply absent.
+ * confirmed judge is absent. A show that could not be read is an error, never
+ * "no judge": a partial answer would chart part of the runs as all of them.
  */
-export function useResultJudgeNames(
-  showIds: readonly string[]
-): ReadonlyMap<string, string> | undefined {
+export function useResultJudgeNames(showIds: readonly string[]) {
   const key = useMemo(() => [...new Set(showIds)].sort(), [showIds]);
-  const { data } = useQuery({
-    queryKey: ['result-judge-names', key],
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['result-judges', key],
     queryFn: async () => {
       const byShow = await fetchShowsJudgeNameParts(key);
-      const byClass = new Map<string, string>();
+      if (byShow.size < key.length) throw new Error('Judge names unavailable');
+      const byClass = new Map<string, ResultJudge>();
       for (const classes of byShow.values()) {
         for (const [classId, judge] of classes) {
-          byClass.set(classId, `${judge.firstName ?? ''} ${judge.lastName ?? ''}`.trim());
+          const name = `${judge.firstName ?? ''} ${judge.lastName ?? ''}`.trim();
+          byClass.set(classId, { id: judge.personId, name });
         }
       }
       // Plain entries, so a persisted query cache gives back the same shape.
@@ -28,5 +30,7 @@ export function useResultJudgeNames(
     enabled: key.length > 0,
     ...cacheStrategies.moderate,
   });
-  return useMemo(() => (data ? new Map(data) : undefined), [data]);
+  const judgeByClass = useMemo(() => (data ? new Map(data) : undefined), [data]);
+  // A failed refresh keeps the names already read.
+  return { judgeByClass, isError: isError && !data, refetch };
 }

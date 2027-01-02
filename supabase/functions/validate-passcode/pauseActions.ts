@@ -1,14 +1,8 @@
-/** MYK9-3917: 'open-connection' opens the secretary's own connection while the brake is on. */
-export type PauseAction = 'pause-status' | 'lift-pause' | 'open-connection';
+export type PauseAction = 'pause-status' | 'lift-pause';
 
 export function isPauseAction(value: unknown): value is PauseAction {
-  return value === 'pause-status' || value === 'lift-pause' || value === 'open-connection';
+  return value === 'pause-status' || value === 'lift-pause';
 }
-
-const ACTION_RPC = {
-  'lift-pause': 'lift_passcode_pause',
-  'open-connection': 'open_passcode_connection',
-} as const;
 
 interface RpcResult {
   data: unknown;
@@ -52,17 +46,17 @@ export async function handlePauseAction(args: PauseActionArgs): Promise<PauseAct
   if (allowed.data !== true) return { status: 403, body: { error: 'not_allowed' } };
 
   let result: string | null = null;
-  if (args.action !== 'pause-status') {
-    const acted = await args.serviceRpc(ACTION_RPC[args.action], {
+  if (args.action === 'lift-pause') {
+    const lifted = await args.serviceRpc('lift_passcode_pause', {
       p_show_id: showId,
       p_network: args.network,
       p_user_id: userId,
     });
-    if (acted.error) {
-      args.logError(`Passcode ${args.action} failed`, acted.error);
+    if (lifted.error) {
+      args.logError('Passcode pause lift failed', lifted.error);
       return UNAVAILABLE;
     }
-    result = String(acted.data);
+    result = String(lifted.data);
   }
 
   const status = await args.serviceRpc('passcode_pause_status', {
@@ -76,12 +70,10 @@ export async function handlePauseAction(args: PauseActionArgs): Promise<PauseAct
     return UNAVAILABLE;
   }
 
-  const brake = await args.serviceRpc('passcode_brake_status', {
-    p_show_id: showId,
-    p_network: args.network,
-  });
+  // MYK9-3917: whether the site-wide brake refuses some codes on this connection.
+  const brake = await args.serviceRpc('passcode_brake_status', { p_network: args.network });
   const brakeRow = (Array.isArray(brake.data) ? brake.data[0] : undefined) as
-    { brake_on: boolean; retry_after_seconds: number; can_open: boolean } | undefined;
+    { brake_on: boolean } | undefined;
   if (brake.error || !brakeRow) {
     args.logError('Passcode brake status failed', brake.error);
     return UNAVAILABLE;
@@ -94,7 +86,6 @@ export async function handlePauseAction(args: PauseActionArgs): Promise<PauseAct
       retryAfterSeconds: row.retry_after_seconds,
       liftsLeft: row.lifts_left,
       brakeOn: brakeRow.brake_on === true,
-      brakeCanOpen: brakeRow.can_open === true,
       ...(result ? { result } : {}),
     },
   };

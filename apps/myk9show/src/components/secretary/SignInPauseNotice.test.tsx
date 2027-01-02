@@ -82,91 +82,40 @@ describe('SignInPauseNotice', () => {
     expect(await screen.findByText(/about 2 hours 1 minute\b/)).toBeInTheDocument();
   });
 
-  it('opens this connection while the site-wide brake is on, as its own action', async () => {
-    const success = vi.spyOn(notifications, 'success');
-    invoke.mockResolvedValueOnce(
-      reply({
-        paused: false,
-        retryAfterSeconds: 0,
-        liftsLeft: 3,
-        brakeOn: true,
-        brakeCanOpen: true,
-      })
-    );
-    invoke.mockResolvedValueOnce(
-      reply({ paused: false, retryAfterSeconds: 0, liftsLeft: 2, brakeOn: false, result: 'opened' })
+  it('says when the site-wide brake applies here, with no action to take', async () => {
+    invoke.mockResolvedValue(
+      reply({ paused: false, retryAfterSeconds: 0, liftsLeft: 3, brakeOn: true })
     );
 
     render(<SignInPauseNotice showId="show-1" />);
+
     expect(
       await screen.findByText('Some access codes are paused on new connections')
     ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Allow sign-ins on this connection' })
-    );
-
-    expect(invoke).toHaveBeenLastCalledWith('validate-passcode', {
-      body: { action: 'open-connection', showId: 'show-1' },
-    });
-    await waitFor(() =>
-      expect(success).toHaveBeenCalledWith(
-        'Sign-ins are allowed on this connection. Have people join the same Wi-Fi.'
-      )
-    );
-  });
-
-  it('offers no opening when this connection cannot be opened', async () => {
-    invoke.mockResolvedValue(
-      reply({
-        paused: false,
-        retryAfterSeconds: 0,
-        liftsLeft: 0,
-        brakeOn: true,
-        brakeCanOpen: false,
-      })
-    );
-
-    render(<SignInPauseNotice showId="show-1" />);
-
-    expect(
-      await screen.findByText(/Sign-ins can't be allowed from this connection right now/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/People already signed in are not affected/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('shows one pause at a time and does not claim a lift cleared the site-wide pause', async () => {
+  it('does not promise sign-ins resume when the site-wide brake also applies', async () => {
     const info = vi.spyOn(notifications, 'info');
     const success = vi.spyOn(notifications, 'success');
     invoke.mockResolvedValueOnce(
-      reply({
-        paused: true,
-        retryAfterSeconds: 600,
-        liftsLeft: 1,
-        brakeOn: true,
-        brakeCanOpen: false,
-      })
+      reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 1, brakeOn: true })
     );
     invoke.mockResolvedValueOnce(
-      reply({
-        paused: false,
-        retryAfterSeconds: 0,
-        liftsLeft: 0,
-        brakeOn: true,
-        brakeCanOpen: false,
-        result: 'lifted',
-      })
+      reply({ paused: false, retryAfterSeconds: 0, liftsLeft: 0, brakeOn: true, result: 'lifted' })
     );
 
     render(<SignInPauseNotice showId="show-1" />);
-    expect(await screen.findByText(/A site-wide pause also applies here/)).toBeInTheDocument();
-    expect(
-      screen.queryByText('Some access codes are paused on new connections')
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(/are paused for about 10 minutes/)).toBeInTheDocument();
+    expect(screen.queryByText(/Other connections still work/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sign in again within/)).not.toBeInTheDocument();
+    expect(screen.getByText(/work only on connections your show staff/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Allow sign-ins again' }));
 
     await waitFor(() =>
       expect(info).toHaveBeenCalledWith(
-        'That pause is lifted. One more step: a site-wide pause also applies on this connection.'
+        'That pause is lifted. Some codes still work only on connections your show staff have already used.'
       )
     );
     expect(success).not.toHaveBeenCalled();

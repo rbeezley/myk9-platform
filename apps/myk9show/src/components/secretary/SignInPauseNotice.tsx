@@ -14,12 +14,10 @@ interface PauseStatus {
   liftsLeft: number;
   /** MYK9-3917: the site-wide brake refuses codes on this device's connection. */
   brakeOn?: boolean;
-  /** MYK9-3917: this device's connection can be opened now. */
-  brakeCanOpen?: boolean;
   result?: string;
 }
 
-type PauseAction = 'pause-status' | 'lift-pause' | 'open-connection';
+type PauseAction = 'pause-status' | 'lift-pause';
 
 async function callPause(action: PauseAction, showId: string) {
   const { data, error } = await supabase.functions.invoke('validate-passcode', {
@@ -41,14 +39,13 @@ function waitText(seconds: number) {
 
 /**
  * Tells a show's secretary that access-code sign-in is paused after too many wrong codes, and lets
- * them lift it (MYK9-3439). Separately, while the site-wide brake refuses codes on this device's
- * connection, lets them open that connection (MYK9-3917). Online only; shows nothing when neither
- * applies or when it cannot check.
+ * them lift it (MYK9-3439). Also says when the site-wide brake refuses some codes on this device's
+ * connection (MYK9-3917), which no lift changes. Online only; shows nothing when neither applies or
+ * when it cannot check.
  */
 export function SignInPauseNotice({ showId }: { showId: string }) {
   const [status, setStatus] = useState<PauseStatus | null>(null);
   const [lifting, setLifting] = useState(false);
-  const [opening, setOpening] = useState(false);
 
   const check = useCallback(async () => {
     try {
@@ -79,7 +76,7 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
         );
       } else if (next.result === 'lifted' && next.brakeOn) {
         notifications.info(
-          'That pause is lifted. One more step: a site-wide pause also applies on this connection.'
+          'That pause is lifted. Some codes still work only on connections your show staff have already used.'
         );
       } else if (next.result === 'lifted') {
         notifications.success(
@@ -93,80 +90,41 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
     }
   }
 
-  async function open() {
-    setOpening(true);
-    try {
-      const next = await callPause('open-connection', showId);
-      if (!next) {
-        notifications.error(LIFT_FAILED);
-        return;
-      }
-      setStatus(next);
-      if (next.result === 'opened') {
-        notifications.success(
-          'Sign-ins are allowed on this connection. Have people join the same Wi-Fi.'
-        );
-      } else if (next.result === 'limit_reached') {
-        notifications.error("This connection can't be allowed right now.");
-      }
-    } catch {
-      notifications.error(LIFT_FAILED);
-    } finally {
-      setOpening(false);
-    }
-  }
-
   if (!status) return null;
 
-  // One pause at a time (MYK9-3917): the wrong-code pause first, since a connection still paused
-  // by it cannot be opened; then the site-wide pause.
-  if (!status.paused) {
-    if (!status.brakeOn) return null;
-    return (
-      <Alert className="mb-3">
-        <PauseCircle className="h-4 w-4" />
-        <AlertTitle>Some access codes are paused on new connections</AlertTitle>
-        <AlertDescription className="space-y-2">
-          <p>
-            Many wrong codes were entered across myK9, so some access codes now work only on
-            connections your show staff have already used. People already signed in are not
-            affected, and other codes work as usual.
-          </p>
-          {status.brakeCanOpen ? (
-            <>
-              <p>
-                Allow sign-ins on the connection this device is using, then have people join the
-                same Wi-Fi. This uses one of the show's daily lifts.
-              </p>
-              <Button size="touch" onClick={open} disabled={opening}>
-                {opening ? 'Allowing…' : 'Allow sign-ins on this connection'}
-              </Button>
-            </>
-          ) : (
-            <p>
-              Sign-ins can't be allowed from this connection right now. Have people join the Wi-Fi
-              your show staff use; the pause ends on its own.
-            </p>
-          )}
-        </AlertDescription>
-      </Alert>
-    );
-  }
+  if (!status.paused && !status.brakeOn) return null;
 
   return (
     <Alert className="mb-3">
       <PauseCircle className="h-4 w-4" />
-      <AlertTitle>Access code sign-in is paused for some connections</AlertTitle>
+      <AlertTitle>
+        {status.paused
+          ? 'Access code sign-in is paused for some connections'
+          : 'Some access codes are paused on new connections'}
+      </AlertTitle>
       <AlertDescription className="space-y-2">
-        <p>
-          Too many wrong codes were entered. Phones on an affected Wi-Fi or mobile connection can
-          sign in again within {waitText(status.retryAfterSeconds)}. Other connections still work,
-          and people already signed in are not affected.
-        </p>
-        {status.brakeOn ? (
-          <p>A site-wide pause also applies here. It is shown once this pause is lifted or over.</p>
+        {status.paused && status.brakeOn ? (
+          <p>
+            Too many wrong codes were entered on some Wi-Fi or mobile connections. Phones on them
+            are paused for {waitText(status.retryAfterSeconds)}. People already signed in are not
+            affected.
+          </p>
+        ) : status.paused ? (
+          <p>
+            Too many wrong codes were entered. Phones on an affected Wi-Fi or mobile connection can
+            sign in again within {waitText(status.retryAfterSeconds)}. Other connections still work,
+            and people already signed in are not affected.
+          </p>
         ) : null}
-        {status.liftsLeft > 0 ? (
+        {status.brakeOn ? (
+          <p>
+            Many wrong codes were entered across myK9, so some access codes work only on connections
+            your show staff have already used. Have people join the Wi-Fi your staff use.{' '}
+            {status.paused ? '' : 'People already signed in are not affected. '}This ends on its
+            own.
+          </p>
+        ) : null}
+        {!status.paused ? null : status.liftsLeft > 0 ? (
           <Button size="touch" onClick={lift} disabled={lifting}>
             {lifting ? 'Allowing…' : 'Allow sign-ins again'}
           </Button>

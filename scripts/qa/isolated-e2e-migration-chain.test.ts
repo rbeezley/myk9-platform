@@ -120,6 +120,13 @@ describe('isolated E2E migration chain', () => {
     expect(fixture).toBeGreaterThan(lean);
   });
 
+  it('creates every load-dog owner before the load fixture hands out dogs (MYK9-3922)', () => {
+    const owners = lifecycleSource.indexOf("'supabase/seed-isolated-e2e-load-owners.sql'");
+    const fixture = lifecycleSource.indexOf("'-f', 'supabase/seed-load-fixture.sql'");
+    expect(owners).toBeGreaterThan(-1);
+    expect(fixture).toBeGreaterThan(owners);
+  });
+
   it('requires the canonical 514-entry load fixture after every isolated reset', () => {
     expect(lifecycleSource).toContain(
       `(SELECT count(*) FROM public.entries WHERE show_id = '\${DEMO_SHOW_ID}')`

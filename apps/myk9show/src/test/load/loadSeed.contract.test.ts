@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadExhibitorOrdinalForDog } from './loadExhibitors';
+import { LOAD_EXHIBITOR_COUNT, loadExhibitorOrdinalForDog } from './loadExhibitors';
 import {
   LOAD_SHOWS,
   LOAD_TOTAL_GENERATED_ENTRY_COUNT,
@@ -361,6 +361,15 @@ describe('per-exhibitor ownership agrees with loadExhibitors.ts', () => {
         );
       }
     }
+  });
+
+  it('creates one isolated-stack owner for every account the fixture looks up (MYK9-3922)', () => {
+    const owners = readFileSync(
+      resolve(repoRoot, 'supabase/seed-isolated-e2e-load-owners.sql'),
+      'utf8'
+    );
+    expect(owners).toContain(`generate_series(1, ${LOAD_EXHIBITOR_COUNT})`);
+    expect(owners).toContain("format('load-exhibitor-%s@myk9t.com'");
   });
 
   it('no longer assigns any load row to the shared demo exhibitor directly', () => {

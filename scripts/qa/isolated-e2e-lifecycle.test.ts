@@ -139,14 +139,17 @@ describe('demo-only seed (MYK9-2181)', () => {
   });
 
   it('expects the full fixture count with the load fixture and a small show without it', () => {
-    expect(postSeedCountsOk('1|12|9|6|517', true)).toBe(true);
-    expect(postSeedCountsOk('1|12|9|6|13', true)).toBe(false);
-    expect(postSeedCountsOk('1|12|9|6|13', false)).toBe(true);
+    expect(postSeedCountsOk('1|12|9|6|517|0', true)).toBe(true);
+    expect(postSeedCountsOk('1|12|9|6|13|0', true)).toBe(false);
+    expect(postSeedCountsOk('1|12|9|6|13|0', false)).toBe(true);
     // Without the load fixture, the full count means it was seeded after all.
-    expect(postSeedCountsOk('1|12|9|6|517', false)).toBe(false);
-    expect(postSeedCountsOk('1|12|9|6|0', false)).toBe(false);
-    expect(postSeedCountsOk('0|12|9|6|13', false)).toBe(false);
-    expect(postSeedCountsOk('1|0|9|6|517', true)).toBe(false);
+    expect(postSeedCountsOk('1|12|9|6|517|0', false)).toBe(false);
+    expect(postSeedCountsOk('1|12|9|6|0|0', false)).toBe(false);
+    expect(postSeedCountsOk('0|12|9|6|13|0', false)).toBe(false);
+    expect(postSeedCountsOk('1|0|9|6|517|0', true)).toBe(false);
     expect(postSeedCountsOk('', false)).toBe(false);
+    // MYK9-3922: any load dog on the demo exhibitor means the owner seed did not take.
+    expect(postSeedCountsOk('1|12|9|6|517|252', true)).toBe(false);
+    expect(postSeedCountsOk('1|12|9|6|517', true)).toBe(false);
   });
 });

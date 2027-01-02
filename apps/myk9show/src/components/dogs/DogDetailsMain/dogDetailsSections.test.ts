@@ -58,6 +58,13 @@ describe('parseDogDetailsState', () => {
     });
   });
 
+  it('rejects a Records view that does not exist', () => {
+    expect(parseDogDetailsState(params('section=records&view=progress'))).toEqual({
+      section: 'records',
+      view: 'health',
+    });
+  });
+
   it('ignores an unrecognized section and falls back to Overview', () => {
     expect(parseDogDetailsState(params('section=bogus'))).toEqual({
       section: 'overview',
@@ -130,7 +137,6 @@ describe('applyDogDetailsState', () => {
 describe('isRecordsView', () => {
   it('classifies records views', () => {
     expect(isRecordsView('health')).toBe(true);
-    expect(isRecordsView(null)).toBe(false);
     expect(isRecordsView(null)).toBe(false);
   });
 });

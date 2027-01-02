@@ -25,7 +25,9 @@ async function mount(client: QueryClient, queryKey: string[]) {
 
 describe('invalidatePostSyncQueries and server-only show figures', () => {
   const client = new QueryClient();
-  afterEach(() => client.clear());
+  afterEach(() => {
+    client.clear();
+  });
 
   it('leaves figures read since the pass started, and still refreshes replica-backed reads', async () => {
     const passStartedAt = Date.now() - 1;

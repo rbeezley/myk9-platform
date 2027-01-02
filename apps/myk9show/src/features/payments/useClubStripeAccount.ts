@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { clubAuthorizationQueryKey } from '@/features/clubs/refreshClubAuthorization';
 import { supabase } from '@/lib/supabase';
 import { cacheStrategies } from '@/lib/queryClient';
@@ -120,7 +121,22 @@ export function useClubStripeAccount(clubId: string | undefined) {
     enabled: !!clubId && !livemodeQuery.isPending,
     ...cacheStrategies.moderate,
   });
-  return { ...query, isLoading: query.isLoading || (!!clubId && livemodeQuery.isLoading) };
+  // `refetch` ignores `enabled`, and the return from Stripe calls it at once. Before
+  // livemode has answered, the read about to start on its own is the fresh one.
+  const queryClient = useQueryClient();
+  const { refetch: refetchNow } = query;
+  const refetch = useCallback(
+    async () =>
+      queryClient.getQueryState(STRIPE_LIVEMODE_QUERY_KEY)?.status === 'pending'
+        ? undefined
+        : refetchNow(),
+    [queryClient, refetchNow]
+  );
+  return {
+    ...query,
+    refetch,
+    isLoading: query.isLoading || (!!clubId && livemodeQuery.isLoading),
+  };
 }
 
 async function fetchClubStripePaymentReadinessForLivemode(

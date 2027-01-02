@@ -56,6 +56,22 @@ describe('club payment reads on a cold mount', () => {
     expect(accountRead).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores a refetch asked for before livemode has answered (the return from Stripe)', async () => {
+    const { result } = renderHook(() => useClubStripeAccount('club-1'), { wrapper });
+    const firstRefetch = result.current.refetch;
+
+    void result.current.refetch();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(livemodeRead).toHaveBeenCalledTimes(1);
+    expect(accountRead).toHaveBeenCalledTimes(1);
+    // The return-from-Stripe poll restarts if this changes identity.
+    expect(result.current.refetch).toBe(firstRefetch);
+
+    await result.current.refetch();
+    expect(accountRead).toHaveBeenCalledTimes(2);
+  });
+
   it('reports an unreadable livemode as an error, not as a wait', async () => {
     livemodeRead.mockResolvedValue({ data: null, error: null });
     const { result } = renderHook(() => useClubStripePaymentReadiness('club-1'), { wrapper });

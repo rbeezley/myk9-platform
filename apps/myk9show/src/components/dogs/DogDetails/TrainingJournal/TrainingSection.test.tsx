@@ -26,6 +26,11 @@ vi.mock('@/hooks/queries/useTrainingDatabase', () => ({
   useUpdateTrainingGoalMutation: () => ({ mutate: vi.fn() }),
 }));
 
+const { suggestionsMock } = vi.hoisted(() => ({
+  suggestionsMock: vi.fn(() => [] as Array<{ element: string; text: string }>),
+}));
+vi.mock('./useTrainingSuggestions', () => ({ useTrainingSuggestions: suggestionsMock }));
+
 const saved: TrainingJournalEntry = {
   id: 'entry-1',
   dog_id: 'dog-1',
@@ -112,5 +117,19 @@ describe('TrainingSection saving', () => {
       'aria-pressed',
       'true'
     );
+  });
+});
+
+describe('TrainingSection suggestions', () => {
+  it('opens a new session with the suggested element picked', () => {
+    suggestionsMock.mockReturnValue([
+      { element: 'Buried', text: 'Qualified 1 of the last 4 runs.' },
+    ]);
+    render(<TrainingSection dogId="dog-1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log a Buried session' }));
+
+    expect(screen.getByRole('button', { name: 'Buried' })).toHaveAttribute('aria-pressed', 'true');
+    suggestionsMock.mockReturnValue([]);
   });
 });

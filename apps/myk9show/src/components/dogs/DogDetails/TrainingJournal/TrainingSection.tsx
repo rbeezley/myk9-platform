@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { EnhancedTrainingJournal } from './EnhancedTrainingJournal';
+import { TrainingSuggestionsCard } from './TrainingSuggestionsCard';
 import { BookOpen } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -196,6 +197,13 @@ export default function TrainingSection({ dogId, readOnly = false }: TrainingSec
       }}
       onCreateGoal={handleCreateGoal}
       onToggleGoal={handleToggleGoal}
+      renderSuggestions={logSession => (
+        <TrainingSuggestionsCard
+          dogId={dogId}
+          sessions={enhancedEntries}
+          onLogSession={logSession}
+        />
+      )}
       readOnly={readOnly}
     />
   );

@@ -40,6 +40,8 @@ interface EnhancedTrainingJournalProps {
   }) => Promise<void> | void;
   onToggleGoal?: (goal: TrainingGoal) => void;
   readOnly?: boolean;
+  /** Renders above the journal; gets the opener for a new session with an element picked. */
+  renderSuggestions?: (logSession: (element: string) => void) => React.ReactNode;
 }
 
 const progressColors = {
@@ -58,10 +60,12 @@ export function EnhancedTrainingJournal({
   onCreateGoal,
   onToggleGoal,
   readOnly = false,
+  renderSuggestions,
 }: EnhancedTrainingJournalProps) {
   const [isAddingEntry, setIsAddingEntry] = useState(false);
   const [editingEntry, setEditingEntry] = useState<TrainingEntry | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<TrainingEntry | null>(null);
+  const [newEntryElement, setNewEntryElement] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [isProgressOpen, setIsProgressOpen] = useState(false);
   const [isGoalsOpen, setIsGoalsOpen] = useState(false);
@@ -96,6 +100,12 @@ export function EnhancedTrainingJournal({
 
   return (
     <div className="space-y-6">
+      {!readOnly &&
+        renderSuggestions?.(element => {
+          setNewEntryElement(element);
+          setIsAddingEntry(true);
+        })}
+
       {/* Header and Stats */}
       <div className="flex flex-col lg:flex-row gap-6">
         <Card className="flex-1">
@@ -129,7 +139,13 @@ export function EnhancedTrainingJournal({
           </CardHeader>
           <CardContent className="space-y-2">
             {!readOnly && (
-              <Button onClick={() => setIsAddingEntry(true)} className="w-full min-h-11">
+              <Button
+                onClick={() => {
+                  setNewEntryElement(null);
+                  setIsAddingEntry(true);
+                }}
+                className="w-full min-h-11"
+              >
                 <Plus className="h-4 w-4 mr-2" />
                 New Training Session
               </Button>
@@ -286,7 +302,13 @@ export function EnhancedTrainingJournal({
                   : 'Start documenting your training journey!'}
             </p>
             {!readOnly && (
-              <Button onClick={() => setIsAddingEntry(true)} className="min-h-11">
+              <Button
+                onClick={() => {
+                  setNewEntryElement(null);
+                  setIsAddingEntry(true);
+                }}
+                className="min-h-11"
+              >
                 <Plus className="h-4 w-4 mr-2" />
                 Add First Session
               </Button>
@@ -310,6 +332,7 @@ export function EnhancedTrainingJournal({
               <DialogTitle>Add Training Session</DialogTitle>
             </DialogHeader>
             <TrainingEntryForm
+              initialElement={newEntryElement}
               onSubmit={data => {
                 onAddEntry?.(data);
                 setIsAddingEntry(false);

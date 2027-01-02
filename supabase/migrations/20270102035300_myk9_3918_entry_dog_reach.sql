@@ -2,12 +2,11 @@
 --
 -- Reach (private.caller_may_enter_dog):
 --   * server work: no signed-in caller, or not a client role (service role, cron, the draw job);
---   * otherwise the dog must be live, and either already entered at the same show (a live
---     entry in a class still there; every entry is checked when it is written and entries
---     cannot move between shows, so re-entries and class moves keep working), or the
---     caller a platform/site admin, staff of an approved club (the dog directory), the owner
---     or co-owner or someone who may write for them (a person the caller typed in, MYK9-3435),
---     or someone who may edit the dog (dog_edit_allowed, with its MYK9-3764 end dates);
+--   * otherwise the dog must be live, and the caller a platform/site admin, staff of an
+--     approved club (the dog directory), the owner or co-owner or someone who may write for
+--     them (a person the caller typed in, MYK9-3435), or someone who may edit the dog
+--     (dog_edit_allowed, with its MYK9-3764 end dates; it covers a dog already entered at a
+--     show the caller manages). A wait-list place or draw request is never reach by itself;
 --   * an existing entry that keeps its dog and show needs nothing more.
 --
 -- Where it is enforced:
@@ -20,6 +19,7 @@
 --     (grants and RLS refuse that), and a direct update may not change their dog or class;
 --   * record_entry_agreement's paper branch.
 
+-- p_show_id is kept for the callers' shape; reach does not depend on the show.
 CREATE OR REPLACE FUNCTION private.caller_may_enter_dog(p_dog_id uuid, p_show_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -44,20 +44,6 @@ AS $$
           OR (d.co_owner_id IS NOT NULL AND public.may_write_for_person(d.co_owner_id))
           OR public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by,
                                      d.created_from_show_id, d.created_at, true)
-          -- Already entered at this show, in a class that is still there. Wait-list places and
-          -- draw requests do not count: their status and class can change without this check.
-          OR EXISTS (
-            SELECT 1
-            FROM public.classes c
-            JOIN public.trials t ON t.id = c.trial_id AND t.deleted_at IS NULL
-            JOIN public.shows s ON s.id = t.show_id AND s.deleted_at IS NULL
-            WHERE s.id = p_show_id
-              AND c.deleted_at IS NULL
-              AND EXISTS (
-                SELECT 1 FROM public.entries e
-                WHERE e.class_id = c.id AND e.dog_id = d.id AND e.deleted_at IS NULL
-              )
-          )
         )
     ),
     false

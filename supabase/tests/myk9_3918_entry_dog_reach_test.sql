@@ -49,7 +49,8 @@ INSERT INTO public.classes (id, trial_id, name, element, level) VALUES
 INSERT INTO public.people (id, first_name, last_name, email) VALUES
   ('00000000-0000-0000-0000-000003918b01', 'MYK9-3918', 'Founder',  'myk9-3918-founder@example.test'),
   ('00000000-0000-0000-0000-000003918b02', 'MYK9-3918', 'Approved', 'myk9-3918-approved@example.test'),
-  ('00000000-0000-0000-0000-000003918b03', 'MYK9-3918', 'Other',    'myk9-3918-other@example.test');
+  ('00000000-0000-0000-0000-000003918b03', 'MYK9-3918', 'Other',    'myk9-3918-other@example.test'),
+  ('00000000-0000-0000-0000-000003918b04', 'MYK9-3918', 'Stranger', 'myk9-3918-stranger@example.test');
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
@@ -60,14 +61,16 @@ SELECT v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'aut
 FROM (VALUES
   ('00000000-0000-0000-0000-000003918a01', 'myk9-3918-founder@example.test'),
   ('00000000-0000-0000-0000-000003918a02', 'myk9-3918-approved@example.test'),
-  ('00000000-0000-0000-0000-000003918a03', 'myk9-3918-other@example.test')
+  ('00000000-0000-0000-0000-000003918a03', 'myk9-3918-other@example.test'),
+  ('00000000-0000-0000-0000-000003918a04', 'myk9-3918-stranger@example.test')
 ) AS v(id, email);
 
 UPDATE public.people p SET auth_user_id = f.auth_id
 FROM (VALUES
   ('00000000-0000-0000-0000-000003918b01'::uuid, '00000000-0000-0000-0000-000003918a01'::uuid),
   ('00000000-0000-0000-0000-000003918b02'::uuid, '00000000-0000-0000-0000-000003918a02'::uuid),
-  ('00000000-0000-0000-0000-000003918b03'::uuid, '00000000-0000-0000-0000-000003918a03'::uuid)
+  ('00000000-0000-0000-0000-000003918b03'::uuid, '00000000-0000-0000-0000-000003918a03'::uuid),
+  ('00000000-0000-0000-0000-000003918b04'::uuid, '00000000-0000-0000-0000-000003918a04'::uuid)
 ) AS f(person_id, auth_id)
 WHERE p.id = f.person_id;
 
@@ -105,6 +108,8 @@ INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by) VALUES
   ('00000000-0000-0000-0000-000003918e07', 'MYK9-3918 Drawn', 'Beagle',
    '00000000-0000-0000-0000-000003918b03', NULL),
   ('00000000-0000-0000-0000-000003918e08', 'MYK9-3918 Removed', 'Beagle',
+   '00000000-0000-0000-0000-000003918b03', NULL),
+  ('00000000-0000-0000-0000-000003918e12', 'MYK9-3918 Entered then deleted', 'Beagle',
    '00000000-0000-0000-0000-000003918b03', NULL);
 -- Added by the founder, then deleted; e11 was drawn at her show, then deleted by its owner.
 INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by, deleted_at) VALUES
@@ -258,6 +263,11 @@ INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status) V
 INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status, deleted_at) VALUES
   ('00000000-0000-0000-0000-000003918e08', '00000000-0000-0000-0000-000003918101',
    '00000000-0000-0000-0000-000003918d01', '00000000-0000-0000-0000-000003918f01', 'confirmed', now());
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status) VALUES
+  ('00000000-0000-0000-0000-000003918212', '00000000-0000-0000-0000-000003918e12',
+   '00000000-0000-0000-0000-000003918101', '00000000-0000-0000-0000-000003918d01',
+   '00000000-0000-0000-0000-000003918f01', 'confirmed');
+UPDATE public.dogs SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000003918e12';
 INSERT INTO public.waitlist_entries (class_id, dog_id, position, joined_via) VALUES
   ('00000000-0000-0000-0000-000003918101', '00000000-0000-0000-0000-000003918e06', 1, 'mail_in');
 INSERT INTO public.entry_draw_requests (show_id, class_id, dog_id, joined_via) VALUES
@@ -293,8 +303,8 @@ BEGIN
     RAISE EXCEPTION 'FAIL founder asked for a draw place for another account holder''s dog';
   END IF;
 
-  -- e05 entered at her show may be entered there again (and, as an entry is also a right to
-  -- edit the dog, at her other show). e06 wait-listed and e07 drawn gain nothing from those
+  -- e05 entered at her show may be entered there again (an entry at a show she manages is a
+  -- right to edit the dog, dog_edit_allowed). e06 wait-listed and e07 drawn gain nothing from those
   -- places: a wait-list place or draw request is not a right to enter the dog, here or there.
   SET LOCAL ROLE authenticated;
   IF pg_temp.refused(format(enter, '00000000-0000-0000-0000-000003918e05', here_class, here_show, here_trial)) THEN
@@ -323,6 +333,46 @@ BEGIN
     END IF;
     RESET ROLE;
   END LOOP;
+
+  -- An entry already made may be sent again and edited even once its dog can no longer be
+  -- reached (e12 was deleted after it was entered), but the dog cannot be entered anew.
+  SET LOCAL ROLE authenticated;
+  IF pg_temp.refused(format(
+       'INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status) '
+       || 'VALUES (''00000000-0000-0000-0000-000003918212'', ''00000000-0000-0000-0000-000003918e12'', '
+       || '%L, %L, %L, ''confirmed'') ON CONFLICT (id) DO UPDATE SET entry_status = EXCLUDED.entry_status',
+       '00000000-0000-0000-0000-000003918101', here_show, here_trial)) THEN
+    RAISE EXCEPTION 'FAIL an entry whose dog was deleted cannot be sent again';
+  END IF;
+  IF pg_temp.refused('UPDATE public.entries SET entry_status = ''withdrawn'' '
+                     || 'WHERE id = ''00000000-0000-0000-0000-000003918212''') THEN
+    RAISE EXCEPTION 'FAIL an entry whose dog was deleted cannot be withdrawn';
+  END IF;
+  RESET ROLE;
+  IF NOT EXISTS (SELECT 1 FROM public.entries
+                 WHERE id = '00000000-0000-0000-0000-000003918212' AND entry_status = 'withdrawn') THEN
+    RAISE EXCEPTION 'FAIL the withdrawal of an entry whose dog was deleted changed nothing';
+  END IF;
+  SET LOCAL ROLE authenticated;
+  IF NOT pg_temp.refused_plainly(format(enter, '00000000-0000-0000-0000-000003918e12', here_class, here_show, here_trial)) THEN
+    RAISE EXCEPTION 'FAIL a deleted dog with an entry was entered again';
+  END IF;
+  RESET ROLE;
+
+  -- A dog entered at a show is not reach for someone who neither manages that show nor may
+  -- write for its owner, even through a function acting for them.
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003918a04', true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', '00000000-0000-0000-0000-000003918a04', 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  IF NOT pg_temp.refused_reach(format(wait, '00000000-0000-0000-0000-000003918101', '00000000-0000-0000-0000-000003918e05')) THEN
+    RAISE EXCEPTION 'FAIL a stranger wait-listed a dog because it was entered at the show';
+  END IF;
+  IF NOT pg_temp.refused_reach(format(draw, here_show, '00000000-0000-0000-0000-000003918101', '00000000-0000-0000-0000-000003918e05')) THEN
+    RAISE EXCEPTION 'FAIL a stranger asked for a draw place for a dog because it was entered at the show';
+  END IF;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claim.sub', founder::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', founder, 'role', 'authenticated')::text, true);
 
   -- A deleted entry is not reach, and an expired right to edit is not renewed by entering.
   SET LOCAL ROLE authenticated;

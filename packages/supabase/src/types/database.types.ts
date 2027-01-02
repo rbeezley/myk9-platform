@@ -826,6 +826,88 @@ export type Database = {
           },
         ]
       }
+      card_page_reservations: {
+        Row: {
+          amount_cents: number
+          money_root_entry_id: string
+          page_id: string
+          reserved_at: string
+          stripe_checkout_session_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          money_root_entry_id: string
+          page_id: string
+          reserved_at?: string
+          stripe_checkout_session_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          money_root_entry_id?: string
+          page_id?: string
+          reserved_at?: string
+          stripe_checkout_session_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_page_reservations_money_root_entry_id_fkey"
+            columns: ["money_root_entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "card_page_reservations_money_root_entry_id_fkey"
+            columns: ["money_root_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "card_page_reservations_money_root_entry_id_fkey"
+            columns: ["money_root_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results_replication"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "card_page_reservations_money_root_entry_id_fkey"
+            columns: ["money_root_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_entry_with_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "card_page_reservations_money_root_entry_id_fkey"
+            columns: ["money_root_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_fastest_times"
+            referencedColumns: ["entry_id"]
+          },
+          {
+            foreignKeyName: "card_page_reservations_money_root_entry_id_fkey"
+            columns: ["money_root_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_myk9q_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "card_page_reservations_money_root_entry_id_fkey"
+            columns: ["money_root_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_own_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "card_page_reservations_money_root_entry_id_fkey"
+            columns: ["money_root_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_stats_summary"
+            referencedColumns: ["entry_id"]
+          },
+        ]
+      }
       cart_checkout_leases: {
         Row: {
           cart_id: string
@@ -1324,8 +1406,8 @@ export type Database = {
           is_scoring_finalized: boolean | null
           judge_signed_off_at: string | null
           judge_signed_off_by: string | null
-          jump_heights: string[] | null
           judging_seconds_per_dog: number | null
+          jump_heights: string[] | null
           level: string | null
           max_dogs_per_handler: number | null
           max_entries: number | null
@@ -1394,8 +1476,8 @@ export type Database = {
           is_scoring_finalized?: boolean | null
           judge_signed_off_at?: string | null
           judge_signed_off_by?: string | null
-          jump_heights?: string[] | null
           judging_seconds_per_dog?: number | null
+          jump_heights?: string[] | null
           level?: string | null
           max_dogs_per_handler?: number | null
           max_entries?: number | null
@@ -1463,8 +1545,8 @@ export type Database = {
           is_scoring_finalized?: boolean | null
           judge_signed_off_at?: string | null
           judge_signed_off_by?: string | null
-          jump_heights?: string[] | null
           judging_seconds_per_dog?: number | null
+          jump_heights?: string[] | null
           level?: string | null
           max_dogs_per_handler?: number | null
           max_entries?: number | null
@@ -4871,8 +4953,9 @@ export type Database = {
           suspension_date: string | null
           suspension_reason: string | null
           updated_at: string | null
+          added_by_me: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "added_by_me"
         Insert: {
           approval_number?: string | null
           approved_by?: string | null
@@ -15051,6 +15134,12 @@ export type Database = {
         }[]
       }
       _hash_passcode: { Args: { p_code: string }; Returns: string }
+      _passcode_any_brake_wait: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      _passcode_brake_wait: { Args: { p_letter: string }; Returns: number }
+      _passcode_network_known: { Args: { p_network: string }; Returns: boolean }
       _passcode_paused: {
         Args: { p_network: string; p_show_id: string }
         Returns: {
@@ -15145,6 +15234,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      added_by_me: {
+        Args: {
+          q: Omit<
+            Database["public"]["Tables"]["judge_qualifications"]["Row"],
+            Database["public"]["Tables"]["judge_qualifications"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
       }
       admin_club_readiness: {
         Args: Record<PropertyKey, never>
@@ -15273,11 +15371,11 @@ export type Database = {
       }
       can_change_dog_owner: { Args: { p_dog_id: string }; Returns: boolean }
       can_edit_dog: { Args: { p_dog_id: string }; Returns: boolean }
+      can_edit_person: { Args: { p_person_id: string }; Returns: boolean }
       can_enter_dog_at_show: {
         Args: { p_dog_id: string; p_entry_id: string; p_show_id: string }
         Returns: boolean
       }
-      can_edit_person: { Args: { p_person_id: string }; Returns: boolean }
       can_manage_passcode_pause: {
         Args: { p_show_id: string }
         Returns: boolean
@@ -15318,6 +15416,14 @@ export type Database = {
           call_name: string
           dog_id: string
           waiver_titles: string
+        }[]
+      }
+      catalog_junior_handler_numbers: {
+        Args: { p_entry_ids: string[] }
+        Returns: {
+          entry_id: string
+          handler_id: string
+          junior_handler_number: string
         }[]
       }
       check_and_record_premium_generation_attempt: {
@@ -15576,6 +15682,10 @@ export type Database = {
       clear_ringside_session_presence: {
         Args: { p_show_id: string; p_subscription_endpoint: string }
         Returns: undefined
+      }
+      close_waitlist_offer: {
+        Args: { p_terminal_status: string; p_waitlist_entry_id: string }
+        Returns: string
       }
       club_first_show_state: { Args: { p_club_id: string }; Returns: Json }
       club_has_public_show: {
@@ -16270,6 +16380,7 @@ export type Database = {
           is_scoring_finalized: boolean | null
           judge_signed_off_at: string | null
           judge_signed_off_by: string | null
+          judging_seconds_per_dog: number | null
           jump_heights: string[] | null
           level: string | null
           max_dogs_per_handler: number | null
@@ -16344,6 +16455,7 @@ export type Database = {
           email: string | null
           first_name: string
           id: string
+          is_test_account: boolean
           judge_affiliation: string | null
           last_name: string
           license_key: string | null
@@ -16750,6 +16862,7 @@ export type Database = {
           judge_id: string
           self_service_block: string
           show_remaining: number
+          trial_remaining: number
           waitlist_count: number
         }[]
       }
@@ -16777,6 +16890,8 @@ export type Database = {
           self_service_block: string
           show_date: string
           show_remaining: number
+          trial_id: string
+          trial_remaining: number
         }[]
       }
       get_show_club_admin_contacts: {
@@ -16829,6 +16944,19 @@ export type Database = {
           status_updated_at: string
         }[]
       }
+      get_show_entry_agreements: {
+        Args: { p_dog_ids: string[]; p_show_id: string }
+        Returns: {
+          acceptance_id: string
+          accepted_at: string
+          agreement_text: string
+          dog_id: string
+          method: string
+          organization: string
+          recorded_by_name: string
+          signer_name: string
+        }[]
+      }
       get_show_entry_counts: {
         Args: { p_show_ids: string[] }
         Returns: {
@@ -16877,6 +17005,13 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_show_trial_capacity_for_manager: {
+        Args: { p_show_id: string }
+        Returns: {
+          trial_id: string
+          trial_remaining: number
+        }[]
+      }
       get_show_waitlist_state_for_manager: {
         Args: { p_show_id: string }
         Returns: {
@@ -16884,19 +17019,6 @@ export type Database = {
           waitlist_limit: number
           waitlist_state: string
           waitlist_taken: number
-        }[]
-      }
-      get_show_entry_agreements: {
-        Args: { p_dog_ids: string[]; p_show_id: string }
-        Returns: {
-          acceptance_id: string
-          accepted_at: string
-          agreement_text: string
-          dog_id: string
-          method: string
-          organization: string
-          recorded_by_name: string
-          signer_name: string
         }[]
       }
       get_show_waiver_acceptances: {
@@ -17319,7 +17441,10 @@ export type Database = {
       }
       offer_to_volunteer: { Args: { p_show_id: string }; Returns: string }
       official_show_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
-      operator_page_device_count: { Args: never; Returns: number }
+      operator_page_device_count: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       operator_page_recipients: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -17334,6 +17459,14 @@ export type Database = {
         }[]
       }
       page_payout_waiting: { Args: { p_payout_id: string }; Returns: string }
+      passcode_brake_status: {
+        Args: { p_network: string }
+        Returns: {
+          brake_active: boolean
+          brake_on: boolean
+          retry_after_seconds: number
+        }[]
+      }
       passcode_pause_status: {
         Args: { p_network: string; p_show_id: string }
         Returns: {
@@ -17346,7 +17479,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
-      people_directory_stamp: { Args: never; Returns: string }
+      people_directory_stamp: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       person_can_sign_in: { Args: { p_person_id: string }; Returns: boolean }
       person_edit_allowed: {
         Args: {
@@ -17603,6 +17739,17 @@ export type Database = {
         }
         Returns: Json
       }
+      record_entry_agreement: {
+        Args: {
+          p_acceptance_id: string
+          p_accepted_at?: string
+          p_agreement_text: string
+          p_dog_ids: string[]
+          p_method: string
+          p_show_id: string
+        }
+        Returns: number
+      }
       record_entry_desk_refund: {
         Args: {
           p_amount: number
@@ -17697,17 +17844,6 @@ export type Database = {
         }
         Returns: boolean
       }
-      record_entry_agreement: {
-        Args: {
-          p_acceptance_id: string
-          p_accepted_at?: string
-          p_agreement_text: string
-          p_dog_ids: string[]
-          p_method: string
-          p_show_id: string
-        }
-        Returns: number
-      }
       record_waiver_acceptances: {
         Args: {
           p_dog_ids: string[]
@@ -17721,14 +17857,6 @@ export type Database = {
           acceptance_id: string
           dog_id: string
           waiver_version_id: string
-        }[]
-      }
-      catalog_junior_handler_numbers: {
-        Args: { p_entry_ids: string[] }
-        Returns: {
-          entry_id: string
-          handler_id: string
-          junior_handler_number: string
         }[]
       }
       recorded_entry_handler_junior_flags: {
@@ -17922,6 +18050,10 @@ export type Database = {
           resets_at: string
         }[]
       }
+      reserve_card_page: {
+        Args: { p_lines: Json; p_page_id: string; p_session_id?: string }
+        Returns: Json
+      }
       reserve_operator_support_query: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -17947,7 +18079,10 @@ export type Database = {
           created_at: string
           dedupe_key: string | null
           detail: Json | null
+          email_attempts: number
+          emailed_at: string | null
           id: string
+          last_email_attempt_at: string | null
           last_reminder_attempt_at: string | null
           page_attempts: number
           page_detail: Json | null
@@ -18021,6 +18156,7 @@ export type Database = {
           is_scoring_finalized: boolean | null
           judge_signed_off_at: string | null
           judge_signed_off_by: string | null
+          judging_seconds_per_dog: number | null
           jump_heights: string[] | null
           level: string | null
           max_dogs_per_handler: number | null
@@ -18090,6 +18226,7 @@ export type Database = {
           email: string | null
           first_name: string
           id: string
+          is_test_account: boolean
           judge_affiliation: string | null
           last_name: string
           license_key: string | null
@@ -18554,6 +18691,7 @@ export type Database = {
           email: string | null
           first_name: string
           id: string
+          is_test_account: boolean
           judge_affiliation: string | null
           last_name: string
           license_key: string | null
@@ -18585,7 +18723,10 @@ export type Database = {
           name: string
         }[]
       }
-      spot_holding_entry_statuses: { Args: never; Returns: string[] }
+      spot_holding_entry_statuses: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       stamp_show_refund_entries: {
         Args: { p_entry_ids: string[]; p_notes: string }
         Returns: number
@@ -18665,6 +18806,22 @@ export type Database = {
       test_as_anon: { Args: Record<PropertyKey, never>; Returns: undefined }
       test_as_user: { Args: { user_id: string }; Returns: undefined }
       test_reset: { Args: Record<PropertyKey, never>; Returns: undefined }
+      trial_entry_total_reached: {
+        Args: {
+          p_count_holds?: boolean
+          p_exclude_auth_user_id?: string
+          p_trial_id: string
+        }
+        Returns: boolean
+      }
+      trial_entry_total_remaining: {
+        Args: {
+          p_count_holds?: boolean
+          p_exclude_auth_user_id?: string
+          p_trial_id: string
+        }
+        Returns: number
+      }
       trial_secretary_show_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]

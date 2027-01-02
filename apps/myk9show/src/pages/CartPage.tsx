@@ -82,7 +82,12 @@ export default function CartPage() {
     refetch: refetchCapacity,
   } = useCartCapacity(cart?.show_id);
 
-  const entryAgreement = useCartEntryAgreement(cart?.show_id, cart?.show?.organization, items);
+  const entryAgreement = useCartEntryAgreement(
+    cart?.show_id,
+    cart?.show?.organization,
+    items,
+    user?.id
+  );
 
   const [removingItemId, setRemovingItemId] = useState<string | null>(null);
   const [removalAnnouncement, setRemovalAnnouncement] = useState('');

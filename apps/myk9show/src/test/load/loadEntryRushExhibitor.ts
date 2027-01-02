@@ -61,6 +61,11 @@ const CONFIRMED_TITLE = /^(Entry Submitted Successfully!|Added to Waitlist|Payme
 const WIZARD_COMMIT = /^(Pay \$[\d,.]+|Join waitlist)$/;
 /** /cart's Pay after a 409 at the wizard's Pay (CartSummary.tsx). */
 const CART_COMMIT = /^(Pay \$[\d,.]+ and confirm entr(y|ies)|Join the waitlist)/;
+/** The wizard's agreement line, on the Payment step and on /cart (EntryAgreementSection.tsx). */
+const AGREEMENT_LABEL = /I have read and agree to the .* entry agreement/i;
+/** ENTRY_AGREEMENT_ROW_ID in PaymentStep/types.ts, the row holding the agreement's checkbox. */
+const AGREEMENT_ROW_ID = 'entry-agreement-row';
+
 const STRIPE_URL = /^https:\/\/checkout\.stripe\.com\//;
 
 export class RushRecorder {
@@ -211,7 +216,7 @@ async function toPayment(page: Page, rec: RushRecorder) {
   });
   const card = page.getByRole('button', { name: /^Credit\/Debit Card/i });
   if (await card.isVisible()) await card.evaluate((button: HTMLElement) => button.click());
-  await page.getByText(/I have read and agree to the .* entry agreement/i).click();
+  await page.getByText(AGREEMENT_LABEL).click();
 }
 
 type CommitLanding = 'stripe' | 'waitlist' | 'cart';
@@ -257,11 +262,41 @@ async function submit(
     landed = await rec.step('submit', 'write', 'submit-from-cart', async () => {
       const pay = page.getByRole('button', { name: CART_COMMIT });
       await pay.waitFor({ timeout: STEP_TIMEOUT_MS });
+      // Lines the wizard never filed ask for the entry agreement again on /cart (MYK9-3832), and
+      // its Pay stops before any request while the box is empty (MYK9-3920).
+      await agreeOnCart(page);
       await pay.click();
-      return landing(page, 'cart');
+      try {
+        return await landing(page, 'cart');
+      } catch (error) {
+        throw new Error(`${messageOf(error)} /cart said: ${await cartAlert(page)}`);
+      }
     });
   }
   return { landing: landed, ms: Math.round(performance.now() - started) };
+}
+
+/** Ticks /cart's entry agreement when it asks, once the section has finished loading. */
+async function agreeOnCart(page: Page): Promise<void> {
+  await page
+    .getByTestId('agreement-skeleton')
+    .waitFor({ state: 'hidden', timeout: STEP_TIMEOUT_MS });
+  const box = page.locator(`#${AGREEMENT_ROW_ID}`).getByRole('checkbox');
+  if (!(await box.isVisible())) return;
+  if ((await box.getAttribute('aria-checked')) !== 'true') {
+    await page.getByText(AGREEMENT_LABEL).click();
+  }
+}
+
+/** The page's error line when /cart's Pay went nowhere, so a stall names its cause. */
+async function cartAlert(page: Page): Promise<string> {
+  const alert = page.getByRole('alert').first();
+  if (!(await alert.isVisible().catch(() => false))) return '(no message on the page)';
+  return ((await alert.textContent().catch(() => null)) ?? '').trim() || '(empty message)';
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function confirm(page: Page, rec: RushRecorder, path: string): Promise<number> {

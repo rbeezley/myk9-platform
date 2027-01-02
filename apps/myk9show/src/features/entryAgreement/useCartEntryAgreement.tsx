@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { EntryAgreementSection } from '@/components/shows/RegistrationWorkflow/PaymentStep/EntryAgreementSection';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { AGREEMENT_MISSING_REASON } from '@/pages/RegistrationWizardPage/proceedGating';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import { recordEntryAgreement } from './entryAgreementRecord';
 import { useAgreementTick } from './useAgreementTick';
+import { carriedAgreement } from './agreementCarryOver';
 
 export const CART_AGREEMENT_UNTICKED_MESSAGE =
   'Please review and agree to the entry agreement before paying.';
@@ -17,7 +18,8 @@ export const CART_AGREEMENT_UNTICKED_MESSAGE =
 export function useCartEntryAgreement(
   showId: string | undefined,
   organization: string | null | undefined,
-  items: readonly { dog_id?: string | null; entry_id?: string | null }[]
+  items: readonly { dog_id?: string | null; entry_id?: string | null }[],
+  userId?: string
 ): {
   section: ReactNode;
   /** Records her acceptance; resolves to why checkout must stop, or null to go on. */
@@ -28,7 +30,20 @@ export function useCartEntryAgreement(
   ];
   const asks = !!organization && dogIds.length > 0;
   const { data, isSuccess, isPlaceholderData } = useOrganizationAgreement(asks ? organization : '');
-  const { agreed, acceptance, setAgreed } = useAgreementTick(showId, data?.agreement_text, dogIds);
+  const tick = useAgreementTick(showId, data?.agreement_text, dogIds);
+  // MYK9-3920 (Richard, "Don't ask again"): the agreement she just gave in the entry form, for
+  // these dogs and this wording, stands here too. Touching the box replaces it with her new answer.
+  const [openedAtMs] = useState(() => Date.now());
+  const [boxTouched, setBoxTouched] = useState(false);
+  const carried = boxTouched
+    ? undefined
+    : carriedAgreement(userId, showId, data?.agreement_text, dogIds, openedAtMs);
+  const acceptance = tick.acceptance ?? carried;
+  const agreed = !!acceptance;
+  const setAgreed = (value: boolean) => {
+    setBoxTouched(true);
+    tick.setAgreed(value);
+  };
 
   const record = async (): Promise<string | null> => {
     if (!asks || !showId) return null;

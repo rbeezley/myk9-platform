@@ -14,6 +14,8 @@ interface PauseStatus {
   liftsLeft: number;
   /** MYK9-3917: the site-wide brake refuses codes on this device's connection. */
   brakeOn?: boolean;
+  /** MYK9-3917: the site-wide brake is on somewhere, so new connections may be refused. */
+  brakeActive?: boolean;
   result?: string;
 }
 
@@ -74,7 +76,7 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
         notifications.info(
           'Some sign-ins are allowed again. The rest end their wait on their own.'
         );
-      } else if (next.result === 'lifted' && next.brakeOn) {
+      } else if (next.result === 'lifted' && (next.brakeOn || next.brakeActive)) {
         notifications.info(
           'That pause is lifted. Some codes still work only on connections your show staff have already used.'
         );
@@ -103,7 +105,7 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
           : 'Some access codes are paused on new connections'}
       </AlertTitle>
       <AlertDescription className="space-y-2">
-        {status.paused && status.brakeOn ? (
+        {status.paused && (status.brakeOn || status.brakeActive) ? (
           <p>
             Too many wrong codes were entered on some Wi-Fi or mobile connections. Phones on them
             are paused for {waitText(status.retryAfterSeconds)}. People already signed in are not
@@ -116,7 +118,7 @@ export function SignInPauseNotice({ showId }: { showId: string }) {
             and people already signed in are not affected.
           </p>
         ) : null}
-        {status.brakeOn ? (
+        {status.brakeOn || (status.paused && status.brakeActive) ? (
           <p>
             Many wrong codes were entered across myK9, so some access codes work only on connections
             your show staff have already used. Have people join the Wi-Fi your staff use.{' '}

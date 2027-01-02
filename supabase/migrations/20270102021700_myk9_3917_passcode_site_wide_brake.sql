@@ -225,22 +225,27 @@ REVOKE ALL ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.attempt_passcode_sign_in(text, text, text, text) TO service_role;
 
--- The secretary's view of the brake on their own connection. brake_on: the brake is on and this
--- network is not known, so codes with a braked letter are refused here until retry_after_seconds.
+-- The secretary's view of the brake. brake_on: the brake is on and this network is not known, so
+-- codes with a braked letter are refused here until retry_after_seconds. brake_active: the brake
+-- is on for some letter anywhere, so new connections may be refused.
 CREATE OR REPLACE FUNCTION public.passcode_brake_status(p_network text)
-RETURNS TABLE (brake_on boolean, retry_after_seconds int)
+RETURNS TABLE (brake_on boolean, retry_after_seconds int, brake_active boolean)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  WITH brake AS (
+  WITH active AS (
+    SELECT public._passcode_any_brake_wait() AS seconds
+  ), brake AS (
     SELECT CASE
-             WHEN public._passcode_network_known(p_network) THEN 0
-             ELSE public._passcode_any_brake_wait()
-           END AS seconds
+             WHEN active.seconds = 0 OR public._passcode_network_known(p_network) THEN 0
+             ELSE active.seconds
+           END AS seconds,
+           active.seconds > 0 AS active
+      FROM active
   )
-  SELECT brake.seconds > 0, brake.seconds FROM brake
+  SELECT brake.seconds > 0, brake.seconds, brake.active FROM brake
 $$;
 
 REVOKE ALL ON FUNCTION public.passcode_brake_status(text) FROM PUBLIC, anon, authenticated;

@@ -124,6 +124,41 @@ describe('SignInPauseNotice', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not promise other connections work while the brake is on elsewhere', async () => {
+    const info = vi.spyOn(notifications, 'info');
+    invoke.mockResolvedValueOnce(
+      reply({
+        paused: true,
+        retryAfterSeconds: 600,
+        liftsLeft: 2,
+        brakeOn: false,
+        brakeActive: true,
+      })
+    );
+    invoke.mockResolvedValueOnce(
+      reply({
+        paused: false,
+        retryAfterSeconds: 0,
+        liftsLeft: 1,
+        brakeOn: false,
+        brakeActive: true,
+        result: 'lifted',
+      })
+    );
+
+    render(<SignInPauseNotice showId="show-1" />);
+    expect(await screen.findByText(/are paused for about 10 minutes/)).toBeInTheDocument();
+    expect(screen.queryByText(/Other connections still work/)).not.toBeInTheDocument();
+    expect(screen.getByText(/work only on connections your show staff/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Allow sign-ins again' }));
+
+    await waitFor(() =>
+      expect(info).toHaveBeenCalledWith(
+        'That pause is lifted. Some codes still work only on connections your show staff have already used.'
+      )
+    );
+  });
+
   it('offers no button when no lifts are available', async () => {
     invoke.mockResolvedValue(reply({ paused: true, retryAfterSeconds: 600, liftsLeft: 0 }));
 

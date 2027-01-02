@@ -147,7 +147,7 @@ BEGIN
   PERFORM pg_temp.spread('a', 300, interval '2 hours');
 
   SELECT * INTO v_brake FROM public.passcode_brake_status('net-sec');
-  IF NOT v_brake.brake_on OR v_brake.retry_after_seconds < 3600 THEN
+  IF NOT v_brake.brake_on OR NOT v_brake.brake_active OR v_brake.retry_after_seconds < 3600 THEN
     RAISE EXCEPTION 'FAIL MYK9-3917: secretary should see the brake, got %', v_brake;
   END IF;
   SELECT * INTO v_brake FROM public.passcode_brake_status('unknown');
@@ -164,8 +164,9 @@ BEGIN
 
   -- A known network is not braked.
   SELECT * INTO v_brake FROM public.passcode_brake_status('net-early-2');
-  IF v_brake.brake_on OR v_brake.retry_after_seconds <> 0 THEN
-    RAISE EXCEPTION 'FAIL MYK9-3917: a known network is not braked, got %', v_brake;
+  IF v_brake.brake_on OR NOT v_brake.brake_active OR v_brake.retry_after_seconds <> 0 THEN
+    RAISE EXCEPTION 'FAIL MYK9-3917: a known network is not braked but sees the brake, got %',
+      v_brake;
   END IF;
 
   -- A staff network paused for its own wrong codes is unknown until the secretary lifts that

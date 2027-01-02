@@ -70,10 +70,10 @@ export async function handlePauseAction(args: PauseActionArgs): Promise<PauseAct
     return UNAVAILABLE;
   }
 
-  // MYK9-3917: whether the site-wide brake refuses some codes on this connection.
+  // MYK9-3917: whether the site-wide brake refuses some codes here (brakeOn) or anywhere.
   const brake = await args.serviceRpc('passcode_brake_status', { p_network: args.network });
   const brakeRow = (Array.isArray(brake.data) ? brake.data[0] : undefined) as
-    { brake_on: boolean } | undefined;
+    { brake_on: boolean; brake_active: boolean } | undefined;
   if (brake.error || !brakeRow) {
     args.logError('Passcode brake status failed', brake.error);
     return UNAVAILABLE;
@@ -86,6 +86,7 @@ export async function handlePauseAction(args: PauseActionArgs): Promise<PauseAct
       retryAfterSeconds: row.retry_after_seconds,
       liftsLeft: row.lifts_left,
       brakeOn: brakeRow.brake_on === true,
+      brakeActive: brakeRow.brake_active === true,
       ...(result ? { result } : {}),
     },
   };

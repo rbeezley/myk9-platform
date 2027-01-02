@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { handlePauseAction, type PauseActionArgs } from './pauseActions';
 
 const status = { paused: true, retry_after_seconds: 600, lifts_left: 2 };
-const brake = { brake_on: true, retry_after_seconds: 7200 };
+const brake = { brake_on: true, retry_after_seconds: 7200, brake_active: true };
 
 function args(overrides: Partial<PauseActionArgs> = {}): PauseActionArgs {
   return {
@@ -40,6 +40,7 @@ describe('handlePauseAction', () => {
         retryAfterSeconds: 600,
         liftsLeft: 2,
         brakeOn: true,
+        brakeActive: true,
         result: 'lifted',
       },
     });

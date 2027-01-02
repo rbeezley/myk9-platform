@@ -116,7 +116,7 @@ const RecentResultsSection: React.FC<RecentResultsSectionProps> = ({
   resultsUnavailable,
   onRetry,
 }) => {
-  const showsHref = useDogSectionHref('shows');
+  const resultsHref = useDogSectionHref('statistics');
   const startedRuns = results.filter(e => STARTED_RESULTS.has(e.result_status ?? '')).length;
   const qualifyingRuns = results.filter(e => e.result_status === 'qualified').length;
 
@@ -132,7 +132,7 @@ const RecentResultsSection: React.FC<RecentResultsSectionProps> = ({
       )}
       {results.length > 0 && (
         <section>
-          <OverviewHeading title={title} linkLabel="All results" linkTo={showsHref} replace />
+          <OverviewHeading title={title} linkLabel="All results" linkTo={resultsHref} replace />
           {startedRuns > 0 && (
             <p className="mb-2 text-sm text-muted-foreground">
               {`${qualifyingRuns}/${startedRuns} qualifying runs`}

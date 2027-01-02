@@ -3,7 +3,6 @@ import {
   parseDogDetailsState,
   applyDogDetailsState,
   LEGACY_TAB_TO_SECTION_VIEW,
-  isTitlesView,
   isRecordsView,
 } from './dogDetailsSections';
 
@@ -28,12 +27,12 @@ describe('parseDogDetailsState', () => {
     ['section=career', { section: 'shows', view: null }],
     ['section=career&view=competitions', { section: 'shows', view: null }],
     ['section=career&view=health', { section: 'shows', view: null }],
-    ['section=career&view=titles', { section: 'titles', view: 'progress' }],
-    ['section=career&view=statistics', { section: 'titles', view: 'statistics' }],
-    ['view=titles&section=career&tab=pedigree', { section: 'titles', view: 'progress' }],
+    ['section=career&view=titles', { section: 'titles', view: null }],
+    ['section=career&view=statistics', { section: 'statistics', view: null }],
+    ['view=titles&section=career&tab=pedigree', { section: 'titles', view: null }],
     ['tab=competitions', { section: 'shows', view: null }],
-    ['tab=title-progress', { section: 'titles', view: 'progress' }],
-    ['tab=statistics', { section: 'titles', view: 'statistics' }],
+    ['tab=title-progress', { section: 'titles', view: null }],
+    ['tab=statistics', { section: 'statistics', view: null }],
   ])('keeps the old link ?%s landing on %j', (query, expected) => {
     expect(parseDogDetailsState(params(query))).toEqual(expected);
   });
@@ -94,13 +93,13 @@ describe('applyDogDetailsState', () => {
   });
 
   it('sets section only when the view is the section default', () => {
-    const result = applyDogDetailsState(params(''), { section: 'titles', view: 'progress' });
+    const result = applyDogDetailsState(params(''), { section: 'titles', view: null });
     expect(result.get('section')).toBe('titles');
     expect(result.get('view')).toBeNull();
   });
 
   it('sets section and view when the view is non-default', () => {
-    const result = applyDogDetailsState(params(''), { section: 'titles', view: 'statistics' });
+    const result = applyDogDetailsState(params(''), { section: 'statistics', view: null });
     expect(result.get('section')).toBe('titles');
     expect(result.get('view')).toBe('statistics');
   });
@@ -121,13 +120,7 @@ describe('applyDogDetailsState', () => {
   });
 });
 
-describe('isTitlesView / isRecordsView', () => {
-  it('classifies titles views', () => {
-    expect(isTitlesView('statistics')).toBe(true);
-    expect(isTitlesView('health')).toBe(false);
-    expect(isTitlesView(null)).toBe(false);
-  });
-
+describe('isRecordsView', () => {
   it('classifies records views', () => {
     expect(isRecordsView('health')).toBe(true);
     expect(isRecordsView('progress')).toBe(false);

@@ -25,6 +25,12 @@ vi.mock('@/hooks/queries/useManualResultsDatabase', () => ({
   useUpdateManualResultMutation: () => ({ mutate: vi.fn() }),
   useDeleteManualResultMutation: () => ({ mutate: vi.fn() }),
 }));
+vi.mock('@/hooks/queries/useResultJudgeNames', () => ({
+  useResultJudgeNames: () => ({
+    judgeByClass: new Map([['class-1', { id: 'judge-1', name: 'Pat Donovan' }]]),
+    status: 'ready',
+  }),
+}));
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { id: 'user-1' } }),
 }));
@@ -196,5 +202,12 @@ describe('PastResultsSection — time and faults (MYK9-3910)', () => {
   it('shows neither for a class not posted yet', () => {
     renderSection([unpostedResult()]);
     expect(screen.queryByText(/^Time |fault/)).not.toBeInTheDocument();
+  });
+});
+
+describe('PastResultsSection — judge (MYK9-3910)', () => {
+  it('names the class judge on a myK9 run', () => {
+    renderSection([platformResult()]);
+    expect(screen.getByText(/Judge: Pat Donovan/)).toBeInTheDocument();
   });
 });

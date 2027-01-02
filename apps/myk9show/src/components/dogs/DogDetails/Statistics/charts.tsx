@@ -3,8 +3,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -13,7 +11,6 @@ import {
   Tooltip as RechartsTooltip,
   ResponsiveContainer,
 } from 'recharts';
-import type { PieLabelRenderProps } from 'recharts';
 import type {
   StatusBreakdown,
   ElementStats,
@@ -38,12 +35,6 @@ const STATUS_COLORS: Record<string, string> = {
   Excused: '#fbbf24',
   Withdrawn: '#6b7280',
   DQ: '#b91c1c',
-};
-
-const Q_RATE_COLOR = (rate: number) => {
-  if (rate >= 80) return '#10b981';
-  if (rate >= 50) return '#fbbf24';
-  return '#ef4444';
 };
 
 // ========================================
@@ -78,31 +69,6 @@ interface PieEntry {
   color: string;
 }
 
-const RADIAN = Math.PI / 180;
-
-function renderCustomLabel(props: PieLabelRenderProps) {
-  const { cx, cy, midAngle, innerRadius, outerRadius, percent, name } =
-    props as PieLabelRenderProps & {
-      cx: number;
-      cy: number;
-      midAngle: number;
-      innerRadius: number;
-      outerRadius: number;
-      percent: number;
-      name: string;
-    };
-
-  if ((percent ?? 0) < 0.05) return null;
-  const radius = (innerRadius ?? 0) + ((outerRadius ?? 0) - (innerRadius ?? 0)) * 0.5;
-  const x = (cx ?? 0) + radius * Math.cos(-(midAngle ?? 0) * RADIAN);
-  const y = (cy ?? 0) + radius * Math.sin(-(midAngle ?? 0) * RADIAN);
-  return (
-    <text x={x} y={y} fill="white" textAnchor="middle" dominantBaseline="central" fontSize={12}>
-      {name} {((percent ?? 0) * 100).toFixed(0)}%
-    </text>
-  );
-}
-
 export const ResultsDistributionChart: React.FC<ResultsDistributionChartProps> = ({ overall }) => {
   const entries: PieEntry[] = [
     { name: 'Qualified', value: overall.qualified, percentage: 0, color: STATUS_COLORS.Qualified },
@@ -121,38 +87,34 @@ export const ResultsDistributionChart: React.FC<ResultsDistributionChartProps> =
   return (
     <div className="border rounded-xl p-4">
       <h3 className="text-sm font-semibold mb-3">Results Distribution</h3>
-      <ResponsiveContainer width="100%" height={250}>
-        <PieChart>
-          <Pie
-            data={entries}
-            cx="50%"
-            cy="50%"
-            innerRadius={50}
-            outerRadius={90}
-            dataKey="value"
-            label={renderCustomLabel}
-            labelLine={false}
-          >
-            {entries.map(entry => (
-              <Cell key={entry.name} fill={entry.color} />
-            ))}
-          </Pie>
-          <Tooltip
-            content={({ active, payload }: TooltipPayload<PieEntry>) => {
-              const d = payload?.[0]?.payload;
-              if (!active || !d) return null;
-              return (
-                <div style={tooltipStyle}>
-                  <p className="font-semibold text-foreground text-sm">{d.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {d.value} ({d.percentage.toFixed(1)}%)
-                  </p>
-                </div>
-              );
-            }}
-          />
-        </PieChart>
-      </ResponsiveContainer>
+      <div className="relative">
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-bold tabular-nums">
+          {overall.qRate}%
+        </span>
+        <ResponsiveContainer width="100%" height={220}>
+          <PieChart>
+            <Pie data={entries} cx="50%" cy="50%" innerRadius={50} outerRadius={90} dataKey="value">
+              {entries.map(entry => (
+                <Cell key={entry.name} fill={entry.color} />
+              ))}
+            </Pie>
+            <Tooltip
+              content={({ active, payload }: TooltipPayload<PieEntry>) => {
+                const d = payload?.[0]?.payload;
+                if (!active || !d) return null;
+                return (
+                  <div style={tooltipStyle}>
+                    <p className="font-semibold text-foreground text-sm">{d.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {d.value} ({d.percentage.toFixed(1)}%)
+                    </p>
+                  </div>
+                );
+              }}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {entries.map(e => (
           <li key={e.name} className="flex items-center gap-1.5">
@@ -170,111 +132,69 @@ export const ResultsDistributionChart: React.FC<ResultsDistributionChartProps> =
 };
 
 // ========================================
-// ELEMENT BREAKDOWN BAR CHART
+// QUALIFIED-RATE BARS (by element, by judge)
 // ========================================
 
-interface ElementBreakdownChartProps {
-  byElement: ElementStats[];
+interface RateRow {
+  key: string;
+  label: string;
+  breakdown: StatusBreakdown;
 }
 
-export const ElementBreakdownChart: React.FC<ElementBreakdownChartProps> = ({ byElement }) => {
-  if (byElement.length === 0) return null;
+const AXIS_TICKS = ['0', '25', '50', '75', '100%'];
 
-  const data = byElement.map(e => ({
-    element: e.element,
-    qRate: e.breakdown.qRate,
-    total: e.breakdown.total,
-    qualified: e.breakdown.qualified,
-    fill: Q_RATE_COLOR(e.breakdown.qRate),
-  }));
+/** One labelled bar per row on a shared 0 to 100% scale; the value is written out. */
+const RateBars: React.FC<{ title: string; rows: RateRow[] }> = ({ title, rows }) => {
+  if (rows.length === 0) return null;
+  const grid = 'grid grid-cols-[6.5rem_1fr_5.5rem] items-center gap-2.5';
 
   return (
     <div className="border rounded-xl p-4">
-      <h3 className="text-sm font-semibold mb-3">Q Rate by Element</h3>
-      <ResponsiveContainer width="100%" height={Math.max(200, data.length * 40 + 40)}>
-        <BarChart data={data} layout="vertical" margin={{ left: 80 }}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-          <XAxis type="number" domain={[0, 100]} tickFormatter={v => `${v}%`} />
-          <YAxis type="category" dataKey="element" width={75} tick={{ fontSize: 12 }} />
-          <Tooltip
-            content={({ active, payload }: TooltipPayload<(typeof data)[0]>) => {
-              const d = payload?.[0]?.payload;
-              if (!active || !d) return null;
-              return (
-                <div style={tooltipStyle}>
-                  <p className="font-semibold text-foreground text-sm">{d.element}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Q Rate: {d.qRate}% ({d.qualified}/{d.total})
-                  </p>
-                </div>
-              );
-            }}
-          />
-          <Bar dataKey="qRate" radius={[0, 4, 4, 0]}>
-            {data.map(entry => (
-              <Cell key={entry.element} fill={entry.fill} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+      <h3 className="text-sm font-semibold mb-3">{title}</h3>
+      <ul className="space-y-3 text-sm">
+        {rows.map(({ key, label, breakdown }) => (
+          <li key={key} className={grid}>
+            <span className="break-words">{label}</span>
+            <span aria-hidden="true" className="h-3.5 rounded bg-muted">
+              <span
+                className="block h-full rounded"
+                style={{ width: `${breakdown.qRate}%`, backgroundColor: STATUS_COLORS.Qualified }}
+              />
+            </span>
+            <span className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
+              {breakdown.qRate}% &middot; {breakdown.qualified}/{breakdown.total}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div aria-hidden="true" className={`${grid} mt-2 text-xs text-muted-foreground`}>
+        <span />
+        <span className="flex justify-between">
+          {AXIS_TICKS.map(tick => (
+            <span key={tick}>{tick}</span>
+          ))}
+        </span>
+      </div>
     </div>
   );
 };
 
-// ========================================
-// JUDGE PERFORMANCE BAR CHART
-// ========================================
+export const ElementBreakdownChart: React.FC<{ byElement: ElementStats[] }> = ({ byElement }) => (
+  <RateBars
+    title="Qualified by element"
+    rows={byElement.map(e => ({ key: e.element, label: e.element, breakdown: e.breakdown }))}
+  />
+);
 
-interface JudgePerformanceChartProps {
-  byJudge: JudgeStats[];
-}
-
-/** Shortened for the axis; a namesake keeps its number, so no two labels match. */
-export function judgeLabel(name: string, namesake: number): string {
-  const short = name.length > 15 ? `${name.substring(0, 15)}...` : name;
-  return namesake > 1 ? `${short} (${namesake})` : short;
-}
-
-export const JudgePerformanceChart: React.FC<JudgePerformanceChartProps> = ({ byJudge }) => {
-  if (byJudge.length === 0) return null;
-
-  const data = byJudge.slice(0, 10).map(j => ({
-    judge: j.namesake > 1 ? `${j.judge} (${j.namesake})` : j.judge,
-    displayName: judgeLabel(j.judge, j.namesake),
-    qRate: j.breakdown.qRate,
-    total: j.breakdown.total,
-    qualified: j.breakdown.qualified,
-  }));
-
-  return (
-    <div className="border rounded-xl p-4">
-      <h3 className="text-sm font-semibold mb-3">Q Rate by Judge</h3>
-      <ResponsiveContainer width="100%" height={Math.max(200, data.length * 40 + 40)}>
-        <BarChart data={data} layout="vertical" margin={{ left: 100 }}>
-          <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-          <XAxis type="number" domain={[0, 100]} tickFormatter={v => `${v}%`} />
-          <YAxis type="category" dataKey="displayName" width={95} tick={{ fontSize: 12 }} />
-          <Tooltip
-            content={({ active, payload }: TooltipPayload<(typeof data)[0]>) => {
-              const d = payload?.[0]?.payload;
-              if (!active || !d) return null;
-              return (
-                <div style={tooltipStyle}>
-                  <p className="font-semibold text-foreground text-sm">{d.judge}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Classes: {d.total} | Qualified: {d.qualified}
-                  </p>
-                  <p className="text-sm font-semibold text-primary">Rate: {d.qRate}%</p>
-                </div>
-              );
-            }}
-          />
-          <Bar dataKey="qRate" fill="#10b981" radius={[0, 4, 4, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-};
+export const JudgePerformanceChart: React.FC<{ byJudge: JudgeStats[] }> = ({ byJudge }) => (
+  <RateBars
+    title="Qualified by judge"
+    rows={byJudge.slice(0, 10).map(j => {
+      const label = j.namesake > 1 ? `${j.judge} (${j.namesake})` : j.judge;
+      return { key: label, label, breakdown: j.breakdown };
+    })}
+  />
+);
 
 // ========================================
 // PROGRESS TIMELINE AREA CHART

@@ -10,7 +10,7 @@ import { useDogSectionHref } from './useDogDetailsNavigation';
  */
 const StatisticsCard: React.FC<{ dogId: string }> = ({ dogId }) => {
   const { stats } = usePerformanceStatistics(dogId);
-  const href = useDogSectionHref('titles', 'statistics');
+  const href = useDogSectionHref('statistics');
   if (!stats || stats.overall.total === 0) return null;
 
   const fastest = stats.summary.fastestTime;
@@ -22,7 +22,7 @@ const StatisticsCard: React.FC<{ dogId: string }> = ({ dogId }) => {
 
   return (
     <section aria-label="Statistics">
-      <OverviewHeading title="Statistics" linkLabel="See charts" linkTo={href} replace />
+      <OverviewHeading title="Statistics" linkLabel="All statistics" linkTo={href} replace />
       <dl className="myk9-section-card grid grid-cols-3 gap-2">
         {numbers.map(({ label, value }) =>
           value === null ? null : (

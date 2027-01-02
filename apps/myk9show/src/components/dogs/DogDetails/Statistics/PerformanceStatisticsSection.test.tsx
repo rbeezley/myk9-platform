@@ -80,7 +80,7 @@ describe('PerformanceStatisticsSection', () => {
     });
     mockStats({ stats, judgeStatus: 'loading' });
     render(<PerformanceStatisticsSection dogId="dog-1" />);
-    expect(screen.queryByText('Q Rate by Judge')).not.toBeInTheDocument();
+    expect(screen.queryByText('Qualified by judge')).not.toBeInTheDocument();
   });
 
   it('shows a loading state', () => {

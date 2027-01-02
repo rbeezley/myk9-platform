@@ -78,7 +78,6 @@ vi.mock('@/config/features', () => ({
     trainingJournal: true,
     healthRecords: true,
     pedigree: true,
-    statisticsTab: true,
     showRegistration: false,
     myEntries: false,
     calendar: false,
@@ -214,11 +213,11 @@ describe('DogDetailsTabs navigation', () => {
   });
 
   describe('Shows and Titles', () => {
-    it('opens Shows with upcoming shows and results together', async () => {
+    it('opens Shows with upcoming shows only', async () => {
       renderAt('/dogs/dog-1?section=shows');
       expect(screen.getByRole('tab', { name: 'Shows' })).toHaveAttribute('aria-selected', 'true');
       expect(await screen.findByText('upcoming shows section')).toBeInTheDocument();
-      expect(await screen.findByText('past results section')).toBeInTheDocument();
+      expect(screen.queryByText('past results section')).not.toBeInTheDocument();
     });
 
     it('opens Titles with title progress and achievements', async () => {
@@ -228,19 +227,27 @@ describe('DogDetailsTabs navigation', () => {
       expect(await screen.findByText('achievements section')).toBeInTheDocument();
     });
 
-    it('opens statistics from a link', async () => {
-      setPremium();
-      renderAt('/dogs/dog-1?section=titles&view=statistics');
-      expect(await screen.findByText('statistics section')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Back to titles' })).toBeInTheDocument();
-    });
+    it.each(['section=statistics', 'section=titles&view=statistics'])(
+      'opens charts and every result together from ?%s',
+      async query => {
+        setPremium();
+        renderAt(`/dogs/dog-1?${query}`);
+        expect(screen.getByRole('tab', { name: 'Statistics' })).toHaveAttribute(
+          'aria-selected',
+          'true'
+        );
+        expect(await screen.findByText('statistics section')).toBeInTheDocument();
+        expect(await screen.findByText('past results section')).toBeInTheDocument();
+      }
+    );
 
-    it('lists the four tabs in order', () => {
+    it('lists the five tabs in order', () => {
       renderAt('/dogs/dog-1');
       expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
         'Overview',
         'Shows',
         'Titles',
+        'Statistics',
         'Records',
       ]);
     });
@@ -278,7 +285,7 @@ describe('DogDetailsTabs navigation', () => {
       ['tab=registrations', 'Overview'],
       ['tab=competitions', 'Shows'],
       ['tab=title-progress', 'Titles'],
-      ['tab=statistics', 'Titles'],
+      ['tab=statistics', 'Statistics'],
       ['section=career', 'Shows'],
       ['section=titles', 'Titles'],
       ['tab=health-records', 'Records'],
@@ -338,11 +345,11 @@ describe('DogDetailsTabs navigation', () => {
   describe('lock discovery', () => {
     it('free user: Shows stays usable', async () => {
       renderAt('/dogs/dog-1?section=shows');
-      expect(await screen.findByText('past results section')).toBeInTheDocument();
+      expect(await screen.findByText('upcoming shows section')).toBeInTheDocument();
       expect(screen.queryByText('Premium Feature')).not.toBeInTheDocument();
     });
 
-    it('free user: Title Progress and Statistics expose one consistent locked treatment', () => {
+    it('free user: Title Progress is locked', () => {
       renderAt('/dogs/dog-1?section=titles');
       expect(screen.getByText('Premium Feature')).toBeInTheDocument();
       expect(
@@ -350,8 +357,9 @@ describe('DogDetailsTabs navigation', () => {
       ).toBeInTheDocument();
     });
 
-    it('free user: a Statistics link lands on the locked treatment too', () => {
-      renderAt('/dogs/dog-1?section=titles&view=statistics');
+    it('free user: charts are locked and the results stay readable', async () => {
+      renderAt('/dogs/dog-1?section=statistics');
+      expect(await screen.findByText('past results section')).toBeInTheDocument();
       expect(screen.getByText('Premium Feature')).toBeInTheDocument();
       // BlurGate still draws the section behind its blur, so the lock is what is asserted.
       expect(screen.getByText(/Visualize your dog's performance trends/)).toBeInTheDocument();

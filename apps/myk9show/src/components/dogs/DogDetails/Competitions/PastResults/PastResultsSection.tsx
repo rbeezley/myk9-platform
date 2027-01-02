@@ -1,12 +1,9 @@
 import React, { useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import ShowSourceBadge from '../ShowSourceBadge';
 import ThreeDotMenu from '@/components/ui/ThreeDotMenu';
 import PastResultViewDialog from './PastResultViewDialog';
 import PastResultEditDialog from './PastResultEditDialog';
 import LogManualResultPanel from '@/components/panels/edit/LogManualResultPanel';
 import StandardDialog from '@/components/common/StandardDialog';
-import { formatLongDate } from '@/lib/format/dates';
 import type { PastResult } from '@/types/results-types';
 import { Eye, Edit, Trash2 } from 'lucide-react';
 import {
@@ -17,9 +14,9 @@ import {
 import { useExhibitorResults } from '@/hooks/queries/useExhibitorResults';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import type { ManualResult } from '@/types/manual-result-types';
-import { ResultBadge } from '@/components/common/ResultBadge';
 import { deriveResultReleaseDisplay } from '@/features/result-card';
-import RunDetail from './RunDetail';
+import { useResultJudgeNames } from '@/hooks/queries/useResultJudgeNames';
+import ResultRows, { type ResultRow } from './ResultRows';
 
 // Map ManualResult → PastResult for view/edit dialogs (bridge)
 function manualToPastResult(mr: ManualResult): PastResult {
@@ -77,6 +74,7 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
     () => exhibitorResults.filter(r => r.dogId === dogId),
     [exhibitorResults, dogId]
   );
+  const { judgeByClass } = useResultJudgeNames(platformResults.map(r => r.showId));
 
   const handleView = (result: PastResult) => {
     setSelectedResult(result);
@@ -108,132 +106,83 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
     setSelectedManualId(null);
   };
 
+  const platformRows: ResultRow[] = platformResults.map(result => {
+    // MYK9-263/MYK9-2709: placement is withheld until the class is posted, and
+    // a posted result reads "preliminary" until the judge initials: the same
+    // rule My Shows enforces, reused here.
+    const release = deriveResultReleaseDisplay({
+      resultsReleasedAt: result.resultsReleasedAt,
+      judgeSignedOffAt: result.judgeSignedOffAt,
+      resultStatus: result.resultStatus,
+      finalPlacement: result.finalPlacement,
+    });
+    return {
+      key: `platform-${result.id}`,
+      source: 'myK9Show',
+      date: result.showDate,
+      showName: result.showName,
+      showHref: result.trialId
+        ? `/shows/${result.showId}/trials/${result.trialId}/classes/${result.classId}`
+        : `/shows/${result.showId}`,
+      className: result.className,
+      judge: judgeByClass?.get(result.classId)?.name ?? '',
+      status: result.resultStatus,
+      placement: release.placement,
+      preliminary: release.isPreliminary,
+      seconds: result.searchTimeSeconds,
+      faults: result.totalFaults,
+      points: null,
+    };
+  });
+
+  const manualRows: ResultRow[] = manualResults.map(result => {
+    const pastResult = manualToPastResult(result);
+    return {
+      key: `manual-${result.id}`,
+      source: 'external',
+      date: result.trial_date,
+      showName: result.show_name,
+      className: `${result.element} ${result.level}`,
+      judge: result.judge ?? '',
+      status: result.result_status,
+      placement: result.placement ?? null,
+      preliminary: false,
+      seconds: result.search_time_seconds,
+      faults: null,
+      points: result.points_earned,
+      actions: isPremium ? (
+        <ThreeDotMenu
+          items={[
+            {
+              label: 'View',
+              icon: <Eye className="w-4 h-4 mr-2" />,
+              onClick: () => handleView(pastResult),
+            },
+            {
+              label: 'Edit',
+              icon: <Edit className="w-4 h-4 mr-2" />,
+              onClick: () => handleEdit(pastResult, result.id),
+            },
+            {
+              label: 'Delete',
+              icon: <Trash2 className="w-4 h-4 mr-2" />,
+              onClick: () => {
+                setResultToDelete({ id: result.id, name: result.show_name });
+                setDeleteDialogOpen(true);
+              },
+              className: 'text-destructive',
+            },
+          ]}
+        />
+      ) : undefined,
+    };
+  });
+
+  const rows = [...platformRows, ...manualRows].sort((a, b) => b.date.localeCompare(a.date));
+
   return (
     <div className="myk9-section-content">
-      <div
-        className="grid gap-4"
-        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(14rem, 100%), 1fr))' }}
-      >
-        {/* Platform results (read-only) */}
-        {platformResults.map(result => {
-          // MYK9-263/MYK9-2709: placement is withheld until the class is
-          // posted, and a posted result reads "preliminary" until the judge
-          // initials: the same rule My Shows enforces, reused here.
-          const release = deriveResultReleaseDisplay({
-            resultsReleasedAt: result.resultsReleasedAt,
-            judgeSignedOffAt: result.judgeSignedOffAt,
-            resultStatus: result.resultStatus,
-            finalPlacement: result.finalPlacement,
-          });
-          return (
-            <div key={`platform-${result.id}`} className="myk9-record-card">
-              <div className="myk9-record-header">
-                <div className="flex items-center gap-2">
-                  <ShowSourceBadge source="myK9Show" />
-                  <Link
-                    className="myk9-record-title hover:text-primary"
-                    to={
-                      result.trialId
-                        ? `/shows/${result.showId}/trials/${result.trialId}/classes/${result.classId}`
-                        : `/shows/${result.showId}`
-                    }
-                  >
-                    {result.showName}
-                  </Link>
-                </div>
-              </div>
-              <div className="myk9-record-content">
-                <div className="myk9-record-meta mb-2">Class: {result.className}</div>
-                {result.resultStatus == null ? (
-                  // MYK9-2766: the view withholds a scored result until its class is posted.
-                  <div className="mb-2 text-sm text-muted-foreground">Results not posted yet</div>
-                ) : (
-                  <div className="flex gap-2 flex-wrap mb-2">
-                    <ResultBadge resultStatus={result.resultStatus} />
-                    {release.placement != null && (
-                      <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-                        #{release.placement}
-                      </span>
-                    )}
-                    {release.isPreliminary && (
-                      <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-                        preliminary
-                      </span>
-                    )}
-                  </div>
-                )}
-                {result.resultStatus != null && (
-                  <RunDetail seconds={result.searchTimeSeconds} faults={result.totalFaults} />
-                )}
-                <div className="myk9-record-meta">
-                  {result.showDate ? formatLongDate(result.showDate) : 'Date unavailable'}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Manual results (editable) */}
-        {manualResults.map(result => {
-          const pastResult = manualToPastResult(result);
-          return (
-            <div key={`manual-${result.id}`} className="myk9-record-card">
-              <div className="myk9-record-header">
-                <div className="flex items-center gap-2">
-                  <ShowSourceBadge source="external" />
-                  <span className="myk9-record-title">{result.show_name}</span>
-                </div>
-                {isPremium && (
-                  <ThreeDotMenu
-                    items={[
-                      {
-                        label: 'View',
-                        icon: <Eye className="w-4 h-4 mr-2" />,
-                        onClick: () => handleView(pastResult),
-                      },
-                      {
-                        label: 'Edit',
-                        icon: <Edit className="w-4 h-4 mr-2" />,
-                        onClick: () => handleEdit(pastResult, result.id),
-                      },
-                      {
-                        label: 'Delete',
-                        icon: <Trash2 className="w-4 h-4 mr-2" />,
-                        onClick: () => {
-                          setResultToDelete({ id: result.id, name: result.show_name });
-                          setDeleteDialogOpen(true);
-                        },
-                        className: 'text-destructive',
-                      },
-                    ]}
-                  />
-                )}
-              </div>
-              <div className="myk9-record-content">
-                <div className="myk9-record-meta mb-2">
-                  {result.element} {result.level}
-                  {result.judge ? ` \u2022 Judge: ${result.judge}` : ''}
-                </div>
-                <div className="flex gap-2 flex-wrap mb-2">
-                  <ResultBadge resultStatus={result.result_status} />
-                  {result.placement != null && (
-                    <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-                      #{result.placement}
-                    </span>
-                  )}
-                  <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-                    {result.points_earned} pts
-                  </span>
-                </div>
-                <RunDetail seconds={result.search_time_seconds} />
-                <div className="myk9-record-meta">
-                  {result.trial_date ? formatLongDate(result.trial_date) : ''}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <ResultRows rows={rows} />
 
       {resultsError && (
         <div className="text-center text-muted-foreground py-8">

@@ -27,6 +27,7 @@ const TOP_LEVEL_SECTIONS: TopLevelSectionDef[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'shows', label: 'Shows' },
   { id: 'titles', label: 'Titles' },
+  { id: 'statistics', label: 'Statistics' },
   { id: 'records', label: 'Records' },
 ];
 
@@ -37,9 +38,8 @@ interface TopLevelSectionNavProps {
 }
 
 /**
- * Overview / Shows / Titles / Records — always four short labels, so a fitted
- * segmented control reads cleanly at every audited viewport without needing
- * a narrow-container fallback.
+ * Overview / Shows / Titles / Statistics / Records. Short enough that a fitted
+ * segmented control needs no narrow-container fallback.
  */
 export const TopLevelSectionNav: React.FC<TopLevelSectionNavProps> = ({
   value,

@@ -3,7 +3,6 @@ import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { computePerformanceStats } from '@/services/performanceStatsEngine';
 import type { PostedExhibitorResult } from '@/hooks/queries/releasedExhibitorResults';
-import { judgeLabel } from '@/components/dogs/DogDetails/Statistics/charts';
 import StatisticsCard from './StatisticsCard';
 
 const mockStats = vi.hoisted(() => vi.fn());
@@ -23,23 +22,23 @@ const run = (id: string, resultStatus: string) =>
   }) as PostedExhibitorResult;
 
 describe('StatisticsCard', () => {
-  it('summarises the counted results and links to the Statistics view', () => {
+  it('summarises the counted results and links to the Statistics tab', () => {
     mockStats.mockReturnValue({
       stats: computePerformanceStats([run('a', 'qualified'), run('b', 'nq')], []),
     });
     render(<StatisticsCard dogId="dog-1" />);
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('18.42s')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'See charts' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'All statistics' })).toHaveAttribute(
       'href',
-      expect.stringContaining('section=titles&view=statistics')
+      expect.stringContaining('section=statistics')
     );
   });
 
   it('shows nothing before there is a result to count', () => {
     mockStats.mockReturnValue({ stats: computePerformanceStats([], []) });
     render(<StatisticsCard dogId="dog-1" />);
-    expect(screen.queryByRole('link', { name: 'See charts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'All statistics' })).not.toBeInTheDocument();
   });
 });
 
@@ -71,7 +70,6 @@ describe('judge breakdown (MYK9-3910)', () => {
       ['Pat Donovan', 1],
       ['Pat Donovan', 1],
     ]);
-    const labels = stats.byJudge.map(j => judgeLabel('Patricia Donovan-Smith', j.namesake));
-    expect(new Set(labels).size).toBe(2);
+    expect(stats.byJudge.map(j => j.namesake)).toEqual([1, 2]);
   });
 });
